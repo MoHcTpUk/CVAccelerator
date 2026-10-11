@@ -1,82 +1,85 @@
-\documentclass{resume} % Use the custom resume.cls style
+\documentclass[11pt]{resume} % Use the custom resume.cls style; font size: 10pt | 11pt | 12pt
 
-\usepackage[left=0.4 in,top=0.4in,right=0.4 in,bottom=0.4in]{geometry} % Document margins
-\newcommand{\tab}[1]{\hspace{.2667\textwidth}\rlap{#1}} 
-\newcommand{\itab}[1]{\hspace{0em}\rlap{#1}}
+\usepackage[left=0.4in,top=0.4in,right=0.4in,bottom=0.4in]{geometry} % Document margins
+
+% Layout parameters (defaults are in resume.cls), tuned to fit one A4 page
+%\renewcommand{\bulletsep}{-3pt}
+%\renewcommand{\sectionskip}{\medskip}
+
+\hypersetup{
+    pdftitle={Shmatkov Oleg - Senior Software Engineer CV},
+    pdfauthor={Shmatkov Oleg},
+    pdfsubject={Curriculum Vitae},
+    pdfkeywords={C\#, .NET, ASP.NET Core, Vue, TypeScript, PostgreSQL, NATS, Kubernetes, Docker, Azure, Microservices},
+}
+
 \name{Shmatkov Oleg} % Your name
 % You can merge both of these into a single line, if you do not have a website.
-\address{+37360790996 \\ Chișinău, Moldova} 
-\address{oleg.shmatkoff@gmail.com \\ \href{https://www.linkedin.com/in/shmatkov-oleg-199bab205}{LinkedIn}}  %
+\address{+37360790996 \\ Chișinău, Moldova}
+\address{oleg.shmatkoff@gmail.com \\ \href{https://www.linkedin.com/in/shmatkov-oleg-199bab205}{LinkedIn}}
 
 \begin{document}
 
 %----------------------------------------------------------------------------------------
-%	OBJECTIVE
+%	SUMMARY
 %----------------------------------------------------------------------------------------
 
-\begin{rSection}{OBJECTIVE}
+\begin{rSection}{Summary}
 
-{Senior Software Engineer with 8+ years building production systems across the pharmaceutical, insurance, and government sectors. Specialised in .NET, distributed systems, Kubernetes, NATS, and PostgreSQL.}
-
+Senior Software Engineer with 8+ years building production systems across the pharmaceutical, insurance, and government sectors. Specialised in .NET, distributed systems, Kubernetes, NATS, and PostgreSQL.
 
 \end{rSection}
+
 %----------------------------------------------------------------------------------------
-%	EDUCATION SECTION
+%	SKILLS
+%----------------------------------------------------------------------------------------
+
+\begin{rSection}{Skills}
+
+\rSkill{Technical Skills}{C\#, .NET 10, ASP.NET Core, EF Core, Vue 3, TypeScript, PostgreSQL, NATS, Kubernetes, Docker, Microsoft Azure, Clean Architecture, DDD, Microservices, CI/CD}
+\rSkill{Languages}{English (B2), Russian (Native)}
+\rSkill{Soft Skills}{Strong problem-solving and analytical skills, effective communication and cross-team collaboration, adaptability in dynamic and fast-paced environments, taking responsibility for critical features from design to delivery, ability to mentor and support junior developers}
+
+\end{rSection}
+
+%----------------------------------------------------------------------------------------
+%	EXPERIENCE
+%----------------------------------------------------------------------------------------
+
+\begin{rSection}{Experience}
+
+\rJob{.NET Full-Stack Developer (.NET + Vue)}{Mar 2022 -- Present}{Navi Group}{Dublin, Ireland}{Ireland's cloud-based pharmacy dispensing platform built on Microsoft Azure.}
+\begin{rBullets}
+    \item Architected and delivered a domain-driven microservice system (12+ services) over NATS message bus.
+    \item Optimised PostgreSQL full-text search across 10M+ records, cutting average query time from 8s to 0.6s.
+    \item Designed and built a reporting service covering 20+ report types --- became one of the core product features.
+    \item Worked across the full stack (ASP.NET Core, Vue 3, PostgreSQL, NATS, Docker, Kubernetes) in a team of 10, collaborating closely with QA on test coverage.
+\end{rBullets}
+
+\rJob{Full Stack Developer (.NET + Angular)}{Sep 2020 -- Feb 2022}{MYRTEX}{Moscow, Russia}{No-code SaaS platform for government grant competitions and corporate portals, used by 400K+ users.}
+\begin{rBullets}
+    \item Developed and maintained microservices handling the competition lifecycle --- application submission, expert evaluation, result publication --- serving 1,000+ concurrent grant programmes.
+    \item Extended the no-code page builder (Konstructors.Portals) with 3 new customisation components, enabling clients to launch branded portals without developer involvement.
+    \item Collaborated with design and QA teams in 2-week sprints; platform scaled to 100K+ submitted projects during tenure.
+\end{rBullets}
+
+\rJob{Back End Developer (.NET)}{Sep 2017 -- Sep 2020}{IT-Trends}{Tiraspol, Moldova}{Full-cycle backend development for insurance, government, and enterprise clients.}
+\begin{rBullets}
+    \item Built from scratch a tariff calculation engine for an insurance platform (.NET Core) --- implemented complex multi-variable pricing logic with integration to ASAS (Moldovan Automated Insurance Information System) for real-time vehicle and policy data; contributed to a 2.5x increase in online policy sales within 6 months of launch.
+    \item Optimised a legacy enterprise system (Razor Pages, .NET Framework, MSSQL) --- rewrote N+1 ORM queries, added composite indexes and output caching, reducing average page load time from 6s to 1.2s.
+    \item Designed and implemented an SSO system (OpenID Connect) unifying authentication across 4 government portals --- reduced login friction and eliminated duplicate identity management.
+\end{rBullets}
+
+\end{rSection}
+
+%----------------------------------------------------------------------------------------
+%	EDUCATION
 %----------------------------------------------------------------------------------------
 
 \begin{rSection}{Education}
 
-{\bf Bachelor's degree of Software Engineering}, Shevchenko Transnistria State University \hfill {2013 - 2017}
-%Minor in Linguistics \smallskip \\
-%Member of Eta Kappa Nu \\
-%Member of Upsilon Pi Epsilon \\
-
+\textbf{Bachelor's degree of Software Engineering}, Shevchenko Transnistria State University \hfill 2013 -- 2017
 
 \end{rSection}
 
-%----------------------------------------------------------------------------------------
-% TECHINICAL STRENGTHS	
-%----------------------------------------------------------------------------------------
-\begin{rSection}{SKILLS}
-
-\begin{tabular}{ @{} >{\bfseries}p{3cm} @{\hspace{6ex}} p{15.5cm} }
-Technical Skills & C\#, .NET 10, ASP.NET Core, EF Core, Vue 3, TypeScript, PostgreSQL, NATS, Kubernetes, Docker, Microsoft Azure, Clean Architecture, DDD, Microservices, CI/CD \\
-Languages & English (B2), Russian (Native) \\
-Soft Skills & Strong problem-solving and analytical skills, effective communication and cross-team collaboration, adaptability in dynamic and fast-paced environments, taking responsibility for critical features from design to delivery, ability to mentor and support junior developers\\
-\end{tabular}\\
-\end{rSection}
-\begin{rSection}{EXPERIENCE}
-
-\textbf{.NET Full-Stack Developer (.NET + Vue)} \hfill Mar 2022 - Present\\
-Navi Group \hfill \textit{Ireland, Dublin}\\
-\textit{Ireland's cloud-based pharmacy dispensing platform built on Microsoft Azure.}
- \begin{itemize}
-    \itemsep -3pt {}
-     \item Architected and delivered a domain-driven microservice system (12+ services) over NATS message bus.
-     \item Optimised PostgreSQL full-text search across 10M+ records, cutting average query time from 8s to 0.6s.
-     \item Designed and built a reporting service covering 20+ report types --- became one of the core product features.
-     \item Worked across the full stack (ASP.NET Core, Vue 3, PostgreSQL, NATS, Docker, Kubernetes) in a team of 10, collaborating closely with QA on test coverage.
- \end{itemize}
-
-\textbf{Full Stack Developer (.NET + Angular)} \hfill Sep 2020 - Feb 2022\\
-MYRTEX \hfill \textit{Moscow, Russia}\\
-\textit{No-code SaaS platform for government grant competitions and corporate portals, used by 400K+ users.}
- \begin{itemize}
-    \itemsep -3pt {}
-     \item Developed and maintained microservices handling the competition lifecycle --- application submission, expert evaluation, result publication --- serving 1,000+ concurrent grant programmes.
-     \item Extended the no-code page builder (Konstructors.Portals) with 3 new customisation components, enabling clients to launch branded portals without developer involvement.
-     \item Collaborated with design and QA teams in 2-week sprints; platform scaled to 100K+ submitted projects during tenure.
- \end{itemize}
-
-\textbf{Back End Developer (.NET)} \hfill Sep 2017 - Sep 2020\\
-IT-Trends \hfill \textit{Tiraspol, Moldova}\\
-\textit{Full-cycle backend development for insurance, government, and enterprise clients.}
- \begin{itemize}
-    \itemsep -3pt {}
-    \item Built from scratch a tariff calculation engine for an insurance platform (.NET Core) --- implemented complex multi-variable pricing logic with integration to ASAS (Moldovan Automated Insurance Information System) for real-time vehicle and policy data; contributed to a 2.5x increase in online policy sales within 6 months of launch.
-    \item Optimised a legacy enterprise system (Razor Pages, .NET Framework, MSSQL) --- rewrote N+1 ORM queries, added composite indexes and output caching, reducing average page load time from 6s to 1.2s.
-    \item Designed and implemented an SSO system (OpenID Connect) unifying authentication across 4 government portals --- reduced login friction and eliminated duplicate identity management.
- \end{itemize}
-
-\end{rSection} 
 \end{document}
