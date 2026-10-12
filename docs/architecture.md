@@ -185,7 +185,7 @@ ATS-требования к шаблону: одна колонка, без та
 | GET   | `/api/agents`           | Каталог агентов и моделей                                                  |
 | POST  | `/api/jobs`             | Тело: `{ vacancyText, baseCv (JSON), agentId, modelId }` → `202 { jobId }` |
 | GET   | `/api/jobs/{id}`        | Статус: `Queued/Running/Succeeded/Failed`, текущий шаг, ошибка             |
-| GET   | `/api/jobs/{id}/events` | SSE с прогрессом шагов (опционально, вместо поллинга)                      |
+| GET   | `/api/jobs/{id}/events` | SSE с прогрессом шагов — **не реализовано в этой итерации** (поллинг `GET /api/jobs/{id}`) |
 | GET   | `/api/jobs/{id}/pdf`    | `application/pdf` (inline; `?download=1` → attachment)                     |
 | GET   | `/health`               | Health check (наличие orca и tectonic)                                     |
 
@@ -195,6 +195,7 @@ ATS-требования к шаблону: одна колонка, без та
 - Входные данные не валидируются отдельно: если `baseCv` не десериализуется — `400 ProblemDetails`
 с текстом ошибки парсинга.
 - Логи — `ILogger` + Serilog; корреляция по `jobId`.
+- Итоговый HTTP-контракт (поля DTO, коды ответов, тексты ошибок) — запись части 6 в `docs/plan/PROGRESS.md`.
 
 ### Обработка ошибок
 

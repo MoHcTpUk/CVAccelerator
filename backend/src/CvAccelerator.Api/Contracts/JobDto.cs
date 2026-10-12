@@ -1,0 +1,50 @@
+using CvAccelerator.Core.Jobs;
+using CvAccelerator.Api.Endpoints;
+using CvAccelerator.Core.Pipeline;
+
+namespace CvAccelerator.Api.Contracts;
+
+public sealed record JobStepDto(
+    string Name,
+    JobStepStatus Status,
+    DateTime? StartedAt,
+    DateTime? FinishedAt,
+    string? Message);
+
+public sealed record JobErrorDto(string Step, string Message, string? Details);
+
+/// <summary>Job status for the UI. <see cref="PdfUrl"/> and <see cref="FileName"/> are set only when succeeded.</summary>
+public sealed record JobDto(
+    string Id,
+    JobStatus Status,
+    string AgentId,
+    string ModelId,
+    DateTime CreatedAt,
+    DateTime? StartedAt,
+    DateTime? FinishedAt,
+    string? CurrentStep,
+    IReadOnlyList<JobStepDto> Steps,
+    JobErrorDto? Error,
+    string? PdfUrl,
+    string? FileName)
+{
+    public static JobDto From(JobSnapshot job)
+    {
+        var succeeded = job.Status == JobStatus.Succeeded;
+        return new JobDto(
+            job.Id.ToString(),
+            job.Status,
+            job.AgentId,
+            job.ModelId,
+            job.CreatedAt.UtcDateTime,
+            job.StartedAt?.UtcDateTime,
+            job.FinishedAt?.UtcDateTime,
+            job.CurrentStep,
+            [.. job.Steps.Select(s => new JobStepDto(s.Name, s.Status, s.StartedAt?.UtcDateTime, s.FinishedAt?.UtcDateTime, s.Message))],
+            job.Error is { } error ? From(error) : null,
+            succeeded ? JobsEndpoints.PdfPath(job.Id) : null,
+            succeeded ? job.PdfFileName : null);
+    }
+
+    private static JobErrorDto From(PipelineError error) => new(error.Step, error.Message, error.Details);
+}

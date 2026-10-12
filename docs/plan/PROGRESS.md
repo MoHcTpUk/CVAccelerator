@@ -398,3 +398,85 @@
   - Модель может убрать слово из пункта базы (NATS) — правило «keep facts truthful» это не запрещает; оценка покрытия — задел `ats-score`.
   - Риски части 1 остаются: транскрипты воркеров с вакансией копятся в `~/.claude/projects/…orca-workspace/`, Bash-deny по
     префиксу обходим, `agentWait` live не воспроизведён (покрыт unit-тестом на изменённой фикстуре).
+
+### Часть 6 — HTTP API и фоновая обработка задач — 2026-10-12
+- Статус: **done**. Orca 1.4.221, Tectonic 0.17.0, macOS.
+- Сделано:
+  - Core: `IJobQueue { bool TryEnqueue(JobId); IAsyncEnumerable<JobId> DequeueAllAsync(CancellationToken); }`.
+  - Infrastructure/Jobs: `JobsOptions.MaxConcurrency = 1`, `QueueCapacity = 100` (валидация ≥ 1, `ValidateOnStart`);
+    `ChannelJobQueue` (bounded `Channel<JobId>`, переполнение → `false`); `SyncProgress<T>`; `PdfFileNameBuilder`
+    (`Slugify` — `public static`, `MaxSlugLength = 40`); `JobProcessor : BackgroundService` (`Parallel.ForEachAsync`,
+    `JobStepName = "job"`); `PipelineValidationService` (hosted, `IPipelineRunner.Validate()` в `StartAsync`).
+    Всё регистрируется в `AddInfrastructure` (hosted-сервисы требуют `IPipelineRunner` из `AddCvCore`).
+  - Api: `Program.cs` (Serilog, все `Add*`, `ConfigureHttpJsonOptions`, ProblemDetails, health checks, статика SPA, fallback),
+    `Endpoints/AgentsEndpoints.cs`, `Endpoints/JobsEndpoints.cs`, `Contracts/` (`AgentDto`, `CreateJobRequest`,
+    `CreateJobResponse`, `JobDto`, `JobStepDto`, `JobErrorDto`), `Errors/BadRequestException.cs`, `Errors/ApiExceptionHandler.cs`,
+    `Health/HealthReportWriter.cs`, `CvAccelerator.Api.http` (примеры + переопределения через env).
+  - `scripts/smoke-api.sh` (`--base-url`, `--agent`, `--model`, `--timeout-sec`; curl + python3), PDF — в `./out/`
+    (добавлен в `.gitignore`).
+  - Тесты: `CvAccelerator.Api.Tests` (24, `WebApplicationFactory<Program>`), в `CvAccelerator.Infrastructure.Tests` +16
+    (`PdfFileNameBuilderTests`, `ChannelJobQueueTests`, `JobProcessorTests`). `Microsoft.AspNetCore.Mvc.Testing` 10.0.0.
+  - `docs/architecture.md` §8: SSE отмечен как «не реализовано в этой итерации».
+- **Итоговый HTTP-контракт** (порт `http://localhost:5080`, профиль `http` в `launchSettings.json`). JSON — camelCase, enum —
+  строками, даты — ISO 8601 UTC с суффиксом `Z` (`2026-10-12T11:13:16.244476Z`). Ошибки — `application/problem+json`
+  (`type`, `title`, `status`, `detail`, `traceId`). Отсутствующие значения сериализуются как `null` (поля не пропадают).
+  - `GET /api/agents` → 200 `[{ "id", "displayName", "models": [..] }]` (без `orcaAgentId`).
+  - `POST /api/jobs` `{ vacancyText, baseCv, agentId, modelId }` → 202 `{ "jobId": "<32 hex>" }` + `Location: /api/jobs/{jobId}`.
+    400 (`detail`): битое тело — «Некорректный JSON в теле запроса: <сообщение System.Text.Json с Path/LineNumber/BytePositionInLine>»;
+    нет тела — «Некорректный запрос: <сообщение ASP.NET Core>»; «Текст вакансии пуст»; «Неизвестный агент 'x'»;
+    «Модель 'y' недоступна для агента 'x'»; `baseCv` отсутствует/`null` — «baseCv: поле обязательно»; не объект и не строка —
+    «baseCv: ожидается JSON-объект или строка с JSON, получено: Number»; ошибка разбора — «baseCv: Некорректный CV JSON: … LineNumber:
+    0 | BytePositionInLine: 6.». Порядок проверок: тело → vacancyText → агент/модель → baseCv. 503 — «Очередь задач переполнена».
+  - `GET /api/jobs/{id}` → 200 `JobDto` (как в §4 плана: `id, status, agentId, modelId, createdAt, startedAt, finishedAt,
+    currentStep, steps[{name, status, startedAt, finishedAt, message}], error{step, message, details}|null, pdfUrl|null,
+    fileName|null`); `pdfUrl`/`fileName` — только при `Succeeded`. 404 «Задача не найдена» (в т.ч. id не GUID и истёкшая задача).
+  - `GET /api/jobs/{id}/pdf[?download=1|true]` → 200 `application/pdf`, `Content-Disposition: inline; filename=…; filename*=UTF-8''…`
+    (`attachment` при `download`). 404; 409 — `detail` = `error.message` задачи (Failed) или «Задача ещё выполняется».
+  - `GET /health` → 200/503 `{ "status": "Healthy|Degraded|Unhealthy", "checks": [{ "name": "orca"|"tectonic", "status",
+    "description", "durationMs" }] }`. Degraded → 200.
+  - Неизвестный `/api/**` → 404 ProblemDetails «Ресурс API не найден»; прочие пути → `index.html` из `wwwroot` (часть 7).
+  - `steps[].message`: последнее сообщение шага (для `adapt` — «Агент работает: N мин», для `export-pdf` — итог подгонки).
+- Отклонения от плана и почему:
+  - Лог-скоуп `JobId` — через `ILogger.BeginScope(Dictionary)`, а не `Serilog.Context.LogContext`: Infrastructure не зависит от
+    Serilog; Serilog-провайдер MEL превращает скоуп в свойство события (при `Enrich.FromLogContext`), как и в `PipelineRunner`.
+  - `POST` при переполнении очереди: задача уже создана в store (`CreateAsync` до `TryEnqueue`) — она помечается `Failed`
+    (step `job`, «Очередь задач переполнена») и истекает по TTL; удаления из `IJobStore` нет.
+  - `RouteHandlerOptions.ThrowOnBadRequest = true` во всех окружениях: иначе вне Development битое тело даёт пустой 400 без
+    `BadHttpRequestException`. Добавлен `UseStatusCodePages()` (ProblemDetails для пустых 404/405).
+    `UseSerilogRequestLogging` стоит перед `UseExceptionHandler`, чтобы логировать итоговый код (400), а не исключение как 500.
+  - `ShutdownTimeout` = max(текущий, `Orca:CleanupTimeout` + 10 с) — через `AddOptions<HostOptions>().Configure<IOptions<OrcaOptions>>`.
+  - Прогресс в `JobProcessor` пишется синхронно (`UpdateAsync(...).GetAwaiter().GetResult()`), ошибки записи прогресса
+    логируются и не роняют задачу. Отказ (`FailAsync`) пишет без токена отмены — состояние фиксируется и при остановке хоста.
+  - При остановке хоста выполняющаяся задача получает отмену → `Failed` «Выполнение отменено» (Orca-клиент убирает за собой).
+  - LLM-free конфигурация переопределением одного элемента: `Pipeline__Steps__0=copy-base-cv` (элементы 1, 2 из appsettings
+    остаются → `copy-base-cv, render-latex, export-pdf`). Удалить элемент массива переменной окружения нельзя.
+  - При отсутствии `wwwroot` (до части 7) ASP.NET Core пишет warning «The WebRootPath was not found» — ожидаемо.
+- Решения и контракты, важные для следующих частей:
+  - Для frontend (часть 7): поллинг `GET /api/jobs/{id}`; задача после `Succeeded` живёт `Jobs:Ttl` (2 ч), затем 404.
+  - Тестовая фабрика `ApiFactory` (`tests/CvAccelerator.Api.Tests`): временный `Workspace:Root`, `WarmUpOnStartup=false`, фейковые
+    health checks (`OrcaHealth`/`TectonicHealth`), опционально фейковый `ILlmClient` (`FakeLlmClient`, умеет ждать `Release()`).
+- Ручная проверка (§7, реальная Orca, haiku 4.5):
+  - `dotnet run --project backend/src/CvAccelerator.Api`; `curl -s localhost:5080/health` → Healthy: orca «Orca 1.4.221, рабочая папка
+    ~/.cv-accelerator/orca-workspace» (249 мс), tectonic «Tectonic 0.17.0» (35 мс).
+  - `scripts/smoke-api.sh --model claude-haiku-4-5-20251001` → **PASS**, job `a3d956a9a1294c01b1b681365357b616`:
+    `adapt` 117.4 с (worker `ready` 3.6 с, `worker_done` 114.8 с, уборка ≈ 2.6 с), `render-latex` < 0.1 с, `export-pdf` 1.2 с
+    (2 попытки fit: 2 стр. на 11pt → 1 стр. после `compact-spacing`); итого 118.6 с. PDF `cv-northwind-health-2026-10-12.pdf`
+    (26 478 байт) — 1 стр. A4 (595.28 × 841.89 pt), Title «Shmatkov Oleg - Senior .NET Engineer — Platform Team CV»; в навыках
+    Kafka, Terraform, GitHub Actions.
+  - После прогона: `<temp>/cv-accelerator/jobs/` пуст, `~/.cv-accelerator/orca-workspace/jobs/` пуст, `orca terminal list --worktree
+    path:…/orca-workspace` → 0 терминалов; `worker-list --run run_9b80a62c7a2c` → `succeeded` / `released`. API остановлен (SIGINT,
+    «Hosting stopped»).
+  - LLM-free (`Pipeline__Steps__0=copy-base-cv`) — `scripts/smoke-api.sh` → PASS за 0.7 с, `cv-2026-10-12.pdf`.
+- Как проверить:
+  ```
+  dotnet build backend/CvAccelerator.slnx                # 0 warnings
+  dotnet test --solution backend/CvAccelerator.slnx      # 373: 371 passed, 2 skipped (live Orca)
+  dotnet run --project backend/src/CvAccelerator.Api     # http://localhost:5080
+  curl -s localhost:5080/health
+  scripts/smoke-api.sh --model claude-haiku-4-5-20251001
+  ```
+- Известные проблемы / TODO:
+  - Тесты `Api.Tests`, которым нужен Tectonic (успешный PDF, `fileName`, шаги после успеха), пропускаются без него; тест
+    `MaxConcurrency` проверяет только терминальный статус (без Tectonic задачи завершаются `Failed` на `export-pdf`).
+  - Задачи в очереди при остановке хоста теряются (in-memory store) — ожидаемо для этой итерации.
+  - Неизвестный HTTP-метод на существующем пути `/api/**` может попасть в catch-all и дать 404 вместо 405 (не проверялось).

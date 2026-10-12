@@ -1,0 +1,167 @@
+using System.Net;
+using System.Net.Http.Json;
+using CvAccelerator.Core.Jobs;
+using UglyToad.PdfPig;
+
+namespace CvAccelerator.Api.Tests;
+
+public sealed class JobProcessingTests
+{
+    private static CancellationToken Ct => TestData.Ct;
+
+    [Fact]
+    public async Task LlmFree_ProducesOnePagePdf()
+    {
+        Tectonic.SkipIfMissing();
+        await using var factory = new ApiFactory(settings: ApiFactory.LlmFree);
+        using var client = factory.CreateClient();
+
+        var id = await client.CreateJobAsync();
+        var job = await client.WaitFinishedAsync(id);
+
+        job.Status.ShouldBe(JobStatus.Succeeded, job.Error?.Message);
+        job.Steps.Select(s => s.Name).ShouldBe(["copy-base-cv", "render-latex", "export-pdf"]);
+        job.PdfUrl.ShouldBe($"/api/jobs/{id}/pdf");
+        job.FileName!.ShouldMatch(@"^cv-\d{4}-\d{2}-\d{2}\.pdf$");
+
+        var inline = await client.GetAsync(job.PdfUrl, Ct);
+        inline.StatusCode.ShouldBe(HttpStatusCode.OK);
+        inline.Content.Headers.ContentType!.MediaType.ShouldBe("application/pdf");
+        inline.Content.Headers.ContentDisposition!.DispositionType.ShouldBe("inline");
+        inline.Content.Headers.ContentDisposition.FileName!.Trim('"').ShouldBe(job.FileName);
+        using (var pdf = PdfDocument.Open(await inline.Content.ReadAsByteArrayAsync(Ct)))
+            pdf.NumberOfPages.ShouldBe(1);
+
+        var download = await client.GetAsync(job.PdfUrl + "?download=1", Ct);
+        download.StatusCode.ShouldBe(HttpStatusCode.OK);
+        download.Content.Headers.ContentDisposition!.DispositionType.ShouldBe("attachment");
+        download.Content.Headers.ContentDisposition.FileNameStar.ShouldBe(job.FileName);
+
+        // The job's working directory is removed after completion.
+        factory.WorkspaceRoot.EnumerateFileSystemInfos().ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task FakeLlm_TargetCompanyGoesToFileName_AndStepsProgress()
+    {
+        Tectonic.SkipIfMissing();
+        // MaxConcurrency = 1: the second job waits in the queue while the first one blocks in the LLM step,
+        // so its snapshot right after creation is observable.
+        var blocker = new FakeLlmClient(_ => TestData.CvFor("Northwind Health"), waitForSignal: true);
+        await using var factory = new ApiFactory(blocker);
+        using var client = factory.CreateClient();
+
+        var first = await client.CreateJobAsync();
+        await blocker.WaitEnteredAsync(Ct);
+        var second = await client.CreateJobAsync();
+
+        var queued = await client.GetJobAsync(second);
+        queued.Status.ShouldBe(JobStatus.Queued);
+        queued.CurrentStep.ShouldBeNull();
+        queued.StartedAt.ShouldBeNull();
+        queued.Steps.Select(s => s.Name).ShouldBe(["adapt", "render-latex", "export-pdf"]);
+        queued.Steps.ShouldAllBe(s => s.Status == JobStepStatus.Pending && s.StartedAt == null && s.FinishedAt == null);
+        queued.PdfUrl.ShouldBeNull();
+        queued.FileName.ShouldBeNull();
+
+        blocker.Release();
+        await client.WaitFinishedAsync(first);
+        var job = await client.WaitFinishedAsync(second);
+
+        job.Status.ShouldBe(JobStatus.Succeeded, job.Error?.Message);
+        job.FileName!.ShouldStartWith("cv-northwind-health-");
+        job.CurrentStep.ShouldBeNull();
+        job.Error.ShouldBeNull();
+        job.StartedAt.ShouldNotBeNull();
+        job.FinishedAt.ShouldNotBeNull();
+        job.Steps.ShouldAllBe(s => s.Status == JobStepStatus.Succeeded && s.StartedAt != null && s.FinishedAt != null);
+    }
+
+    [Fact]
+    public async Task FakeLlmInvalidJson_FailsAtAdapt_AndPdfIs409()
+    {
+        await using var factory = new ApiFactory(new FakeLlmClient(_ => "Sorry, here is your CV: {not json"));
+        using var client = factory.CreateClient();
+
+        var id = await client.CreateJobAsync();
+        var job = await client.WaitFinishedAsync(id);
+
+        job.Status.ShouldBe(JobStatus.Failed);
+        job.Error.ShouldNotBeNull();
+        job.Error.Step.ShouldBe("adapt");
+        job.Error.Message.ShouldContain("JSON");
+        job.CurrentStep.ShouldBeNull();
+        job.PdfUrl.ShouldBeNull();
+        job.Steps[0].Status.ShouldBe(JobStepStatus.Failed);
+        job.Steps.Skip(1).ShouldAllBe(s => s.Status == JobStepStatus.Pending);
+
+        var pdf = await client.GetAsync($"/api/jobs/{id}/pdf", Ct);
+        pdf.StatusCode.ShouldBe(HttpStatusCode.Conflict);
+        (await pdf.ReadProblemAsync()).Detail.ShouldBe(job.Error.Message);
+    }
+
+    [Fact]
+    public async Task PdfOfRunningJob_Is409()
+    {
+        var llm = new FakeLlmClient(_ => TestData.BaseCvJson, waitForSignal: true);
+        await using var factory = new ApiFactory(llm);
+        using var client = factory.CreateClient();
+
+        var id = await client.CreateJobAsync();
+        await llm.WaitEnteredAsync(Ct);
+
+        var job = await client.GetJobAsync(id);
+        job.Status.ShouldBe(JobStatus.Running);
+        job.CurrentStep.ShouldBe("adapt");
+        job.Steps[0].Status.ShouldBe(JobStepStatus.Running);
+
+        var pdf = await client.GetAsync($"/api/jobs/{id}/pdf", Ct);
+        pdf.StatusCode.ShouldBe(HttpStatusCode.Conflict);
+        (await pdf.ReadProblemAsync()).Detail.ShouldBe("Задача ещё выполняется");
+
+        llm.Release();
+        await client.WaitFinishedAsync(id);
+    }
+
+    [Fact]
+    public async Task MaxConcurrencyOne_SecondJobWaits_BothFinish()
+    {
+        var llm = new FakeLlmClient(_ => TestData.BaseCvJson, waitForSignal: true);
+        await using var factory = new ApiFactory(llm);
+        using var client = factory.CreateClient();
+
+        var first = await client.CreateJobAsync();
+        await llm.WaitEnteredAsync(Ct);
+        var second = await client.CreateJobAsync();
+
+        await Task.Delay(500, Ct);
+        (await client.GetJobAsync(first)).Status.ShouldBe(JobStatus.Running);
+        (await client.GetJobAsync(second)).Status.ShouldBe(JobStatus.Queued);
+        llm.Calls.ShouldBe(1);
+
+        llm.Release();
+
+        // Without Tectonic export-pdf fails; either way both jobs reach a terminal status.
+        (await client.WaitFinishedAsync(first)).Status.ShouldBeOneOf(JobStatus.Succeeded, JobStatus.Failed);
+        (await client.WaitFinishedAsync(second)).Status.ShouldBeOneOf(JobStatus.Succeeded, JobStatus.Failed);
+        llm.Calls.ShouldBe(2);
+    }
+
+    [Fact]
+    public async Task FullQueue_Returns503()
+    {
+        var llm = new FakeLlmClient(_ => TestData.BaseCvJson, waitForSignal: true);
+        await using var factory = new ApiFactory(llm, new Dictionary<string, string?> { ["Jobs:QueueCapacity"] = "1" });
+        using var client = factory.CreateClient();
+
+        await client.CreateJobAsync();
+        await llm.WaitEnteredAsync(Ct);
+        await client.CreateJobAsync();
+
+        var response = await client.PostAsJsonAsync("/api/jobs", TestData.Body(), Ct);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.ServiceUnavailable);
+        (await response.ReadProblemAsync()).Detail.ShouldBe("Очередь задач переполнена");
+        llm.Release();
+    }
+}

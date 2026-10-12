@@ -1,0 +1,49 @@
+# CV Accelerator API — examples (VS Code REST Client / JetBrains HTTP Client).
+# Start: dotnet run --project backend/src/CvAccelerator.Api   (http://localhost:5080)
+#
+# Configuration overrides via environment variables (section:key → section__key), e.g.:
+#   Orca__ExecutablePath=/opt/orca/bin/orca
+#   Jobs__MaxConcurrency=2
+#   Workspace__KeepWorkDirs=true
+#   Pipeline__Steps__0=copy-base-cv     # LLM-free pipeline: copy-base-cv, render-latex, export-pdf
+#   Latex__Tectonic__ExecutablePath=/usr/local/bin/tectonic
+
+@baseUrl = http://localhost:5080
+
+### Health: orca and tectonic checks (200 Healthy / 503 Unhealthy)
+GET {{baseUrl}}/health
+
+### Agent catalog
+GET {{baseUrl}}/api/agents
+
+### Create a job: base CV from samples/base-cv.json (as a JSON object), vacancy as text
+# @name createJob
+POST {{baseUrl}}/api/jobs
+Content-Type: application/json
+
+{
+  "vacancyText": "Northwind Health is hiring a Senior .NET Engineer (Platform Team). Kafka, Terraform, GitHub Actions, Kubernetes, PostgreSQL.",
+  "baseCv": < ../../../samples/base-cv.json,
+  "agentId": "claude-code",
+  "modelId": "claude-haiku-4-5-20251001"
+}
+
+### Job status (poll until status is Succeeded or Failed)
+GET {{baseUrl}}/api/jobs/{{createJob.response.body.jobId}}
+
+### PDF inline
+GET {{baseUrl}}/api/jobs/{{createJob.response.body.jobId}}/pdf
+
+### PDF as attachment
+GET {{baseUrl}}/api/jobs/{{createJob.response.body.jobId}}/pdf?download=1
+
+### 400: base CV as a string with broken JSON
+POST {{baseUrl}}/api/jobs
+Content-Type: application/json
+
+{
+  "vacancyText": "Any vacancy",
+  "baseCv": "{\"basics\": {\"name\": }",
+  "agentId": "claude-code",
+  "modelId": "claude-sonnet-5-5"
+}

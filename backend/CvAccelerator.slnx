@@ -10,6 +10,7 @@
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/CvAccelerator.Adaptation.Tests/CvAccelerator.Adaptation.Tests.csproj" />
+    <Project Path="tests/CvAccelerator.Api.Tests/CvAccelerator.Api.Tests.csproj" />
     <Project Path="tests/CvAccelerator.Architecture.Tests/CvAccelerator.Architecture.Tests.csproj" />
     <Project Path="tests/CvAccelerator.Core.Tests/CvAccelerator.Core.Tests.csproj" />
     <Project Path="tests/CvAccelerator.Export.Pdf.Tests/CvAccelerator.Export.Pdf.Tests.csproj" />

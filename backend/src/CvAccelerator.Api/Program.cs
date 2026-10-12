@@ -1,9 +1,15 @@
+using System.Text.Json.Serialization;
 using CvAccelerator.Adaptation;
+using CvAccelerator.Api.Endpoints;
+using CvAccelerator.Api.Errors;
+using CvAccelerator.Api.Health;
 using CvAccelerator.Core;
 using CvAccelerator.Export.Pdf;
 using CvAccelerator.Infrastructure;
 using CvAccelerator.Llm.Orca;
 using CvAccelerator.Rendering.Latex;
+using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using Microsoft.Extensions.Options;
 using Serilog;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -21,12 +27,50 @@ builder.Services.AddOrcaLlmClient(builder.Configuration);
 builder.Services.AddLatexRendering(builder.Configuration);
 builder.Services.AddPdfExport(builder.Configuration);
 
+// On shutdown the Orca client must have time to stop its worker and close the terminal.
+builder.Services.AddOptions<HostOptions>()
+    .Configure<IOptions<OrcaOptions>>((host, orca) =>
+    {
+        var required = orca.Value.CleanupTimeout + TimeSpan.FromSeconds(10);
+        if (host.ShutdownTimeout < required)
+            host.ShutdownTimeout = required;
+    });
+
+builder.Services.ConfigureHttpJsonOptions(options =>
+{
+    options.SerializerOptions.PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.CamelCase;
+    options.SerializerOptions.Converters.Add(new JsonStringEnumConverter());
+});
+
+// Malformed request bodies throw BadHttpRequestException (handled below) in every environment, not only Development.
+builder.Services.Configure<RouteHandlerOptions>(options => options.ThrowOnBadRequest = true);
+builder.Services.AddProblemDetails();
+builder.Services.AddExceptionHandler<ApiExceptionHandler>();
+
+builder.Services.AddHealthChecks()
+    .AddCheck<OrcaHealthCheck>("orca")
+    .AddCheck<TectonicHealthCheck>("tectonic");
+
 var app = builder.Build();
 
+// Request logging goes first so it records the final status code produced by the exception handler.
 app.UseSerilogRequestLogging();
+app.UseExceptionHandler();
+app.UseStatusCodePages();
 
-// Temporary stub; real checks (orca, tectonic) come with the API part.
-app.MapGet("/health", () => Results.Ok(new { status = "Healthy" }));
+// SPA build (part 7) is served from wwwroot.
+app.UseDefaultFiles();
+app.UseStaticFiles();
+
+var api = app.MapGroup("/api");
+api.MapAgentsEndpoints();
+api.MapJobsEndpoints();
+// Unknown API routes are 404 ProblemDetails, never the SPA's index.html.
+api.Map("/{**path}", () => TypedResults.Problem(statusCode: StatusCodes.Status404NotFound, detail: "Ресурс API не найден"));
+
+app.MapHealthChecks("/health", new HealthCheckOptions { ResponseWriter = HealthReportWriter.WriteAsync });
+
+app.MapFallbackToFile("index.html");
 
 app.Run();
 
