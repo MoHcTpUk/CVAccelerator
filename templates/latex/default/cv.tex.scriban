@@ -1,0 +1,178 @@
+{{~ # All model values are already escaped LaTeX. Do not escape them again, do not build LaTeX from raw data. See README.md. ~}}
+\documentclass{resume} % Custom resume.cls next to this file
+
+\setresumefontsize{ {{~ layout.font_size ~}} }{ {{~ layout.baseline_skip ~}} }
+\usepackage[a4paper,margin={{ layout.margin }}]{geometry} % Document margins
+
+% Layout parameters (fit-to-one-page changes them)
+\setlength{\resumenameskip}{ {{~ layout.name_skip ~}} }
+\setlength{\resumeaddressskip}{ {{~ layout.address_skip ~}} }
+\setlength{\resumesectionskip}{ {{~ layout.section_skip ~}} }
+\setlength{\resumesectionlineskip}{ {{~ layout.section_line_skip ~}} }
+\setlength{\resumeparskip}{ {{~ layout.par_skip ~}} }
+\setlength{\resumebulletsep}{ {{~ layout.bullet_sep ~}} }
+\setlength{\resumejobskip}{ {{~ layout.job_skip ~}} }
+
+\hypersetup{
+    pdftitle={ {{~ pdf.title ~}} },
+    pdfauthor={ {{~ pdf.author ~}} },
+    pdfsubject={ {{~ pdf.subject ~}} },
+    pdfkeywords={ {{~ pdf.keywords ~}} },
+}
+
+\name{ {{~ name ~}} }
+{{~ for line in address_lines ~}}
+\address{ {{~ line ~}} }
+{{~ end ~}}
+
+\begin{document}
+{{~ if summary != "" ~}}
+
+%----------------------------------------------------------------------------------------
+%	SUMMARY
+%----------------------------------------------------------------------------------------
+
+\begin{rSection}{Summary}
+
+{{ summary }}
+
+\end{rSection}
+{{~ end ~}}
+{{~ if (skills | array.size) > 0 ~}}
+
+%----------------------------------------------------------------------------------------
+%	SKILLS
+%----------------------------------------------------------------------------------------
+
+\begin{rSection}{Skills}
+
+{{~ for skill in skills ~}}
+\rSkill{ {{~ skill.name ~}} }{ {{~ skill.keywords ~}} }
+{{~ end ~}}
+
+\end{rSection}
+{{~ end ~}}
+{{~ if (work | array.size) > 0 ~}}
+
+%----------------------------------------------------------------------------------------
+%	EXPERIENCE
+%----------------------------------------------------------------------------------------
+
+\begin{rSection}{Experience}
+{{~ for job in work ~}}
+
+\rJob{ {{~ job.position ~}} }{ {{~ job.dates ~}} }{ {{~ job.company ~}} }{ {{~ job.location ~}} }{ {{~ job.description ~}} }
+{{~ if (job.highlights | array.size) > 0 ~}}
+\begin{rBullets}
+{{~ for h in job.highlights ~}}
+    \item {{ h }}
+{{~ end ~}}
+\end{rBullets}
+{{~ end ~}}
+{{~ end ~}}
+
+\end{rSection}
+{{~ end ~}}
+{{~ if (projects | array.size) > 0 ~}}
+
+%----------------------------------------------------------------------------------------
+%	PROJECTS
+%----------------------------------------------------------------------------------------
+
+\begin{rSection}{Projects}
+{{~ for project in projects ~}}
+
+\rJob{ {{~ project.name ~}} }{ {{~ project.dates ~}} }{ {{~ project.context ~}} }{ {{~ project.link ~}} }{ {{~ project.description ~}} }
+{{~ if (project.highlights | array.size) > 0 ~}}
+\begin{rBullets}
+{{~ for h in project.highlights ~}}
+    \item {{ h }}
+{{~ end ~}}
+\end{rBullets}
+{{~ end ~}}
+{{~ end ~}}
+
+\end{rSection}
+{{~ end ~}}
+{{~ if (education | array.size) > 0 ~}}
+
+%----------------------------------------------------------------------------------------
+%	EDUCATION
+%----------------------------------------------------------------------------------------
+
+\begin{rSection}{Education}
+{{~ for e in education ~}}
+
+{{ if e.title != "" }}\textbf{ {{~ e.title ~}} }{{ if e.institution != "" }}, {{ end }}{{ end }}{{ e.institution }} \hfill {{ e.dates }}
+{{~ end ~}}
+
+\end{rSection}
+{{~ end ~}}
+{{~ if (certificates | array.size) > 0 ~}}
+
+%----------------------------------------------------------------------------------------
+%	CERTIFICATIONS
+%----------------------------------------------------------------------------------------
+
+\begin{rSection}{Certifications}
+{{~ for c in certificates ~}}
+
+\textbf{ {{~ c.name ~}} }{{ if c.issuer != "" }}, {{ c.issuer }}{{ end }} \hfill {{ c.date }}
+{{~ end ~}}
+
+\end{rSection}
+{{~ end ~}}
+{{~ if (awards | array.size) > 0 ~}}
+
+%----------------------------------------------------------------------------------------
+%	AWARDS
+%----------------------------------------------------------------------------------------
+
+\begin{rSection}{Awards}
+{{~ for a in awards ~}}
+
+\textbf{ {{~ a.title ~}} }{{ if a.awarder != "" }}, {{ a.awarder }}{{ end }} \hfill {{ a.date }}
+{{~ if a.summary != "" }}\\
+{{ a.summary }}
+{{~ end ~}}
+{{~ end ~}}
+
+\end{rSection}
+{{~ end ~}}
+{{~ if (publications | array.size) > 0 ~}}
+
+%----------------------------------------------------------------------------------------
+%	PUBLICATIONS
+%----------------------------------------------------------------------------------------
+
+\begin{rSection}{Publications}
+{{~ for p in publications ~}}
+
+\textbf{ {{~ p.name ~}} }{{ if p.publisher != "" }}, {{ p.publisher }}{{ end }} \hfill {{ p.date }}
+{{~ end ~}}
+
+\end{rSection}
+{{~ end ~}}
+{{~ if (volunteer | array.size) > 0 ~}}
+
+%----------------------------------------------------------------------------------------
+%	VOLUNTEER EXPERIENCE
+%----------------------------------------------------------------------------------------
+
+\begin{rSection}{Volunteer Experience}
+{{~ for v in volunteer ~}}
+
+\rJob{ {{~ v.position ~}} }{ {{~ v.dates ~}} }{ {{~ v.organization ~}} }{}{ {{~ v.summary ~}} }
+{{~ if (v.highlights | array.size) > 0 ~}}
+\begin{rBullets}
+{{~ for h in v.highlights ~}}
+    \item {{ h }}
+{{~ end ~}}
+\end{rBullets}
+{{~ end ~}}
+{{~ end ~}}
+
+\end{rSection}
+{{~ end ~}}
+
+\end{document}

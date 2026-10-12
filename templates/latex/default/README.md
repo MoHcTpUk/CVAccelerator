@@ -1,0 +1,72 @@
+# LaTeX-шаблон `default`
+
+Шаблон CV на основе `cv_template/resume_faangpath.tex` + `resume.cls`. Рендерится `ScribanLatexRenderer`
+(`CvAccelerator.Rendering.Latex`), компилируется XeTeX (Tectonic).
+
+| Файл | Назначение |
+|------|------------|
+| `cv.tex.scriban` | Шаблон Scriban → `cv.tex` |
+| `resume.cls` | Класс документа (копируется рядом с `cv.tex` при компиляции) |
+| `README.md` | Этот файл (при компиляции не копируется, как и `*.scriban`) |
+
+## Главное правило: данные уже экранированы
+
+Все значения модели — **готовый LaTeX**: `CvTemplateModelBuilder` экранирует каждую строку CV через
+`LatexEscaper`, а LaTeX-фрагменты (`\href{…}{…}`, разделители ` \\ `, `--` в датах) собирает сам из
+экранированных частей. В шаблоне:
+
+- **не экранируй** значения повторно (фильтров экранирования нет и не нужно);
+- **не собирай LaTeX из сырых данных** — если нужен новый фрагмент, добавь его в построитель модели.
+
+## Переменные модели
+
+Имена — snake_case. Все строки уже экранированы; пустое значение — `""`, пустой список — `[]`.
+
+| Переменная | Содержимое |
+|------------|-----------|
+| `layout.font_size`, `layout.baseline_skip` | числа без единиц (pt) для `\setresumefontsize`: `11`, `13.64` |
+| `layout.margin` | `0.4in` |
+| `layout.name_skip`, `address_skip`, `section_skip`, `section_line_skip`, `par_skip`, `bullet_sep`, `job_skip` | длины с единицами: `6pt`, `3pt`, `6pt`, `6pt`, `6.82pt`, `-3pt`, `0pt` |
+| `pdf.title`, `pdf.author`, `pdf.subject`, `pdf.keywords` | метаданные PDF для `\hypersetup` |
+| `name` | имя |
+| `address_lines[]` | до 3 строк для `\address{…}`; элементы уже соединены ` \\ ` (класс рисует ⋄), ссылки — `\href` |
+| `summary` | краткое резюме |
+| `skills[]` | `{ name, keywords }`; последняя строка — `Languages`, если есть языки |
+| `work[]` | `{ position, company, location, dates, description, highlights[] }` |
+| `projects[]` | `{ name, dates, context, link, description, highlights[] }`; `link` — `\href{…}{…}` или `""` |
+| `education[]` | `{ title, institution, dates }` |
+| `certificates[]` | `{ name, issuer, date }` |
+| `awards[]` | `{ title, awarder, date, summary }` |
+| `publications[]` | `{ name, publisher, date }` |
+| `volunteer[]` | `{ position, organization, dates, summary, highlights[] }` |
+
+Даты уже отформатированы: `2013`, `Mar 2022`, `Mar 2022 -- Present`.
+
+## Команды класса `resume.cls`
+
+- `\setresumefontsize{<pt>}{<baselineskip pt>}` — дробный кегль (`\normalsize`).
+- Длины `\resumenameskip`, `\resumeaddressskip`, `\resumesectionskip`, `\resumesectionlineskip`,
+  `\resumeparskip`, `\resumebulletsep`, `\resumejobskip` — задаются `\setlength` в преамбуле.
+- `\name{…}`, `\address{…}` (до трёх, выводятся по порядку), окружение `rSection{Заголовок}`,
+  `\rSkill{категория}{список}`, `\rJob{должность}{даты}{компания}{место}{описание}`, окружение `rBullets`.
+
+## Правила Scriban для LaTeX
+
+- `{{` вплотную к фигурной скобке LaTeX ломает парсер: `\textbf{{{ name }}}` — ошибка разбора.
+  Пиши `\textbf{ {{~ name ~}} }` → `\textbf{Oleg}`.
+- `~` слева срезает пробелы, но не переводы строк; `~}}` справа срезает пробелы и первый перевод строки.
+  Строки, где только инструкция (`for`/`if`/`end`), пиши как `{{~ for x in xs ~}}` — они не оставляют пустых строк.
+- Сразу после управляющего слова обрезку не используй: `\item {{ h }}`, а не `\item{{~ h }}` — иначе `\itemText`.
+- Внутри аргументов макросов не должно быть пустых строк: это `\par`, а `\name`/`\address` объявлены через
+  `\def` и `\par` в аргументе не принимают.
+- Пустой список перед окружением проверяй явно: `{{~ if (job.highlights | array.size) > 0 ~}}` —
+  `itemize` без `\item` не компилируется.
+- Включены `StrictVariables` и строгий доступ к членам: опечатка в имени переменной или поля — ошибка
+  рендера (`LatexRenderException`), а не пустое место.
+
+## Как добавить новый шаблон
+
+1. Создай папку рядом с `default` (например, `templates/latex/compact/`) с `cv.tex.scriban` и нужными
+   `.cls`/`.sty`/шрифтами. Всё, кроме `*.scriban` и `*.md`, копируется рядом с `cv.tex` при компиляции.
+2. Используй те же переменные модели и те же правила.
+3. Выбери шаблон в конфиге: `"Latex": { "Template": "compact" }`.

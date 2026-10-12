@@ -66,7 +66,7 @@ public sealed class PipelineContext
 }
 ```
 
-- Артефакты типизированы ключами: `ArtifactKeys.AdaptedCv` (`CvDocument`), `ArtifactKeys.Latex` (`string`),
+- Артефакты типизированы ключами: `ArtifactKeys.AdaptedCv` (`CvDocument`), `ArtifactKeys.Latex` (`LatexDocument`),
 `ArtifactKeys.Pdf` (`byte[]`). Шаг явно объявляет, что читает и что пишет → `PipelineRunner`
 на старте проверяет, что цепочка собрана корректно.
 - Порядок шагов задаётся в конфиге, шаги регистрируются в DI по имени:
@@ -144,13 +144,22 @@ public sealed class PipelineContext
 
 ## 6. Подсистема 2 — JSON → LaTeX
 
-- `ILatexRenderer.Render(CvDocument cv, LayoutOptions layout) → string`.
+- `ILatexRenderer.Render(CvDocument cv, LayoutOptions layout) → LatexDocument` (абстракции — в
+`CvAccelerator.Core.Rendering`, их использует и fit-to-one-page). `LatexDocument(Source, AssetsDirectory, Layout)`:
+исходник `cv.tex`, абсолютный путь к папке шаблона (компилятор копирует оттуда всё, кроме `*.scriban` и `*.md`)
+и параметры вёрстки, с которыми он отрендерен.
 - Шаблонизатор **Scriban** (логика-less, безопасный, удобен для не-HTML текста). Эталонный шаблон —
-`templates/latex/default/cv.tex.scriban`; имя шаблона — параметр (задел на несколько шаблонов).
-- `LatexEscaper` — обязательное экранирование всех значений (`& % $ # _ { } ~ ^ \`), подключается
-как фильтр Scriban; сырой LaTeX из данных не допускается.
-- `LayoutOptions` (размер шрифта, поля, межстрочный/межсекционный интервал) пробрасываются
-в шаблон как переменные — их использует fit-to-one-page.
+`templates/latex/default/cv.tex.scriban` + `resume.cls`; папка шаблонов и имя шаблона — конфиг
+`Latex:TemplatesRoot` / `Latex:Template` (задел на несколько шаблонов). `StrictVariables` включён.
+- **Экранирование — при построении модели шаблона**, а не фильтром Scriban: `CvTemplateModelBuilder`
+пропускает каждое значение CV через `LatexEscaper` (посимвольно, за один проход: `\ { } & % $ # _ ~ ^`,
+разрыв лигатур `--`, нормализация пробелов, удаление управляющих символов; URL для `\href` — отдельным
+правилом). LaTeX-фрагменты (`\href`, разделители адреса, `--` в датах) собирает только код из уже
+экранированных частей. Модель содержит только готовый LaTeX, поэтому забыть экранирование в шаблоне
+невозможно; сырой LaTeX из данных не допускается.
+- `LayoutOptions` (кегль, межстрочный интервал, поля, интервалы имени/адреса/секций/абзацев/пунктов)
+пробрасываются в шаблон как строки с единицами в `InvariantCulture` — их меняет fit-to-one-page.
+- Шаг `render-latex` (`RenderLatexStep`): `AdaptedCv` → `Latex` с `LayoutOptions.Default`.
 
 ATS-требования к шаблону: одна колонка, без таблиц/иконок/графики в тексте, стандартные заголовки
 секций (Summary, Experience, Skills, Education), даты в едином формате, извлекаемый текст

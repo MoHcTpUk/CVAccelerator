@@ -139,3 +139,83 @@
 - Известные проблемы / TODO:
   - `Validate()` при старте не вызывается (шагов ещё нет) — подключит часть 6.
   - Тесты процессов проверены только на macOS; на Windows пропускаются (`Assert.Skip`).
+
+### Часть 3 — Шаблон LaTeX и рендеринг JSON → LaTeX — 2026-10-12
+- Статус: **done**.
+- Сделано:
+  - Core (`CvAccelerator.Core.Rendering`): `LayoutOptions`, `LatexDocument`, `ILatexRenderer`;
+    `ArtifactKeys.Latex` (`ArtifactKey<LatexDocument>`, имя `latex`).
+  - `templates/latex/default/`: адаптированный `resume.cls`, `cv.tex.scriban`, `README.md` (переменные, правила Scriban).
+  - `CvAccelerator.Rendering.Latex`: `LatexEscaper`, `DateRangeFormatter`, `CvTemplateModel` + `CvTemplateModelBuilder`,
+    `ScribanLatexRenderer`, `LatexOptions`, `LatexRenderException`, `RenderLatexStep`,
+    `services.AddLatexRendering(IConfiguration)` (вызов добавлен в `Program.cs` Api, секция `Latex` — в `appsettings.json`).
+    Scriban 7.5.0 в `Directory.Packages.props`.
+  - `scripts/check-pdf.cs` (PdfPig 0.1.16): страницы, размер, Title/Author/Subject/Keywords, шрифты, текст;
+    `--expect-pages N`, `--expect-a4`, `--contains` (многократно); код 0 / 1 (ожидание не выполнено) / 2 (ошибка запуска/чтения).
+  - Тесты `CvAccelerator.Rendering.Latex.Tests` (94): экранирование, URL, даты (в т.ч. под `ru-RU`), построитель модели
+    (включая «отравленное» CV), рендерер (golden `Golden/base-cv.tex`, `ru-RU`, битый шаблон, неизвестная переменная
+    и поле, нет папки/файла, параллельный рендер), шаг. Тест `WriteBaseCvForManualCompilation` кладёт
+    `cv.tex` + `resume.cls` в `TestResults/base-cv/` в корне репозитория.
+- Итоговые `LayoutOptions` (значения по умолчанию = эталон): `FontSizePt` 11, `LineSpacing` 1.24, `MarginIn` 0.4,
+  `NameSkipPt` 6, `AddressSkipPt` 3, `SectionSkipPt` 6, `SectionLineSkipPt` 6, `ParSkipRatio` 0.5, `BulletSepPt` -3,
+  `JobSkipPt` 0. Добавлены вычисляемые `BaselineSkipPt` (= FontSizePt × LineSpacing) и `ParSkipPt`
+  (= ParSkipRatio × BaselineSkipPt). Числа в шаблоне — округление до 2 знаков (AwayFromZero), без хвостовых нулей.
+- Переменные модели: как в §6 плана (`layout.*`, `pdf.*`, `name`, `address_lines`, `summary`, `skills`, `work`, `projects`,
+  `education`, `certificates`, `awards`, `publications`, `volunteer`); полный список — `templates/latex/default/README.md`.
+  Записи без содержательных полей отбрасываются (пустая секция не выводится).
+- Решения и контракты, важные для следующих частей:
+  - `LatexDocument.AssetsDirectory` — абсолютный путь `<TemplatesRoot>/<Template>`; там `resume.cls`, `cv.tex.scriban`,
+    `README.md` (копировать всё, кроме `*.scriban` и `*.md`).
+  - `LatexOptions` (секция `Latex`): `TemplatesRoot` = `templates/latex` (через `PathResolver` от `AppContext.BaseDirectory`),
+    `Template` = `default`; константы `LatexOptions.SectionName`, `LatexOptions.TemplateFileName`. Часть 4 кладёт свои
+    `Latex:Tectonic`/`Latex:Fit` в ту же секцию — `LatexOptions` лишние ключи не мешают.
+  - `ScribanLatexRenderer` — singleton, разобранный шаблон кэшируется по имени (ошибка загрузки не кэшируется);
+    папка шаблона проверяется при каждом `Render`. `RenderLatexStep.StepName = "render-latex"`.
+  - `LatexRenderException(message, details?, inner?)`: Message по-русски («Ошибка разбора шаблона LaTeX «default».»,
+    «Ошибка выполнения шаблона LaTeX …», «Папка/Файл шаблона LaTeX … не найден(а)»), Details — сообщения Scriban и путь.
+  - `DateRangeFormatter.FormatDate(string?)` — одиночная дата (сертификаты, награды, публикации).
+  - Шаблоны копируются в output всех потребителей (`Content … LinkBase="templates\latex"`): проверено в `bin` Api и тестов.
+- Изменения `resume.cls` относительно эталона: fontspec + `lmroman10` по имени файла; `\XeTeXinterwordspaceshaping=2`,
+  `\frenchspacing`; без переносов (`\hyphenpenalty`/`\exhyphenpenalty` = 10000); `\raggedright` в `\AtBeginDocument`
+  вместе с `\setlength{\parskip}{\resumeparskip}` (пакет `parskip` значение не перетирает); `\setresumefontsize`;
+  интервалы — длины `\resumenameskip`, `\resumeaddressskip`, `\resumesectionskip`, `\resumesectionlineskip`,
+  `\resumeparskip`, `\resumebulletsep`, `\resumejobskip` (команды `\nameskip` и др. сохранены поверх них);
+  класс-опция кегля и `rSubsection` удалены; `\address` выводит строки в порядке объявления.
+- Отклонения от плана и почему:
+  - `EscapeUrl`: в §5 список «как есть» `-._/:?=+@!*'(),;` содержит `_`, но тот же `_` указан в списке «с обратным
+    слешем», а пример требует `a\_b`. Реализовано по примеру: `_` экранируется `\_` (в «как есть» — `-./:?=+@!*'(),;`).
+  - `\raggedright` переопределяет `\\` в `\@centercr` (= `\par`), из-за чего в `\rJob` между строками появлялся бы
+    `\parskip`, а дата уходила бы не вправо. После `\raggedright` восстанавливается `\let\\\@normalcr`.
+  - В эталонном классе первый `\address` попадал в `@addresstwo`, а третий выводился первым; порядок исправлен
+    (1→2→3). Модель выдаёт не более 2 строк (строки 1 и 2 из §6), класс поддерживает 3.
+  - Рендерер дополнительно включает `EnableRelaxedMemberAccess = false`: опечатка в имени поля (`layout.font_sise`) —
+    тоже ошибка, а не пустая строка.
+  - Навык без `keywords` выводится как `name: level`; профиль без `url` — `network: username`.
+- Намеренные отличия от эталона (сверено визуально): шрифт через fontspec (тот же Latin Modern); выравнивание влево
+  и отсутствие переносов (из-за этого 4 пункта опыта переносятся на строку раньше, страница по-прежнему одна с запасом
+  снизу); `linkedin.com/in/shmatkov-oleg-199bab205` вместо подписи «LinkedIn»; «Bachelor's degree in Software
+  Engineering» вместо «… of …»; строка Languages после Soft Skills. Секции, порядок, тексты, даты, жирный/курсив,
+  интервалы — совпадают.
+- Ручная проверка (§10):
+  - `tectonic -X compile TestResults/base-cv/cv.tex` → без ошибок и предупреждений.
+  - `dotnet run scripts/check-pdf.cs -- TestResults/base-cv/cv.pdf --expect-pages 1 --expect-a4 --contains "Senior Software
+    Engineer" --contains "Kubernetes" --contains "Present"` → код 0; 1 страница 595.28 × 841.89 pt; Title «Shmatkov Oleg -
+    Senior Software Engineer CV», Keywords — 15 технических навыков; шрифты LMRoman10 Regular/Bold/Italic (+ CMSY10 для ⋄
+    и •); текст с нормальными пробелами, без переносов внутри слов.
+  - Эталон `tectonic -X compile cv_template/resume_faangpath.tex --outdir <tmp>` и наш PDF сравнены постранично — см.
+    «Намеренные отличия».
+  - Дополнительно: URL `https://example.com/a_b/c~d?x=1&y=2#frag%20` и `https://a.io/my file/ș{}\^$` внутри `\address`
+    дают в PDF URI `…/a_b/c~d?x=1&y=2#frag%20` и `…/my%20file/%C8%99%7B%7D%5C%5E%24`. CV со всеми секциями и строкой
+    `x\y{z}&50%$#_~^ -- --- "q" <a>|b ș—é` + перевод строки во всех полях компилируется, текст извлекается дословно.
+- Как проверить:
+  ```
+  dotnet build backend/CvAccelerator.slnx                # 0 warnings
+  dotnet test --solution backend/CvAccelerator.slnx      # 165 passed (94 новых)
+  UPDATE_GOLDEN=1 dotnet test --project backend/tests/CvAccelerator.Rendering.Latex.Tests   # перезапись golden
+  tectonic -X compile TestResults/base-cv/cv.tex
+  dotnet run scripts/check-pdf.cs -- TestResults/base-cv/cv.pdf --expect-pages 1 --expect-a4 --contains "Present"
+  ```
+- Известные проблемы / TODO:
+  - Main font грузится с `Ligatures=TeX` (по умолчанию fontspec): `"` в данных выводится как ”, `''` — как ”,
+    `` !` ``/`` ?` `` — как ¡/¿. Текст в PDF отличается от исходного только этими символами.
+  - Шаг `render-latex` всегда рендерит с `LayoutOptions.Default`; перерендер с другими параметрами делает fit (часть 4).

@@ -1,7 +1,20 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <ItemGroup>
+    <PackageReference Include="Scriban" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\CvAccelerator.Core\CvAccelerator.Core.csproj" />
+  </ItemGroup>
+
+  <!-- LaTeX templates are copied to the output of every consumer (Api, tests). -->
+  <ItemGroup>
+    <Content Include="..\..\..\templates\latex\**\*" LinkBase="templates\latex" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="CvAccelerator.Rendering.Latex.Tests" />
   </ItemGroup>
 
 </Project>
