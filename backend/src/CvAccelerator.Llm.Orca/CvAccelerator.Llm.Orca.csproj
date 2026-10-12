@@ -1,8 +1,16 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.Diagnostics.HealthChecks.Abstractions" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\CvAccelerator.Core\CvAccelerator.Core.csproj" />
     <ProjectReference Include="..\CvAccelerator.Adaptation\CvAccelerator.Adaptation.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="CvAccelerator.Llm.Orca.Tests" />
   </ItemGroup>
 
 </Project>

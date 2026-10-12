@@ -296,3 +296,105 @@
     но скачанное остаётся в кэше и следующий запуск продолжает). Для Docker — прогревать кэш при сборке образа и
     включать `OnlyCached`.
   - Интеграционные тесты используют общий кэш Tectonic пользователя; на чистой машине первый прогон долгий и требует сети.
+
+### Часть 5 — Адаптация CV: промпт, шаг `adapt`, `OrcaLlmClient` — 2026-10-12
+- Статус: **done**. Orca 1.4.221, Claude Code 2.1.296, macOS.
+- Сделано:
+  - `CvAccelerator.Adaptation`: `AgentDefinition`/`AgentsOptions`/`IAgentCatalog`/`AgentCatalog` + `AgentsOptionsValidator`
+    (`ValidateOnStart`: список не пуст, id уникальны, ≥ 1 модели, задан `OrcaAgentId`); `LlmAttachment`/`LlmRequest`/`ILlmClient`;
+    `Prompts/adapt-cv.md` (EmbeddedResource, `LogicalName` = `CvAccelerator.Adaptation.Prompts.adapt-cv.md`) + `PromptBuilder` →
+    `AdaptationPrompt`; `CvAdaptationStep` (`adapt`), `CopyBaseCvStep` (`copy-base-cv`), `AdaptationException`,
+    `services.AddCvAdaptation(IConfiguration)`.
+  - `CvAccelerator.Llm.Orca`: `OrcaOptions` + `OrcaOptionsValidator`, `OrcaCli` (типизированные методы `status`, `terminal
+    create/close/list`, `run-create`, `worker-start/show/read/stop/release/abandon/list`, `check`), `OrcaLlmClient`,
+    `OrcaHealthCheck`, `OrcaInvocationException`, `services.AddOrcaLlmClient(IConfiguration)`.
+  - Api: `AddCvAdaptation` + `AddOrcaLlmClient` в `Program.cs`; секции `Agents` (как в architecture.md §5) и `Orca` в `appsettings.json`.
+  - `samples/vacancy-example.txt` — вымышленная Northwind Health, Senior .NET Engineer, 359 слов; новые для базового CV
+    требования: Apache Kafka, Terraform, GitHub Actions, event-driven architecture.
+  - Тесты: `CvAccelerator.Adaptation.Tests` (38), `CvAccelerator.Llm.Orca.Tests` (65 + 2 live). Фейковый `IProcessRunner`
+    (`FakeOrca`) отвечает фикстурами части 1 (подключены ссылкой `LinkBase="Fixtures"`), умеет побочный эффект «воркер записал
+    файл» (путь берётся из `--spec`). Сценарии: успех (полная последовательность, release, закрытие терминала, удаление/сохранение
+    папки обмена), аргументы и таймауты процессов, spec без данных, удаление `ORCA_*`, outcome failed, нет файла, дедлайн
+    (worker-read → stop → release), «ход завершён» (два наблюдения, второе через `IdleRecheckSlice`), `liveness: exited`,
+    `agentWait`, escalation/question, чужие сообщения и heartbeat, неудачный старт, `agent_unconfigured`, `selector_not_found`,
+    `ok: false` на `run-create`, `ProcessStartException`, таймаут команды, Orca недоступна, отмена во время ожидания,
+    `stop_unknown` → abandon, ошибки уборки не подменяют результат; health check; DI и валидация опций.
+- Промпт: версия **`adapt-cv v1`** (первая строка `<!-- prompt: adapt-cv v1 -->`, шаг логирует её). Итоговый текст —
+  `backend/src/CvAccelerator.Adaptation/Prompts/adapt-cv.md`: черновик §3.3 с уточнениями: входные файлы лежат «в папке задачи
+  (рядом с этим файлом инструкций)», а не «в текущей папке» (cwd воркера — корень рабочей папки); в п. 3 явно «не выдумывать
+  достижения, метрики, работодателей и проекты»; `meta.targetCompany` — null, если компания не указана; сохранять также
+  `languages` и существующие поля `meta`; проверка JSON — `python3 -m json.tool` из папки задачи. Смысл правил не менялся.
+- Итоговые `OrcaOptions` (= значения `docs/orca-integration.md` §9, заданы явно в `appsettings.json`): `ExecutablePath=orca`,
+  `WorkspacePath=~/.cv-accelerator/orca-workspace`, `WorktreeSelector=""`→`path:<WorkspacePath>`, `JobsDirectory=jobs`,
+  `CommandTimeout=1 мин`, `WorkerStartTimeout=3 мин` (процесс +30 с), `WorkerTimeout=15 мин`, `WaitSlice=1 мин` (процесс
+  `check` = WaitSlice + CommandTimeout), `IdleRecheckSlice=10 с`, `CleanupTimeout=30 с`, `CoordinatorTitle="CV Accelerator"`,
+  `RemoveEnvironmentPrefixes=["ORCA_"]` (PostConfigure, если список пуст), `KeepExchangeDirectories=false`;
+  `OrcaCli.WaitTypes = "worker_done,escalation,question"` — константа.
+- Live-прогон (`CVACC_ORCA_LIVE=1`, `claude-haiku-4-5-20251001`, запуск **из терминала Orca** — т. е. с унаследованными `ORCA_*`,
+  которые клиент удаляет): 2 прогона, оба дошли до `worker_done succeeded`; второй — весь тест зелёный (первый упал только на
+  проверке `worker-list` в самом тесте, см. отклонения).
+  - Тайминги (2-й / 1-й прогон): `ready` 3.2 / 3.6 с; `worker_done` 68.6 / 127.1 с; уборка ≈ 2.6 с; шаг `adapt` целиком
+    71.3 / 129.7 с; `render-latex` < 0.1 с; `export-pdf` 1.2 с (2 попытки fit). Тест целиком 75 с.
+  - После теста: `terminal list --worktree path:<WS>` → 0 терминалов; `worker-list --run <RUN>` → `succeeded/released`;
+    `jobs/` пуст. `OrcaHealthCheck` при запущенной Orca → Healthy («Orca 1.4.221, рабочая папка …»), проверено live-тестом.
+  - Артефакты (промпт, входы, ответ модели, PDF) — `TestResults/orca-live/<jobId>/`, лог — `TestResults/orca-live/live.log`.
+- Качество адаптации (2-й прогон): контакты, работодатели/должности/локации/даты, образование и языки — без изменений
+  (сверено jq); число мест работы и пунктов (4/3/3) то же; объём текста 3065 символов против 3148 у базы. `summary` переписан под
+  «Senior .NET Engineer» (microservices, event-driven, Kubernetes, PostgreSQL, Azure); пункты опыта переупорядочены и
+  переформулированы, цифры сохранены (10M+ записей, 8s → 0.6s). В навыки добавлены **Kafka, Terraform, GitHub Actions**;
+  `meta`: Northwind Health / «Senior .NET Engineer — Platform Team», 15 ATS-ключей, включая «Continuous Integration/Continuous
+  Delivery (CI/CD)». Замечание: в одном пункте «over NATS message bus» стало «over message bus» — модель убрала слово из базы.
+  PDF — 1 стр. A4, но только после `compact-spacing` (на 11pt по умолчанию 2 стр.: 21 технический навык в одной строке
+  навыков переносится на несколько строк).
+- Отклонения от плана и почему:
+  - Команды тестов: `dotnet test --solution backend/CvAccelerator.slnx`; live — `CVACC_ORCA_LIVE=1 dotnet test --project
+    backend/tests/CvAccelerator.Llm.Orca.Tests -- --filter-trait "Category=Live"` (MTP/xunit v3 не принимает `--filter Category=Live`).
+  - `AgentsOptions` привязывается через переданный `IConfiguration` (`.Configure(o => configuration.GetSection("Agents").Bind(o.Items))`),
+    а не через `Configure<IConfiguration>` из DI: так не нужен зарегистрированный `IConfiguration` (тесты, другие хосты).
+  - `PromptBuilder.Version` — полный id `"adapt-cv v1"`. Кроме конструктора без параметров есть internal-конструктор с текстом
+    шаблона (для тестов разбора версии).
+  - Тексты ошибок дополнены строками из таблицы `docs/orca-integration.md` §6: «Агент 'claude' не настроен в Orca»
+    (`agent_unconfigured`), «Рабочая папка воркеров не зарегистрирована в Orca: …» (`selector_not_found`), «Агент запросил помощь,
+    а задача неинтерактивна: …», «Агент завершил работу, не сообщив результат. Последний ответ агента: …». Новые: «Неизвестный
+    агент '…' или модель '…': их нет в каталоге агентов (Agents).» и «Рабочая папка воркеров не настроена: <путь>. Запустите
+    scripts/orca-setup-workspace.sh» (папки нет — до создания терминалов). Дедлайн меньше минуты выводится в секундах («за 30 с»).
+  - `OrcaInvocationException.ErrorCode` — `error.code` ответа Orca (для health check и тестов).
+  - Перед каждой задачей — `orca status` (шаг протокола §3); недоступность → ошибка до создания ресурсов.
+  - `worker-read` выполняется только для Details в сценариях «дедлайн» и «ход завершён» (до `worker-stop`); при отмене,
+    escalation и agentWait уборка — сразу stop → release.
+  - `question` считается ошибкой независимо от dispatch в payload (у `ask` его может не быть; Run принадлежит одной задаче);
+    чужие `worker_done`/`escalation` и любые `heartbeat` пропускаются и подтверждаются следующим `check --ack … --wait`.
+  - **Новое наблюдение протокола:** `worker-list` без `--run`, вызванный из терминала Orca, ограничен Run этого терминала
+    (`scope.source: bound`) даже с очищенными `ORCA_*`; `--limit` ≤ 100. Поэтому `OrcaCli.ListWorkersAsync(runId)` всегда с `--run`,
+    live-тест берёт RunId из лога клиента. Дописано в `docs/orca-integration.md` §7.
+  - `CvAdaptationStep` для неизвестного агента не падает сам: прогресс показывает `AgentId`, ошибку даёт `ILlmClient`.
+- Решения и контракты, важные для следующих частей:
+  - Имена: `CvAdaptationStep.StepName = "adapt"`, `CopyBaseCvStep.StepName = "copy-base-cv"`, `AgentsOptions.SectionName = "Agents"`,
+    `OrcaOptions.SectionName = "Orca"`; `PromptBuilder.VacancyFileName/BaseCvFileName/OutputFileName`
+    (`vacancy.txt`/`base-cv.json`/`adapted-cv.json`); отладочные файлы — `<WorkDir>/adapt/{prompt.md, vacancy.txt, base-cv.json, llm-output.json}`.
+  - `IAgentCatalog.Agents` — для `GET /api/agents`; `TryResolve(agentId, modelId, out agent)` — для 400 на неизвестный агент/модель
+    (ordinal, с учётом регистра).
+  - `AddCvAdaptation` регистрирует **оба** шага; `CvAdaptationStep` требует `ILlmClient`, поэтому `AddOrcaLlmClient` нужен даже в
+    офлайн-режиме `copy-base-cv` (все `IPipelineStep` резолвятся вместе). `AddOrcaLlmClient` требует `IProcessRunner` (Infrastructure)
+    и `IAgentCatalog`.
+  - `OrcaHealthCheck` зарегистрирован singleton-сервисом; часть 6 добавляет его в `AddHealthChecks()` (`AddCheck<OrcaHealthCheck>("orca")`).
+    Описания: «Orca не запущена», «orca не найден: '<path>'», «Рабочая папка воркеров не настроена: запустите
+    scripts/orca-setup-workspace.sh (…)», Healthy — «Orca <версия>, рабочая папка <путь>».
+  - Прогресс шага `adapt` (`StepState.Running`): «Агент Claude Code (<model>) адаптирует CV…», «Агент запущен», раз в `WaitSlice` —
+    «Агент работает: N мин».
+  - Отмена: `OrcaLlmClient` убирает за собой с собственным токеном (`CleanupTimeout`) и пробрасывает `OperationCanceledException`.
+- Как проверить:
+  ```
+  dotnet build backend/CvAccelerator.slnx                # 0 warnings
+  dotnet test --solution backend/CvAccelerator.slnx      # 333: 331 passed, 2 skipped (live)
+  CVACC_ORCA_LIVE=1 [CVACC_ORCA_MODEL=claude-sonnet-5-5] dotnet test --project backend/tests/CvAccelerator.Llm.Orca.Tests \
+    -- --filter-trait "Category=Live"                    # 2 passed; лог: TestResults/orca-live/live.log
+  orca terminal list --worktree path:$HOME/.cv-accelerator/orca-workspace --json   # totalCount 0
+  ```
+- Известные проблемы / TODO:
+  - Haiku 4.5 адаптирует CV 70–130 с (спайк на sonnet 5.5 — 22 с); дедлайн 15 мин с запасом.
+  - Адаптированное CV на sample-вакансии не помещается в 1 стр. при 11pt (нужен `compact-spacing`) при меньшем объёме текста:
+    влияет число навыков (до 25 по промпту). Если в части 8 fit будет часто уходить в shrink-font — ужесточить лимит навыков в промпте (v2).
+  - Модель может убрать слово из пункта базы (NATS) — правило «keep facts truthful» это не запрещает; оценка покрытия — задел `ats-score`.
+  - Риски части 1 остаются: транскрипты воркеров с вакансией копятся в `~/.claude/projects/…orca-workspace/`, Bash-deny по
+    префиксу обходим, `agentWait` live не воспроизведён (покрыт unit-тестом на изменённой фикстуре).

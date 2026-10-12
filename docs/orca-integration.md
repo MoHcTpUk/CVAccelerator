@@ -205,7 +205,9 @@ selected model…» и заканчивает ход без `worker_done` (фи�
 - **Проверка (Q6):** после каждого прогона `terminal list --worktree <SEL>` не содержит терминалов задачи, а
   `worker-list --run <RUN>` показывает только `terminalState: released`. Это проверено для успеха, `fail`,
   `no-output`, `timeout`, `silent`, неудачного старта и неверной модели. Без `--run` `worker-list` показывает все
-  Run (`scope.source: all`).
+  Run (`scope.source: all`), но **только вне терминала Orca**: при вызове из терминала Orca список ограничен Run,
+  к которому привязан этот терминал (`scope.source: bound`), даже с очищенными `ORCA_*` (часть 5). Поэтому
+  проверка уборки — всегда `worker-list --run <RUN>`. `--limit` — не больше 100 (иначе ошибка «Too big»).
 
 ## 8. Параллельность
 

@@ -4,4 +4,13 @@
     <ProjectReference Include="..\CvAccelerator.Core\CvAccelerator.Core.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- The prompt is versioned with the code: loaded by PromptBuilder from the assembly. -->
+    <EmbeddedResource Include="Prompts\adapt-cv.md" LogicalName="CvAccelerator.Adaptation.Prompts.adapt-cv.md" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="CvAccelerator.Adaptation.Tests" />
+  </ItemGroup>
+
 </Project>

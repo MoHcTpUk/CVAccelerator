@@ -1,0 +1,43 @@
+Senior .NET Engineer — Platform Team
+Northwind Health · Remote (EU time zones) · Full-time
+
+About us
+Northwind Health is a fictional healthcare software company. Our patient-scheduling and telemedicine products are
+used by more than 900 clinics across Europe. The Platform team owns the event-driven backbone that connects
+scheduling, billing, notifications and analytics, and we are looking for a Senior .NET Engineer to help us scale it.
+
+What you will do
+- Design, build and operate ASP.NET Core microservices in C# on .NET 8 with a strong focus on reliability,
+  performance and observability.
+- Evolve our event-driven architecture on Apache Kafka: topic design, schema evolution, idempotent consumers and
+  the outbox pattern.
+- Own infrastructure as code with Terraform for Microsoft Azure (AKS, Azure Database for PostgreSQL, Key Vault).
+- Build and maintain CI/CD pipelines in GitHub Actions and keep lead time for changes under one day.
+- Tune PostgreSQL performance: indexing, partitioning, query plans and connection pooling.
+- Run services on Kubernetes with Docker, Helm and OpenTelemetry-based monitoring.
+- Mentor engineers, lead design reviews and write clear technical documentation.
+- Work closely with product managers and clinicians to turn requirements into reliable features.
+
+Requirements
+- 6+ years of professional software development with C# and .NET.
+- Production experience with Kubernetes and a major cloud provider (Azure preferred).
+- Hands-on experience with message brokers (Apache Kafka preferred; RabbitMQ or NATS acceptable) and
+  event-driven architecture.
+- Solid SQL skills and deep knowledge of PostgreSQL.
+- Infrastructure as Code (Terraform) and Continuous Integration/Continuous Delivery (CI/CD) with GitHub Actions
+  or a similar tool.
+- Experience with automated testing: unit, integration and contract tests.
+- Strong communication skills in English, ownership mindset and the ability to work in a distributed team.
+
+Nice to have
+- OpenTelemetry, Grafana and Prometheus.
+- Domain-Driven Design (DDD) and CQRS.
+- Awareness of GDPR and healthcare data protection requirements.
+- Experience with Vue or React on the frontend.
+
+What we offer
+- Fully remote work within EU time zones and a yearly team offsite.
+- Learning budget, conference days and modern hardware.
+- A product that helps real patients get care faster.
+
+Please apply with your CV in English.

@@ -1,0 +1,72 @@
+using CvAccelerator.Adaptation.Agents;
+using CvAccelerator.Adaptation.Llm;
+using CvAccelerator.Core.Cv;
+using CvAccelerator.Core.Jobs;
+using CvAccelerator.Core.Pipeline;
+using Microsoft.Extensions.Options;
+
+namespace CvAccelerator.Adaptation.Tests;
+
+internal static class TestData
+{
+    public const string Vacancy = "Northwind Health is hiring a Senior .NET Engineer. Kafka, Terraform, GitHub Actions.";
+
+    public static CvDocument BaseCv { get; } = new()
+    {
+        Basics = new CvBasics { Name = "Alex Example", Email = "alex@example.com", Summary = "Backend engineer." },
+        Work = [new CvWork { Name = "Contoso", Position = "Engineer", StartDate = "2020-01", Highlights = ["Built APIs"] }],
+        Skills = [new CvSkill { Name = "Backend", Keywords = ["C#", "PostgreSQL"] }],
+    };
+
+    public static AdaptationRequest Request(string agentId = "claude-code", string modelId = "claude-sonnet-5-5") =>
+        new(Vacancy, BaseCv, agentId, modelId);
+
+    public static IAgentCatalog Catalog() => new AgentCatalog(Options.Create(new AgentsOptions
+    {
+        Items =
+        [
+            new AgentDefinition
+            {
+                Id = "claude-code",
+                DisplayName = "Claude Code",
+                OrcaAgentId = "claude",
+                Models = ["claude-opus-5-5", "claude-sonnet-5-5"],
+            },
+            new AgentDefinition { Id = "codex", DisplayName = "Codex", OrcaAgentId = "codex", Models = ["gpt-x"] },
+        ],
+    }));
+
+    public static PipelineContext Context(DirectoryInfo workDir, IProgress<StepProgress>? progress = null) => new()
+    {
+        JobId = JobId.New(),
+        Request = Request(),
+        WorkDir = workDir,
+        Progress = progress ?? new RecordingProgress<StepProgress>(),
+    };
+}
+
+internal sealed class FakeLlmClient(Func<LlmRequest, string> answer) : ILlmClient
+{
+    public List<LlmRequest> Requests { get; } = [];
+
+    public Task<string> CompleteAsync(LlmRequest request, CancellationToken ct)
+    {
+        Requests.Add(request);
+        return Task.FromResult(answer(request));
+    }
+}
+
+internal sealed class RecordingProgress<T> : IProgress<T>
+{
+    public List<T> Values { get; } = [];
+
+    public void Report(T value) => Values.Add(value);
+}
+
+/// <summary>A temporary job working directory, deleted on dispose.</summary>
+internal sealed class TempDirectory : IDisposable
+{
+    public DirectoryInfo Directory { get; } = System.IO.Directory.CreateTempSubdirectory("cvacc-adapt-");
+
+    public void Dispose() => Directory.Delete(recursive: true);
+}

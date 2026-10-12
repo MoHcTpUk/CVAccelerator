@@ -1,0 +1,127 @@
+using System.Text;
+using CvAccelerator.Adaptation.Agents;
+using CvAccelerator.Adaptation.Llm;
+using CvAccelerator.Adaptation.Prompts;
+using CvAccelerator.Core.Cv;
+using CvAccelerator.Core.Pipeline;
+using Microsoft.Extensions.Logging;
+
+namespace CvAccelerator.Adaptation;
+
+/// <summary>Adapts the base CV to the vacancy with an LLM agent. The answer is parsed once, without retries.</summary>
+public sealed partial class CvAdaptationStep(
+    PromptBuilder promptBuilder,
+    IAgentCatalog agentCatalog,
+    ILlmClient llmClient,
+    ILogger<CvAdaptationStep> logger) : IPipelineStep
+{
+    public const string StepName = "adapt";
+
+    /// <summary>Debug directory inside the job working directory: prompt, inputs and the raw answer.</summary>
+    public const string DirectoryName = "adapt";
+
+    public const string PromptFileName = "prompt.md";
+    public const string RawOutputFileName = "llm-output.json";
+
+    /// <summary>How much of an unparsable answer goes to <see cref="PipelineException.Details"/>.</summary>
+    public const int MaxDetailsLength = 4000;
+
+    private static readonly UTF8Encoding Utf8NoBom = new(encoderShouldEmitUTF8Identifier: false);
+
+    public string Name => StepName;
+
+    public IReadOnlyCollection<ArtifactKey> Reads { get; } = [];
+
+    public IReadOnlyCollection<ArtifactKey> Writes { get; } = [ArtifactKeys.AdaptedCv];
+
+    public async Task ExecuteAsync(PipelineContext context, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+
+        var request = context.Request;
+        var prompt = promptBuilder.Build(request);
+        LogPromptBuilt(prompt.Version, request.AgentId, request.ModelId);
+
+        var directory = Directory.CreateDirectory(Path.Combine(context.WorkDir.FullName, DirectoryName));
+        await WriteAsync(directory, PromptFileName, prompt.Text, cancellationToken).ConfigureAwait(false);
+        foreach (var attachment in prompt.Attachments)
+            await WriteAsync(directory, attachment.FileName, attachment.Content, cancellationToken).ConfigureAwait(false);
+
+        var displayName = agentCatalog.TryResolve(request.AgentId, request.ModelId, out var agent)
+            ? agent.DisplayName
+            : request.AgentId;
+        context.Progress.Report(new StepProgress(
+            StepName, StepState.Running, $"Агент {displayName} ({request.ModelId}) адаптирует CV…"));
+
+        var answer = await llmClient.CompleteAsync(
+            new LlmRequest
+            {
+                Prompt = prompt.Text,
+                Attachments = prompt.Attachments,
+                OutputFileName = prompt.OutputFileName,
+                AgentId = request.AgentId,
+                ModelId = request.ModelId,
+                CorrelationId = context.JobId.ToString(),
+                Progress = new StepMessageProgress(context.Progress),
+            },
+            cancellationToken).ConfigureAwait(false);
+
+        await WriteAsync(directory, RawOutputFileName, answer, cancellationToken).ConfigureAwait(false);
+
+        var cv = Parse(answer);
+        LogAdapted(answer.Length, cv.Work?.Count ?? 0, cv.Meta?.AtsKeywords?.Count ?? 0);
+        context.Artifacts.Set(ArtifactKeys.AdaptedCv, cv);
+    }
+
+    /// <summary>Strips a BOM, surrounding whitespace and one enclosing Markdown fence, then parses the CV.</summary>
+    internal static CvDocument Parse(string answer)
+    {
+        var json = StripFence(answer.Trim().TrimStart('﻿').Trim());
+        if (json.Length == 0)
+            throw new AdaptationException("Модель вернула пустой ответ");
+
+        try
+        {
+            return CvJson.Parse(json);
+        }
+        catch (CvJsonException ex)
+        {
+            throw new AdaptationException(
+                $"Ответ модели не является корректным CV в формате JSON Resume: {ex.Message}",
+                answer.Length > MaxDetailsLength ? answer[..MaxDetailsLength] : answer,
+                ex);
+        }
+    }
+
+    private static string StripFence(string text)
+    {
+        if (!text.StartsWith("```", StringComparison.Ordinal))
+            return text;
+
+        // Opening fence: ``` or ```json (any info string) up to the end of the line.
+        var firstLineEnd = text.IndexOf('\n', StringComparison.Ordinal);
+        if (firstLineEnd < 0)
+            return text;
+
+        var body = text[(firstLineEnd + 1)..].TrimEnd();
+        if (body.EndsWith("```", StringComparison.Ordinal))
+            body = body[..^3];
+
+        return body.Trim();
+    }
+
+    private static Task WriteAsync(DirectoryInfo directory, string fileName, string content, CancellationToken ct) =>
+        File.WriteAllTextAsync(Path.Combine(directory.FullName, fileName), content, Utf8NoBom, ct);
+
+    /// <summary>Forwards LLM client statuses as <see cref="StepState.Running"/> progress of this step.</summary>
+    private sealed class StepMessageProgress(IProgress<StepProgress> progress) : IProgress<string>
+    {
+        public void Report(string value) => progress.Report(new StepProgress(StepName, StepState.Running, value));
+    }
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Prompt {PromptVersion} built for agent {AgentId}, model {ModelId}")]
+    private partial void LogPromptBuilt(string promptVersion, string agentId, string modelId);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Adapted CV parsed: {AnswerChars} chars, {WorkCount} work item(s), {KeywordCount} ATS keyword(s)")]
+    private partial void LogAdapted(int answerChars, int workCount, int keywordCount);
+}
