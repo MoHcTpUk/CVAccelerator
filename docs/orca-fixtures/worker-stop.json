@@ -1,0 +1,22 @@
+{
+  "id": "2367f873-0068-4a7d-bc8e-bca87f6f9da8",
+  "ok": true,
+  "result": {
+    "dispatchId": "ctx_000e7455c54c",
+    "state": "stopped",
+    "alreadySettled": false,
+    "processAction": "closed_agent_terminal",
+    "close": {
+      "handle": "term_96e91c0d-15a8-4cfc-90a2-877dcb737531",
+      "tabId": "140bbbc7-d503-4cfc-935c-fca15c0070e4",
+      "ptyKilled": true
+    },
+    "mutation": {
+      "requestId": "e030b5d3-5187-46b7-b6e4-498f23222535",
+      "replayed": false
+    }
+  },
+  "_meta": {
+    "runtimeId": "37fbd785-be48-49de-aaab-6a351af3e5b9"
+  }
+}

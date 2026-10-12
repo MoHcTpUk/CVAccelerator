@@ -1,0 +1,27 @@
+{
+  "id": "1400b20c-5b75-43cb-be3f-d3846576d82b",
+  "ok": true,
+  "result": {
+    "terminals": [],
+    "hostScope": {
+      "hostIds": [
+        "local"
+      ],
+      "omittedHostIds": [
+        "runtime:cc0f0f5f-2bbd-4f43-b70a-f3b4ea482ec5"
+      ],
+      "omittedHostSelectors": [
+        {
+          "hostId": "runtime:cc0f0f5f-2bbd-4f43-b70a-f3b4ea482ec5",
+          "selector": "--environment Windows"
+        }
+      ]
+    },
+    "topologyRevisions": {},
+    "totalCount": 0,
+    "truncated": false
+  },
+  "_meta": {
+    "runtimeId": "37fbd785-be48-49de-aaab-6a351af3e5b9"
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "id": "c2b7bbec-1b60-4c6f-9e17-977e57af826f",
+  "ok": true,
+  "result": {
+    "run": {
+      "id": "run_d985b6ae3be0",
+      "objective": "q1 run B",
+      "coordinator_handle": "term_1c7e0b22-0829-49d2-af77-dcd9d9f42cf5",
+      "consumer_generation": 1,
+      "legacy": 0,
+      "created_at": "2026-10-12T07:42:39Z",
+      "updated_at": "2026-10-12T07:42:39Z"
+    },
+    "mutation": {
+      "requestId": "c07d3d43-744f-4c29-a235-461bd1311026",
+      "replayed": false
+    }
+  },
+  "_meta": {
+    "runtimeId": "37fbd785-be48-49de-aaab-6a351af3e5b9"
+  }
+}

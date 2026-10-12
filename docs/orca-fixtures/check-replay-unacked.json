@@ -1,0 +1,38 @@
+{
+  "id": "5b891dc6-00a6-4201-b678-55e1432ccf32",
+  "ok": true,
+  "result": {
+    "runId": "run_8cd577bcaf89",
+    "deliveryId": "delivery_c4ec5badbe25",
+    "messages": [
+      {
+        "id": "msg_1eee34126734",
+        "run_id": "run_8cd577bcaf89",
+        "delivery_contract": "current_delivery",
+        "from_handle": "term_19910a81-a0d5-4b41-bb99-b13787a3cc16",
+        "to_handle": "run:run_8cd577bcaf89",
+        "subject": "Task completed successfully",
+        "body": "Read input.json containing name='spike' and items array with 3 elements. Created output.json with uppercased name 'SPIKE' and count of 3. Task complete.",
+        "type": "worker_done",
+        "priority": "normal",
+        "thread_id": null,
+        "payload": "{\"taskId\":\"task_3ce5b07b57e4\",\"dispatchId\":\"ctx_8368883c611a\",\"outcome\":\"succeeded\"}",
+        "created_at": "2026-10-12T07:25:35Z",
+        "delivered_at": null
+      }
+    ],
+    "count": 1,
+    "replayed": true,
+    "acknowledged": null,
+    "timedOut": false,
+    "cancelled": false,
+    "connectionLost": false,
+    "mutation": {
+      "requestId": "92e77728-0d52-4506-b6eb-3edf0963d0dd",
+      "replayed": false
+    }
+  },
+  "_meta": {
+    "runtimeId": "37fbd785-be48-49de-aaab-6a351af3e5b9"
+  }
+}

@@ -1,0 +1,75 @@
+{
+  "id": "be84530a-28e0-44be-bf7a-c91c0d96c681",
+  "ok": true,
+  "result": {
+    "runId": "run_5ca65311e850",
+    "taskId": "task_230ab0c9880f",
+    "dispatchId": "ctx_d39a87cdc6a7",
+    "state": "failed",
+    "stage": "agent_readiness",
+    "failedStage": "agent_readiness",
+    "lastError": "timeout",
+    "setup": {
+      "requested": "not_applicable",
+      "effective": "not_applicable",
+      "source": "existing_worktree",
+      "hookFound": false,
+      "startupPolicy": "start-immediately",
+      "state": "not_applicable"
+    },
+    "launch": {
+      "requested": {
+        "agent": "claude",
+        "model": "claude-haiku-4-5-20251001",
+        "effort": null
+      },
+      "effective": {
+        "agent": "claude",
+        "model": "claude-haiku-4-5-20251001",
+        "effort": null
+      }
+    },
+    "mode": {
+      "mode": "terminal",
+      "preferred": "terminal",
+      "reason": "user_default",
+      "detail": "Started a terminal agent worker, the default for new agent tabs in your settings."
+    },
+    "effects": [
+      {
+        "kind": "worktree",
+        "action": "reused",
+        "id": "5ceb5a83-deda-432f-accc-aae58b1f08d5::/Users/example/.cv-accelerator/orca-workspace"
+      },
+      {
+        "kind": "setup",
+        "action": "not_applicable",
+        "state": "not_applicable"
+      },
+      {
+        "kind": "terminal",
+        "role": "agent",
+        "action": "created",
+        "id": "term_4cfb7a3f-fc3a-43c8-9e76-85d1cc51934d",
+        "surface": "visible"
+      }
+    ],
+    "residualResources": [
+      {
+        "kind": "terminal",
+        "role": "agent",
+        "action": "created",
+        "id": "term_4cfb7a3f-fc3a-43c8-9e76-85d1cc51934d",
+        "surface": "visible"
+      }
+    ],
+    "recovery": "This start created a terminal that never ran the Task. Close it with: orca orchestration worker-release --dispatch ctx_d39a87cdc6a7",
+    "mutation": {
+      "requestId": "6eb63128-2e2b-4988-82b6-17feb105d996",
+      "replayed": false
+    }
+  },
+  "_meta": {
+    "runtimeId": "37fbd785-be48-49de-aaab-6a351af3e5b9"
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "id": "af1f967e-5936-42f5-aa40-b02e994206a1",
+  "ok": false,
+  "error": {
+    "code": "consumer_fenced",
+    "message": "This coordinator terminal is bound to run_d985b6ae3be0, not run_f8ee13abb9a0. Orchestration mutation request ID: 41ad1885-34d7-4c42-8991-f3deb3042820.",
+    "data": {
+      "orchestrationRequestId": "41ad1885-34d7-4c42-8991-f3deb3042820",
+      "originalCommand": [
+        "orca",
+        "orchestration",
+        "check",
+        "--terminal",
+        "term_1c7e0b22-0829-49d2-af77-dcd9d9f42cf5",
+        "--run",
+        "run_f8ee13abb9a0",
+        "--json"
+      ]
+    }
+  },
+  "_meta": {
+    "runtimeId": "37fbd785-be48-49de-aaab-6a351af3e5b9"
+  }
+}

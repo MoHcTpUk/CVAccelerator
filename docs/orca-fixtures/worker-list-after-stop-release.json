@@ -1,0 +1,100 @@
+{
+  "id": "acc586fb-137e-40c9-b2bd-6ab5a3817526",
+  "ok": true,
+  "result": {
+    "workers": [
+      {
+        "dispatchId": "ctx_000e7455c54c",
+        "taskId": "task_aaf7aac03c73",
+        "runId": "run_4177c545135c",
+        "workerState": "stopped",
+        "dispatchStatus": "failed",
+        "agentTerminalHandle": "term_96e91c0d-15a8-4cfc-90a2-877dcb737531",
+        "terminalState": "released",
+        "resource": {
+          "id": "wtr_14de2d6bca4f",
+          "ownershipState": "released",
+          "releaseState": "released",
+          "retainedReason": null,
+          "terminalHandle": "term_96e91c0d-15a8-4cfc-90a2-877dcb737531",
+          "worktreeId": "5ceb5a83-deda-432f-accc-aae58b1f08d5::/Users/example/.cv-accelerator/orca-workspace",
+          "endpointId": "37fbd785-be48-49de-aaab-6a351af3e5b9",
+          "endpointIncarnation": "5ceb5a83-deda-432f-accc-aae58b1f08d5::/Users/example/.cv-accelerator/orca-workspace@@3e21b994:5fbbd70d-d1ff-4f39-b309-7316f4a60a30",
+          "originDispatchId": "ctx_000e7455c54c",
+          "ownerDispatchId": "ctx_000e7455c54c",
+          "releaseRequestedAt": "2026-10-12 07:38:09",
+          "releaseCompletedAt": "2026-10-12 07:38:09",
+          "releaseError": null,
+          "recoveryAttemptCount": 0,
+          "lastRecoveryAt": null,
+          "archive": {
+            "source": null,
+            "status": "unavailable"
+          }
+        },
+        "projection": {
+          "id": "ctx_000e7455c54c",
+          "dispatchId": "ctx_000e7455c54c",
+          "taskId": "task_aaf7aac03c73",
+          "runId": "run_4177c545135c",
+          "role": "worker",
+          "parent": null,
+          "provider": null,
+          "host": {
+            "kind": "local",
+            "id": "local"
+          },
+          "workspace": {
+            "id": "5ceb5a83-deda-432f-accc-aae58b1f08d5::/Users/example/.cv-accelerator/orca-workspace",
+            "kind": "folder_or_worktree"
+          },
+          "stage": {
+            "worker": "stopped",
+            "dispatch": "failed",
+            "detail": "process_stopped",
+            "activity": "unknown"
+          },
+          "outcome": "failed",
+          "liveness": {
+            "verdict": "exited",
+            "source": "resource_release"
+          },
+          "evidence": {
+            "durable": true,
+            "liveStatus": "unavailable",
+            "lastObservedAt": null
+          },
+          "resource": {
+            "state": "released"
+          },
+          "nextAction": {
+            "kind": "none",
+            "argv": []
+          },
+          "attention": {
+            "categories": [
+              "failure"
+            ],
+            "requiresAction": true
+          }
+        }
+      }
+    ],
+    "counts": {
+      "released": 1
+    },
+    "page": {
+      "limit": 100,
+      "total": 1,
+      "hasMore": false,
+      "nextCursor": null
+    },
+    "scope": {
+      "run": "run_4177c545135c",
+      "source": "flag"
+    }
+  },
+  "_meta": {
+    "runtimeId": "37fbd785-be48-49de-aaab-6a351af3e5b9"
+  }
+}

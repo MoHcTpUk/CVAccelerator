@@ -1,0 +1,25 @@
+{
+  "id": "7b334761-e9d1-48de-90f1-b63c81d27a8a",
+  "ok": false,
+  "error": {
+    "code": "consumer_fenced",
+    "message": "This terminal is attested as term_415bd6c1-ecfe-47cb-b7a1-a07a8a3b4518 and cannot act as term_c6b38374-7845-45f1-bcc8-7ce8aed0eb39. Orchestration mutation request ID: 8ac62e44-249d-4dfc-8263-b764367d3f8b.",
+    "data": {
+      "effectsApplied": false,
+      "orchestrationRequestId": "8ac62e44-249d-4dfc-8263-b764367d3f8b",
+      "originalCommand": [
+        "orca",
+        "orchestration",
+        "run-create",
+        "--objective",
+        "q7 inherited env",
+        "--from",
+        "term_c6b38374-7845-45f1-bcc8-7ce8aed0eb39",
+        "--json"
+      ]
+    }
+  },
+  "_meta": {
+    "runtimeId": "37fbd785-be48-49de-aaab-6a351af3e5b9"
+  }
+}

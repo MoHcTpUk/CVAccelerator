@@ -1,0 +1,217 @@
+{
+  "id": "0ea076e9-1024-4036-9720-341136bc2f8b",
+  "ok": true,
+  "result": {
+    "dispatch": {
+      "id": "ctx_8368883c611a",
+      "runId": "run_8cd577bcaf89",
+      "taskId": "task_3ce5b07b57e4",
+      "task_id": "task_3ce5b07b57e4",
+      "contractVersion": 1,
+      "assigneeHandle": "term_19910a81-a0d5-4b41-bb99-b13787a3cc16",
+      "assigneePaneKey": "a8a1c3df-c609-4745-9634-4e67c8e3e14e:86cf2746-9582-477f-94b5-48e104d1961d",
+      "processIncarnation": "5ceb5a83-deda-432f-accc-aae58b1f08d5::/Users/example/.cv-accelerator/orca-workspace@@762dce8a:d2c274c2-1788-48f2-9969-4a092fa05c18",
+      "capabilityRevokedAt": "2026-10-12T07:25:35.024Z",
+      "retryOfDispatchId": null,
+      "creatorDispatchId": null,
+      "hostScope": {
+        "kind": "local",
+        "hostId": "local"
+      },
+      "status": "completed",
+      "failureCount": 0,
+      "lastFailure": null,
+      "terminationReason": null,
+      "depth": 1,
+      "dispatchedAt": "2026-10-12 07:25:08",
+      "completedAt": "2026-10-12T07:25:35.024Z",
+      "createdAt": "2026-10-12 07:25:08",
+      "lastHeartbeatAt": null
+    },
+    "worker": {
+      "dispatchId": "ctx_8368883c611a",
+      "runtimeEpoch": "37fbd785-be48-49de-aaab-6a351af3e5b9",
+      "state": "succeeded",
+      "stage": "settled",
+      "worktreeId": "5ceb5a83-deda-432f-accc-aae58b1f08d5::/Users/example/.cv-accelerator/orca-workspace",
+      "agentTerminalHandle": "term_19910a81-a0d5-4b41-bb99-b13787a3cc16",
+      "setupState": "not_applicable",
+      "effects": [
+        {
+          "kind": "worktree",
+          "action": "reused",
+          "id": "5ceb5a83-deda-432f-accc-aae58b1f08d5::/Users/example/.cv-accelerator/orca-workspace"
+        },
+        {
+          "kind": "setup",
+          "action": "not_applicable",
+          "state": "not_applicable"
+        },
+        {
+          "kind": "terminal",
+          "role": "agent",
+          "action": "created",
+          "id": "term_19910a81-a0d5-4b41-bb99-b13787a3cc16",
+          "surface": "visible"
+        },
+        {
+          "kind": "dispatch_input",
+          "role": "agent",
+          "id": "term_19910a81-a0d5-4b41-bb99-b13787a3cc16",
+          "state": "accepted"
+        }
+      ],
+      "residualResources": [
+        {
+          "kind": "terminal",
+          "role": "agent",
+          "action": "created",
+          "id": "term_19910a81-a0d5-4b41-bb99-b13787a3cc16",
+          "surface": "visible"
+        }
+      ],
+      "startOptions": {
+        "worktree": "path:/Users/example/.cv-accelerator/orca-workspace",
+        "mode": {
+          "mode": "terminal",
+          "preferred": "terminal",
+          "reason": "user_default",
+          "detail": "Started a terminal agent worker, the default for new agent tabs in your settings."
+        },
+        "resolvedWorktreeId": "5ceb5a83-deda-432f-accc-aae58b1f08d5::/Users/example/.cv-accelerator/orca-workspace",
+        "name": null,
+        "repo": null,
+        "baseBranch": null,
+        "terminal": null,
+        "agent": "claude",
+        "launch": {
+          "requested": {
+            "agent": "claude",
+            "model": "claude-haiku-4-5-20251001",
+            "effort": null
+          },
+          "effective": {
+            "agent": "claude",
+            "model": "claude-haiku-4-5-20251001",
+            "effort": null
+          }
+        },
+        "timeoutMs": 120000,
+        "setup": "not_applicable",
+        "setupSource": "existing_worktree"
+      },
+      "lastError": null,
+      "createdAt": "2026-10-12 07:25:08",
+      "updatedAt": "2026-10-12T07:25:35.024Z"
+    },
+    "projection": {
+      "id": "ctx_8368883c611a",
+      "dispatchId": "ctx_8368883c611a",
+      "taskId": "task_3ce5b07b57e4",
+      "runId": "run_8cd577bcaf89",
+      "role": "worker",
+      "parent": null,
+      "provider": {
+        "id": "claude",
+        "model": null
+      },
+      "host": {
+        "kind": "local",
+        "id": "local"
+      },
+      "workspace": {
+        "id": "5ceb5a83-deda-432f-accc-aae58b1f08d5::/Users/example/.cv-accelerator/orca-workspace",
+        "kind": "folder_or_worktree"
+      },
+      "stage": {
+        "worker": "succeeded",
+        "dispatch": "completed",
+        "detail": "settled",
+        "activity": "done"
+      },
+      "outcome": "succeeded",
+      "liveness": {
+        "verdict": "live",
+        "observedAt": 1791789940372,
+        "source": "agent_status"
+      },
+      "evidence": {
+        "durable": true,
+        "liveStatus": "fresh",
+        "lastObservedAt": 1791789940372
+      },
+      "resource": {
+        "state": "owned",
+        "id": "wtr_67e0ea58eb6d",
+        "ownerDispatchId": "ctx_8368883c611a",
+        "releaseState": "not_requested",
+        "terminalState": "reclaimable"
+      },
+      "nextAction": {
+        "kind": "release",
+        "argv": [
+          "orchestration",
+          "worker-release",
+          "--dispatch",
+          "ctx_8368883c611a"
+        ]
+      },
+      "attention": {
+        "categories": [
+          "root_completion"
+        ],
+        "requiresAction": false
+      }
+    },
+    "terminal": {
+      "handle": "term_19910a81-a0d5-4b41-bb99-b13787a3cc16",
+      "ptyId": "5ceb5a83-deda-432f-accc-aae58b1f08d5::/Users/example/.cv-accelerator/orca-workspace@@762dce8a",
+      "incarnationId": "d2c274c2-1788-48f2-9969-4a092fa05c18",
+      "orphaned": false,
+      "worktreeId": "5ceb5a83-deda-432f-accc-aae58b1f08d5::/Users/example/.cv-accelerator/orca-workspace",
+      "worktreePath": "/Users/example/.cv-accelerator/orca-workspace",
+      "branch": "refs/heads/master",
+      "tabId": "a8a1c3df-c609-4745-9634-4e67c8e3e14e",
+      "leafId": "86cf2746-9582-477f-94b5-48e104d1961d",
+      "title": "✳ CV Accelerator probe-1 job",
+      "connected": true,
+      "writable": true,
+      "lastOutputAt": 1791789936989,
+      "preview": "────────────────────────────────────────────────────────────────────────────────────────────────────────────────────\n❯\n────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────\n⏵⏵ bypass permissions on (shift+tab to cycle) · ← for agents",
+      "executionHostId": "local",
+      "agentIdentity": "claude",
+      "paneRuntimeId": -1,
+      "rendererGraphEpoch": 0,
+      "agentWait": null
+    },
+    "observation": {
+      "status": "live",
+      "exactWorker": true,
+      "agentWait": null
+    },
+    "terminalResource": {
+      "id": "wtr_67e0ea58eb6d",
+      "ownershipState": "owned",
+      "releaseState": "not_requested",
+      "retainedReason": null,
+      "terminalHandle": "term_19910a81-a0d5-4b41-bb99-b13787a3cc16",
+      "worktreeId": "5ceb5a83-deda-432f-accc-aae58b1f08d5::/Users/example/.cv-accelerator/orca-workspace",
+      "endpointId": "37fbd785-be48-49de-aaab-6a351af3e5b9",
+      "endpointIncarnation": "5ceb5a83-deda-432f-accc-aae58b1f08d5::/Users/example/.cv-accelerator/orca-workspace@@762dce8a:d2c274c2-1788-48f2-9969-4a092fa05c18",
+      "originDispatchId": "ctx_8368883c611a",
+      "ownerDispatchId": "ctx_8368883c611a",
+      "releaseRequestedAt": null,
+      "releaseCompletedAt": null,
+      "releaseError": null,
+      "recoveryAttemptCount": 0,
+      "lastRecoveryAt": null,
+      "archive": {
+        "source": null,
+        "status": null
+      }
+    }
+  },
+  "_meta": {
+    "runtimeId": "37fbd785-be48-49de-aaab-6a351af3e5b9"
+  }
+}

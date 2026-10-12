@@ -102,15 +102,30 @@ public sealed class PipelineContext
 
 ### Интеграция с Orca CLI (`OrcaLlmClient`)
 
-У Orca нет команды «промпт → stdout»; работа делегируется supervised-воркеру:
+У Orca нет команды «промпт → stdout»; работа делегируется supervised-воркеру. Протокол подтверждён спайком —
+точные argv, JSON-пути, ошибки и уборка: [`docs/orca-integration.md`](orca-integration.md), ответы —
+[`docs/orca-fixtures/`](orca-fixtures/README.md).
 
-1. Создать папку задачи `WorkDir`, положить туда `vacancy.txt`, `base-cv.json`, `instructions.md`.
-2. `orca orchestration run-create --json` (один Run на задачу).
-3. `orca orchestration worker-start --spec "<см. instructions.md, результат запиши в WorkDir/adapted-cv.json>" --agent <orcaAgentId> --model <modelId> --worktree <selector> --json`.
-4. Ожидание: `orca orchestration check --wait --types worker_done --timeout-ms …` + наличие `adapted-cv.json`.
-5. Чтение файла; уборка: `worker-stop` / `worker-release`.
+Разово: `scripts/orca-setup-workspace.sh` создаёт папку воркеров `~/.cv-accelerator/orca-workspace`
+(вне репозитория: `CLAUDE.md` с ролью воркера, `.claude/settings.json` с deny-правилами, `jobs/`) и
+регистрирует её в Orca (`git init` + `orca repo add`); селектор — `path:<папка>`.
 
-Все вызовы — через `IProcessRunner` (CliWrap), путь к `orca` и таймауты — из конфига.
+На задачу (все `orca` — без переменных `ORCA_*`, иначе `--from` отклоняется):
+
+1. Папка обмена `<WorkspacePath>/jobs/<id>/`: `vacancy.txt`, `base-cv.json`, `instructions.md`.
+2. Свой терминал-координатор `orca terminal create --worktree <sel>` → `H` и свой Run
+   `orca orchestration run-create --objective … --from H` (терминал привязан ровно к одному Run).
+3. `orca orchestration worker-start --spec "<путь к папке, прочитай instructions.md, пиши только adapted-cv.json>"
+   --agent <orcaAgentId> --model <modelId> --worktree <sel> --run <run> --from H --json` — успех только при
+   коде 0 и `state: ready`.
+4. Ожидание: `orca orchestration check --terminal H --run <run> --wait --types worker_done,escalation,question
+   --timeout-ms 60000` в цикле до дедлайна, пачки подтверждаются `--ack`; принимается `worker_done` своего
+   dispatch (`payload` — JSON-строка с `outcome`). После пустого ожидания — `worker-show`: «ход завершён без
+   `worker_done`» (`activity: done`) ведёт к ошибке без ожидания дедлайна.
+5. `outcome: succeeded` + файл есть → чтение файла. Уборка: `worker-release` (после `worker_done`) или
+   `worker-read` → `worker-stop` → `worker-release`; затем `terminal close --terminal H --tab`, удаление папки обмена.
+
+Все вызовы — через `IProcessRunner` (CliWrap), путь к `orca` и таймауты — из конфига (`OrcaOptions`).
 
 
 ### Каталог агентов и моделей

@@ -1,0 +1,22 @@
+{
+  "id": "a8addf86-ca3f-4f69-8757-954a15890cb1",
+  "ok": false,
+  "error": {
+    "code": "dispatch_inactive",
+    "message": "Dispatch ctx_8eee4ca1c2f9 cannot stop from stop_unknown. Orchestration mutation request ID: 07275955-278a-433f-8dfa-a4dab8b50bf3.",
+    "data": {
+      "orchestrationRequestId": "07275955-278a-433f-8dfa-a4dab8b50bf3",
+      "originalCommand": [
+        "orca",
+        "orchestration",
+        "worker-stop",
+        "--dispatch",
+        "ctx_8eee4ca1c2f9",
+        "--json"
+      ]
+    }
+  },
+  "_meta": {
+    "runtimeId": "37fbd785-be48-49de-aaab-6a351af3e5b9"
+  }
+}

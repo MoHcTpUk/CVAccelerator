@@ -1,0 +1,111 @@
+{
+  "id": "2e527dc3-2b06-466d-a803-09e818f60fd9",
+  "ok": true,
+  "result": {
+    "dispatchId": "ctx_8eee4ca1c2f9",
+    "source": "transcript",
+    "sourceIdentity": "mAMwsU2GxQhq7KaW1br4Tsqh8iF_sT4U",
+    "provider": "claude",
+    "transcript": {
+      "messages": [
+        {
+          "id": "ff1c295b-056b-4471-9a63-b1e39cf82f1d",
+          "role": "user",
+          "blocks": [
+            {
+              "type": "text",
+              "text": "Please carry out this task from my Orca coordinator by following the brief I pasted below. \n\n<pasted_content id=\"541d\">\nYou are working inside Orca, a multi-agent IDE. You are a dispatched worker.\nYour coordinator's terminal handle is: term_3a877977-878c-4618-8d3d-043d1f1b114a\nYour task ID is: task_5d0b7460381e\n\nThe coordinator cannot see this terminal, so reach it with the `orca orchestration`\ncommands below; a question or result left only in this terminal never gets to it.\nDon't post to Slack, GitHub, or other channels during the run; report through these commands.\n\n=== CLI COMMANDS ===\n\n```sh\n  # Report the task outcome (required, exactly once).\n  #\n  # --body must be a 3-sentence executive summary (what you did,\n  # what you found, what's left). Never send an empty body; the coordinator\n  # reads the body first and only opens artifacts if it needs more detail.\n  # Append --files-modified only when files changed, and append --report-path\n  # only when you produced a durable report. Always pass real values; do not\n  # send the example placeholders literally.\n  #\n  # Send worker_done exactly once. Use --outcome succeeded when the\n  # requested work is done, or replace it with --ou\n… (truncated)"
+            }
+          ],
+          "timestamp": 1791790799846,
+          "source": "transcript"
+        },
+        {
+          "id": "bc11c91b-8243-4d02-9b0b-b6a8fa66410b",
+          "role": "assistant",
+          "blocks": [
+            {
+              "type": "text",
+              "text": "There's an issue with the selected model (claude-nonexistent-9-9). It may not exist or you may not have access to it. Run /model to pick a different model."
+            }
+          ],
+          "timestamp": 1791790800577,
+          "source": "transcript"
+        }
+      ],
+      "nextCursor": "owr1_eyJ2IjoxLCJkIjoiY3R4XzhlZWU0Y2ExYzJmOSIsInMiOiJ0cmFuc2NyaXB0IiwiaSI6Im1BTXdzVTJHeFFocTdLYVcxYnI0VHNxaDhpRl9zVDRVIiwicCI6Njc3NTQsImMiOiJ4ellZV2xwWFZNSlFHX1JhUk52aEdoN2diOC1DRm92diJ9",
+      "limited": true,
+      "returnedMessageCount": 2
+    },
+    "cursor": "owr1_eyJ2IjoxLCJkIjoiY3R4XzhlZWU0Y2ExYzJmOSIsInMiOiJ0cmFuc2NyaXB0IiwiaSI6Im1BTXdzVTJHeFFocTdLYVcxYnI0VHNxaDhpRl9zVDRVIiwicCI6Njc3NTQsImMiOiJ4ellZV2xwWFZNSlFHX1JhUk52aEdoN2diOC1DRm92diJ9",
+    "status": {
+      "worker": "ready",
+      "terminal": "running",
+      "liveness": "live"
+    },
+    "fallbackReason": null,
+    "warnings": [
+      "Oversized transcript text was clipped."
+    ],
+    "sourceExact": true,
+    "contentComplete": false,
+    "clipping": [
+      "transcript_payload"
+    ],
+    "projection": {
+      "id": "ctx_8eee4ca1c2f9",
+      "dispatchId": "ctx_8eee4ca1c2f9",
+      "taskId": "task_5d0b7460381e",
+      "runId": "run_574d49f5c685",
+      "role": "worker",
+      "parent": null,
+      "provider": {
+        "id": "claude",
+        "model": null
+      },
+      "host": {
+        "kind": "local",
+        "id": "local"
+      },
+      "workspace": {
+        "id": "5ceb5a83-deda-432f-accc-aae58b1f08d5::/Users/example/.cv-accelerator/orca-workspace",
+        "kind": "folder_or_worktree"
+      },
+      "stage": {
+        "worker": "ready",
+        "dispatch": "dispatched",
+        "detail": "input_accepted",
+        "activity": "done"
+      },
+      "outcome": "in_progress",
+      "liveness": {
+        "verdict": "live",
+        "observedAt": 1791790800620,
+        "source": "agent_status"
+      },
+      "evidence": {
+        "durable": true,
+        "liveStatus": "fresh",
+        "lastObservedAt": 1791790800620
+      },
+      "resource": {
+        "state": "user_owned",
+        "id": "wtr_51b680fd6a0f",
+        "ownerDispatchId": "ctx_8eee4ca1c2f9",
+        "releaseState": "retained",
+        "terminalState": "retained"
+      },
+      "nextAction": {
+        "kind": "none",
+        "argv": []
+      },
+      "attention": {
+        "categories": [],
+        "requiresAction": false
+      }
+    }
+  },
+  "_meta": {
+    "runtimeId": "37fbd785-be48-49de-aaab-6a351af3e5b9"
+  }
+}

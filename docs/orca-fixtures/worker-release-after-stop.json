@@ -1,0 +1,20 @@
+{
+  "id": "5e59a75d-b9d5-4f5b-bd5c-51e64a74bc6a",
+  "ok": true,
+  "result": {
+    "dispatchId": "ctx_000e7455c54c",
+    "state": "released",
+    "processAction": "none",
+    "archive": {
+      "source": null,
+      "status": "unavailable"
+    },
+    "mutation": {
+      "requestId": "d58363f2-50d2-4822-a450-36da529f4303",
+      "replayed": false
+    }
+  },
+  "_meta": {
+    "runtimeId": "37fbd785-be48-49de-aaab-6a351af3e5b9"
+  }
+}

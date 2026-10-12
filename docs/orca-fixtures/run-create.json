@@ -1,0 +1,22 @@
+{
+  "id": "afb8d1a3-6076-48da-9f3f-57fce1065c86",
+  "ok": true,
+  "result": {
+    "run": {
+      "id": "run_8cd577bcaf89",
+      "objective": "cv-accelerator spike probe-1",
+      "coordinator_handle": "term_ed81294e-e644-40fa-9335-65baf41f7679",
+      "consumer_generation": 1,
+      "legacy": 0,
+      "created_at": "2026-10-12T07:25:02Z",
+      "updated_at": "2026-10-12T07:25:02Z"
+    },
+    "mutation": {
+      "requestId": "a98f164d-8890-4fc4-8a56-cfd597828aaa",
+      "replayed": false
+    }
+  },
+  "_meta": {
+    "runtimeId": "37fbd785-be48-49de-aaab-6a351af3e5b9"
+  }
+}

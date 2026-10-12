@@ -1,0 +1,21 @@
+{
+  "id": "8a78de57-9614-4ce2-aaf5-a8ed4376e861",
+  "ok": true,
+  "result": {
+    "terminal": {
+      "handle": "term_ed81294e-e644-40fa-9335-65baf41f7679",
+      "tabId": "ef201fc3-30bf-4514-8c40-a9dfb6c5d539",
+      "paneKey": "ef201fc3-30bf-4514-8c40-a9dfb6c5d539:3a4bf500-e8a2-461d-ade1-ac97157c355c",
+      "ptyId": "5ceb5a83-deda-432f-accc-aae58b1f08d5::/Users/example/.cv-accelerator/orca-workspace@@cce0b1c2",
+      "worktreeId": "5ceb5a83-deda-432f-accc-aae58b1f08d5::/Users/example/.cv-accelerator/orca-workspace",
+      "title": "cv-accelerator coordinator probe-1",
+      "executionHostId": "local",
+      "incarnationId": "56c71fce-e696-478f-8d49-1ece6a642901",
+      "hostPlatform": "darwin",
+      "surface": "visible"
+    }
+  },
+  "_meta": {
+    "runtimeId": "37fbd785-be48-49de-aaab-6a351af3e5b9"
+  }
+}

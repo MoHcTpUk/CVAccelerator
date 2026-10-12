@@ -1,0 +1,18 @@
+{
+  "id": "00ae10c8-766c-44fb-99a5-25464ee6a115",
+  "ok": true,
+  "result": {
+    "dispatchId": "ctx_8eee4ca1c2f9",
+    "state": "stop_unknown",
+    "alreadySettled": false,
+    "processAction": "none",
+    "lastError": "The worker terminal is user_owned; no terminal was closed.",
+    "mutation": {
+      "requestId": "14a9aa64-a93e-401b-972b-488647429152",
+      "replayed": false
+    }
+  },
+  "_meta": {
+    "runtimeId": "37fbd785-be48-49de-aaab-6a351af3e5b9"
+  }
+}

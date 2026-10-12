@@ -1,0 +1,15 @@
+{
+  "id": "c63bb0d8-f19b-47bb-b7ce-8d5d1ddf077e",
+  "ok": true,
+  "result": {
+    "close": {
+      "handle": "term_ed81294e-e644-40fa-9335-65baf41f7679",
+      "tabId": "ef201fc3-30bf-4514-8c40-a9dfb6c5d539",
+      "closeMode": "tab",
+      "ptyKilled": false
+    }
+  },
+  "_meta": {
+    "runtimeId": "37fbd785-be48-49de-aaab-6a351af3e5b9"
+  }
+}

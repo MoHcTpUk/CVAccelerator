@@ -1,0 +1,47 @@
+{
+  "id": "a6bd901c-6ceb-4138-be96-96a5ad7c5f97",
+  "ok": false,
+  "error": {
+    "code": "selector_not_found",
+    "message": "selector_not_found Orchestration mutation request ID: f4b9a2c0-0c9e-4367-b597-b9055d3ee59a.",
+    "data": {
+      "selector": "path:/nonexistent/dir",
+      "validSelectorForms": [
+        "id:<repo-id>::<absolute-path>",
+        "path:<absolute-path>",
+        "name:<display-name>",
+        "branch:<branch>",
+        "identity:<identity-key>",
+        "issue:<number>",
+        "current",
+        "active"
+      ],
+      "suggestions": [],
+      "nextSteps": [
+        "No Orca workspace matched the worktree selector \"path:/nonexistent/dir\".",
+        "Valid selector forms: id:<repo-id>::<absolute-path>, path:<absolute-path>, name:<display-name>, branch:<branch>, identity:<identity-key>, issue:<number>, current, active.",
+        "List the exact values with `orca worktree list --json`; a bare repository id is not a worktree id."
+      ],
+      "orchestrationRequestId": "f4b9a2c0-0c9e-4367-b597-b9055d3ee59a",
+      "originalCommand": [
+        "orca",
+        "orchestration",
+        "worker-start",
+        "--spec",
+        "Send worker_done succeeded.",
+        "--worktree",
+        "path:/nonexistent/dir",
+        "--agent",
+        "claude",
+        "--run",
+        "run_5ca65311e850",
+        "--from",
+        "term_68655a05-4940-4d4d-8c94-17a9d5c98479",
+        "--json"
+      ]
+    }
+  },
+  "_meta": {
+    "runtimeId": "37fbd785-be48-49de-aaab-6a351af3e5b9"
+  }
+}

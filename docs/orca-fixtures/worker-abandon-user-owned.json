@@ -1,0 +1,28 @@
+{
+  "id": "e2d24593-b62e-4937-81a9-e0af29b58612",
+  "ok": true,
+  "result": {
+    "dispatchId": "ctx_8eee4ca1c2f9",
+    "state": "abandoned",
+    "alreadySettled": false,
+    "stale": false,
+    "processAction": "none",
+    "warning": "Possibly-live resources were retained; no process was stopped or deleted.",
+    "residualResources": [
+      {
+        "kind": "terminal",
+        "role": "agent",
+        "action": "created",
+        "id": "term_80509f42-30c9-4962-b3e0-75d410618f08",
+        "surface": "visible"
+      }
+    ],
+    "mutation": {
+      "requestId": "b8deb9b2-6e19-4e65-8b70-73e163e4e3b8",
+      "replayed": false
+    }
+  },
+  "_meta": {
+    "runtimeId": "37fbd785-be48-49de-aaab-6a351af3e5b9"
+  }
+}

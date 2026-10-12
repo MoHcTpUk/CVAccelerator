@@ -1,0 +1,86 @@
+{
+  "id": "977f291c-244e-4756-ba26-9fc858d24c25",
+  "ok": true,
+  "result": {
+    "runId": "run_574d49f5c685",
+    "taskId": "task_5d0b7460381e",
+    "dispatchId": "ctx_8eee4ca1c2f9",
+    "state": "ready",
+    "stage": "input_accepted",
+    "turnStart": "observed",
+    "setup": {
+      "requested": "not_applicable",
+      "effective": "not_applicable",
+      "source": "existing_worktree",
+      "hookFound": false,
+      "startupPolicy": "start-immediately",
+      "state": "not_applicable"
+    },
+    "launch": {
+      "requested": {
+        "agent": "claude",
+        "model": "claude-nonexistent-9-9",
+        "effort": null
+      },
+      "effective": {
+        "agent": "claude",
+        "model": "claude-nonexistent-9-9",
+        "effort": null
+      }
+    },
+    "mode": {
+      "mode": "terminal",
+      "preferred": "terminal",
+      "reason": "user_default",
+      "detail": "Started a terminal agent worker, the default for new agent tabs in your settings."
+    },
+    "timeoutMs": 90000,
+    "effects": [
+      {
+        "kind": "worktree",
+        "action": "reused",
+        "id": "5ceb5a83-deda-432f-accc-aae58b1f08d5::/Users/example/.cv-accelerator/orca-workspace"
+      },
+      {
+        "kind": "setup",
+        "action": "not_applicable",
+        "state": "not_applicable"
+      },
+      {
+        "kind": "terminal",
+        "role": "agent",
+        "action": "created",
+        "id": "term_80509f42-30c9-4962-b3e0-75d410618f08",
+        "surface": "visible"
+      },
+      {
+        "kind": "dispatch_input",
+        "role": "agent",
+        "id": "term_80509f42-30c9-4962-b3e0-75d410618f08",
+        "state": "accepted"
+      }
+    ],
+    "prompt": {
+      "requestId": "77326b96-4feb-4d27-96d3-fcd608aeb12e",
+      "stages": [
+        "input_accepted",
+        "turn_started"
+      ],
+      "provider": "claude",
+      "observation": "supported",
+      "processIncarnation": "4717c483-42a8-4801-a8b0-1436b8460bef",
+      "generation": 62,
+      "baselineWorkingSequence": 0,
+      "baselineExplicitWorkingStartedAt": null,
+      "baselinePermissionSequence": 1
+    },
+    "residualResources": [],
+    "mutation": {
+      "requestId": "77326b96-4feb-4d27-96d3-fcd608aeb12e",
+      "replayed": false
+    }
+  },
+  "_meta": {
+    "runtimeId": "37fbd785-be48-49de-aaab-6a351af3e5b9"
+  }
+}

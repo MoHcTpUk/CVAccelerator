@@ -1,0 +1,38 @@
+{
+  "id": "93829e7b-af72-4592-a60f-23104c533280",
+  "ok": true,
+  "result": {
+    "runId": "run_121aa69d23b9",
+    "deliveryId": "delivery_4ef523c15b86",
+    "messages": [
+      {
+        "id": "msg_099d80647189",
+        "run_id": "run_121aa69d23b9",
+        "delivery_contract": "current_delivery",
+        "from_handle": "term_0667e81b-859c-4819-ac46-b01da6d7d7af",
+        "to_handle": "run:run_121aa69d23b9",
+        "subject": "spike: done without output",
+        "body": "Task instructions specified not to create output.json or any files. Followed the instructions exactly. No output file was generated as requested.",
+        "type": "worker_done",
+        "priority": "normal",
+        "thread_id": null,
+        "payload": "{\"taskId\":\"task_3832e482b930\",\"dispatchId\":\"ctx_2e549a78fd33\",\"outcome\":\"succeeded\"}",
+        "created_at": "2026-10-12T07:30:22Z",
+        "delivered_at": null
+      }
+    ],
+    "count": 1,
+    "replayed": false,
+    "acknowledged": null,
+    "timedOut": false,
+    "cancelled": false,
+    "connectionLost": false,
+    "mutation": {
+      "requestId": "8d3f5425-85f1-40b8-a947-632a9c19b53a",
+      "replayed": false
+    }
+  },
+  "_meta": {
+    "runtimeId": "37fbd785-be48-49de-aaab-6a351af3e5b9"
+  }
+}

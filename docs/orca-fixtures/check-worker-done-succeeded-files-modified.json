@@ -1,0 +1,38 @@
+{
+  "id": "9798ac2f-1199-4edc-912d-753b12733e86",
+  "ok": true,
+  "result": {
+    "runId": "run_016532b62dcd",
+    "deliveryId": "delivery_ef243bc6cde3",
+    "messages": [
+      {
+        "id": "msg_8ea964cf6519",
+        "run_id": "run_016532b62dcd",
+        "delivery_contract": "current_delivery",
+        "from_handle": "term_f96cabfb-3019-4e69-862e-0c8fdf8d25e5",
+        "to_handle": "run:run_016532b62dcd",
+        "subject": "output.json written",
+        "body": "Read input.json (name=spike, items has 3 elements) and wrote output.json as {\"name\": \"SPIKE\", \"count\": 3}. No other files were created or modified. Nothing left.",
+        "type": "worker_done",
+        "priority": "normal",
+        "thread_id": null,
+        "payload": "{\"taskId\":\"task_f2d171d2ef5f\",\"dispatchId\":\"ctx_8efa413c88a2\",\"outcome\":\"succeeded\",\"filesModified\":[\"/Users/example/.cv-accelerator/orca-workspace/jobs/spike-20261012-102854-64262/output.json\"]}",
+        "created_at": "2026-10-12T07:29:06Z",
+        "delivered_at": null
+      }
+    ],
+    "count": 1,
+    "replayed": false,
+    "acknowledged": null,
+    "timedOut": false,
+    "cancelled": false,
+    "connectionLost": false,
+    "mutation": {
+      "requestId": "d77f29d9-1be5-4414-8025-f0416775a477",
+      "replayed": false
+    }
+  },
+  "_meta": {
+    "runtimeId": "37fbd785-be48-49de-aaab-6a351af3e5b9"
+  }
+}

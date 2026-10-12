@@ -1,0 +1,38 @@
+{
+  "id": "7c068eb8-0197-411d-83b0-f9b6a2b680fc",
+  "ok": true,
+  "result": {
+    "runId": "run_3690593b8de4",
+    "deliveryId": "delivery_f295b30a1380",
+    "messages": [
+      {
+        "id": "msg_4be58680d71c",
+        "run_id": "run_3690593b8de4",
+        "delivery_contract": "current_delivery",
+        "from_handle": "term_84d8ab1a-2979-4baa-bdf7-526a28436ea8",
+        "to_handle": "run:run_3690593b8de4",
+        "subject": "spike: requested failure",
+        "body": "This was a test of the failure path. The instructions explicitly requested that no output file be created and the task be reported as failed. No files were created. Task completed as specified.",
+        "type": "worker_done",
+        "priority": "normal",
+        "thread_id": null,
+        "payload": "{\"taskId\":\"task_0fb52a80b2a5\",\"dispatchId\":\"ctx_bee699af60da\",\"outcome\":\"failed\"}",
+        "created_at": "2026-10-12T07:29:30Z",
+        "delivered_at": null
+      }
+    ],
+    "count": 1,
+    "replayed": false,
+    "acknowledged": null,
+    "timedOut": false,
+    "cancelled": false,
+    "connectionLost": false,
+    "mutation": {
+      "requestId": "c5188d06-ac8f-4334-8e7b-5f415785cf36",
+      "replayed": false
+    }
+  },
+  "_meta": {
+    "runtimeId": "37fbd785-be48-49de-aaab-6a351af3e5b9"
+  }
+}

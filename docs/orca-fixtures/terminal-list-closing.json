@@ -1,0 +1,47 @@
+{
+  "id": "015396a3-82dc-4848-974f-91fdc7a5ac5f",
+  "ok": true,
+  "result": {
+    "terminals": [
+      {
+        "handle": "term_d08712b7-760f-425e-b948-4d3ab0d437ed",
+        "ptyId": "5ceb5a83-deda-432f-accc-aae58b1f08d5::/Users/example/.cv-accelerator/orca-workspace@@4e598a17",
+        "incarnationId": "8caa4f72-353e-4a7e-8814-c9893a0029d6",
+        "orphaned": false,
+        "worktreeId": "5ceb5a83-deda-432f-accc-aae58b1f08d5::/Users/example/.cv-accelerator/orca-workspace",
+        "worktreePath": "/Users/example/.cv-accelerator/orca-workspace",
+        "branch": "refs/heads/master",
+        "tabId": "32a6170e-b871-42ad-b55e-615d8b47cda0",
+        "leafId": "91fa6ef7-c420-4c1c-a247-9496fe93e3ae",
+        "title": "..rca-workspace",
+        "connected": true,
+        "writable": true,
+        "lastOutputAt": 1791790066973,
+        "preview": "➜  orca-workspace git:(master)",
+        "executionHostId": "local"
+      }
+    ],
+    "hostScope": {
+      "hostIds": [
+        "local"
+      ],
+      "omittedHostIds": [
+        "runtime:cc0f0f5f-2bbd-4f43-b70a-f3b4ea482ec5"
+      ],
+      "omittedHostSelectors": [
+        {
+          "hostId": "runtime:cc0f0f5f-2bbd-4f43-b70a-f3b4ea482ec5",
+          "selector": "--environment Windows"
+        }
+      ]
+    },
+    "topologyRevisions": {
+      "5ceb5a83-deda-432f-accc-aae58b1f08d5::/Users/example/.cv-accelerator/orca-workspace": 11
+    },
+    "totalCount": 1,
+    "truncated": false
+  },
+  "_meta": {
+    "runtimeId": "37fbd785-be48-49de-aaab-6a351af3e5b9"
+  }
+}

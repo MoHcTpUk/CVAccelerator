@@ -1,0 +1,32 @@
+{
+  "id": "5134e784-a0c7-4a68-b4aa-f22e1f717919",
+  "ok": false,
+  "error": {
+    "code": "agent_unconfigured",
+    "message": "A configured single-executable agent alias is required. Orchestration mutation request ID: d57072a4-b21d-4dc0-adaa-83c957d5c138.",
+    "data": {
+      "orchestrationRequestId": "d57072a4-b21d-4dc0-adaa-83c957d5c138",
+      "originalCommand": [
+        "orca",
+        "orchestration",
+        "worker-start",
+        "--spec",
+        "Reply ok and send worker_done succeeded.",
+        "--worktree",
+        "path:/Users/example/.cv-accelerator/orca-workspace",
+        "--agent",
+        "nosuchagent",
+        "--run",
+        "run_574d49f5c685",
+        "--from",
+        "term_3a877977-878c-4618-8d3d-043d1f1b114a",
+        "--timeout-ms",
+        "60000",
+        "--json"
+      ]
+    }
+  },
+  "_meta": {
+    "runtimeId": "37fbd785-be48-49de-aaab-6a351af3e5b9"
+  }
+}

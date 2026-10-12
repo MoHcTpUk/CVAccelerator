@@ -1,0 +1,169 @@
+{
+  "id": "ab59a053-ce86-4a8b-a80e-a12c06d54b30",
+  "ok": true,
+  "result": {
+    "dispatchId": "ctx_000e7455c54c",
+    "source": "transcript",
+    "sourceIdentity": "GTnsPLF-dJcw_zSaaK6-DnnULOdIiwng",
+    "provider": "claude",
+    "transcript": {
+      "messages": [
+        {
+          "id": "208447be-f588-4b6a-b7e9-42bce862ad78",
+          "role": "tool",
+          "blocks": [
+            {
+              "type": "tool-result",
+              "output": "Command running in background with ID: buu0f7y2i. Output is being written to: /private/tmp/claude-501/-Users-example--cv-accelerator-orca-workspace/4a643b0b-054e-4596-b5bc-71ecf5cc51d7/tasks/buu0f7y2i.output. You will be notified when it completes. To check interim output, use Read on that file path."
+            }
+          ],
+          "timestamp": 1791790631210,
+          "source": "transcript"
+        },
+        {
+          "id": "e154f27d-4e24-4578-92b5-96b06bc23c45",
+          "role": "assistant",
+          "blocks": [
+            {
+              "type": "text",
+              "text": "Background task started. Now I'll send a heartbeat to the coordinator and wait for the task to complete."
+            }
+          ],
+          "timestamp": 1791790633894,
+          "source": "transcript"
+        },
+        {
+          "id": "2c062ed8-6f43-4c22-a50b-087d27fceb98",
+          "role": "assistant",
+          "blocks": [
+            {
+              "type": "tool-call",
+              "name": "Bash",
+              "input": {
+                "command": "orca orchestration send --from term_86fbc824-a328-4d7c-bd4f-818668ab9fec --type heartbeat --subject \"alive\" --task-id task_aaf7aac03c73 --dispatch-id ctx_000e7455c54c --phase \"executing slow task\"",
+                "description": "Send heartbeat to Orca coordinator"
+              },
+              "callId": "toolu_01SJo7U1TpwUZPtzTAwZoQf4"
+            }
+          ],
+          "timestamp": 1791790635510,
+          "source": "transcript"
+        },
+        {
+          "id": "1e766d25-601a-407d-ad88-c5ae8a49192e",
+          "role": "tool",
+          "blocks": [
+            {
+              "type": "tool-result",
+              "output": "Exit code 1\nThis terminal is a Dispatch worker and cannot report as term_86fbc824-a328-4d7c-bd4f-818668ab9fec; run the command from the worker's own terminal. No effects were applied. Orchestration mutation request ID: 1b7ad76c-9e0b-4438-9cc2-00b01c14cb9b.",
+              "isError": true
+            }
+          ],
+          "timestamp": 1791790635783,
+          "source": "transcript"
+        },
+        {
+          "id": "bafad012-5949-4c55-a21f-ab45514db0f3",
+          "role": "assistant",
+          "blocks": [
+            {
+              "type": "text",
+              "text": "I'll wait for the background task to complete. Checking the output file periodically."
+            }
+          ],
+          "timestamp": 1791790643623,
+          "source": "transcript"
+        },
+        {
+          "id": "be79b0d8-38a7-4ed6-bbe6-2225ee08add4",
+          "role": "assistant",
+          "blocks": [
+            {
+              "type": "tool-call",
+              "name": "Bash",
+              "input": {
+                "command": "tail -f /private/tmp/claude-501/-Users-example--cv-accelerator-orca-workspace/4a643b0b-054e-4596-b5bc-71ecf5cc51d7/tasks/buu0f7y2i.output &\nsleep 310 && kill $! 2>/dev/null || true",
+                "description": "Monitor background task completion (5+ minutes)",
+                "timeout": 320000
+              },
+              "callId": "toolu_01LKeZWM7TSGB772FiA17EYd"
+            }
+          ],
+          "timestamp": 1791790644466,
+          "source": "transcript"
+        }
+      ],
+      "nextCursor": "owr1_eyJ2IjoxLCJkIjoiY3R4XzAwMGU3NDU1YzU0YyIsInMiOiJ0cmFuc2NyaXB0IiwiaSI6IkdUbnNQTEYtZEpjd196U2FhSzYtRG5uVUxPZElpd25nIiwicCI6MzQxNTc4LCJjIjoiY3lJTERKTVpHRGRWV3k1WURhT1U0Y0dBd0ZGUHR2QXIifQ",
+      "limited": true,
+      "returnedMessageCount": 6
+    },
+    "cursor": "owr1_eyJ2IjoxLCJkIjoiY3R4XzAwMGU3NDU1YzU0YyIsInMiOiJ0cmFuc2NyaXB0IiwiaSI6IkdUbnNQTEYtZEpjd196U2FhSzYtRG5uVUxPZElpd25nIiwicCI6MzQxNTc4LCJjIjoiY3lJTERKTVpHRGRWV3k1WURhT1U0Y0dBd0ZGUHR2QXIifQ",
+    "status": {
+      "worker": "ready",
+      "terminal": "running",
+      "liveness": "live"
+    },
+    "fallbackReason": null,
+    "warnings": [],
+    "sourceExact": true,
+    "contentComplete": false,
+    "clipping": [
+      "message_limit_or_scan_window"
+    ],
+    "projection": {
+      "id": "ctx_000e7455c54c",
+      "dispatchId": "ctx_000e7455c54c",
+      "taskId": "task_aaf7aac03c73",
+      "runId": "run_4177c545135c",
+      "role": "worker",
+      "parent": null,
+      "provider": {
+        "id": "claude",
+        "model": null
+      },
+      "host": {
+        "kind": "local",
+        "id": "local"
+      },
+      "workspace": {
+        "id": "5ceb5a83-deda-432f-accc-aae58b1f08d5::/Users/example/.cv-accelerator/orca-workspace",
+        "kind": "folder_or_worktree"
+      },
+      "stage": {
+        "worker": "ready",
+        "dispatch": "dispatched",
+        "detail": "input_accepted",
+        "activity": "working"
+      },
+      "outcome": "in_progress",
+      "liveness": {
+        "verdict": "live",
+        "observedAt": 1791790644509,
+        "source": "agent_status"
+      },
+      "evidence": {
+        "durable": true,
+        "liveStatus": "fresh",
+        "lastObservedAt": 1791790644509
+      },
+      "resource": {
+        "state": "owned",
+        "id": "wtr_14de2d6bca4f",
+        "ownerDispatchId": "ctx_000e7455c54c",
+        "releaseState": "not_requested",
+        "terminalState": "active"
+      },
+      "nextAction": {
+        "kind": "none",
+        "argv": []
+      },
+      "attention": {
+        "categories": [],
+        "requiresAction": false
+      }
+    }
+  },
+  "_meta": {
+    "runtimeId": "37fbd785-be48-49de-aaab-6a351af3e5b9"
+  }
+}

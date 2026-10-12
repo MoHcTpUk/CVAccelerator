@@ -1,0 +1,22 @@
+{
+  "id": "e9649d10-45ee-4b0d-ba8d-6ccb3967aab2",
+  "ok": false,
+  "error": {
+    "code": "dispatch_inactive",
+    "message": "Dispatch ctx_8eee4ca1c2f9 is stop_unknown; only a settled worker can release. Use worker-stop to cancel an active worker. Orchestration mutation request ID: 73fb927c-a807-4452-84d5-2c38cd1a1d94.",
+    "data": {
+      "orchestrationRequestId": "73fb927c-a807-4452-84d5-2c38cd1a1d94",
+      "originalCommand": [
+        "orca",
+        "orchestration",
+        "worker-release",
+        "--dispatch",
+        "ctx_8eee4ca1c2f9",
+        "--json"
+      ]
+    }
+  },
+  "_meta": {
+    "runtimeId": "37fbd785-be48-49de-aaab-6a351af3e5b9"
+  }
+}
