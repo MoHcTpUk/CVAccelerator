@@ -1,0 +1,192 @@
+import { screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import App from './App'
+import type { JobDto } from './api/types'
+import { agents, callsTo, jsonResponse, makeJob, mockFetch, problemResponse, renderWithClient, validCvText } from './test/utils'
+
+const healthy = { status: 'Healthy', checks: [{ name: 'orca', status: 'Healthy', description: 'Orca 1.4.221', durationMs: 5 }] }
+
+const running = makeJob({
+  status: 'Running',
+  startedAt: '2026-10-12T10:00:01Z',
+  currentStep: 'adapt',
+  steps: [
+    { name: 'adapt', status: 'Running', startedAt: '2026-10-12T10:00:01Z', finishedAt: null, message: 'Агент запущен' },
+    { name: 'render-latex', status: 'Pending', startedAt: null, finishedAt: null, message: null },
+    { name: 'export-pdf', status: 'Pending', startedAt: null, finishedAt: null, message: null },
+  ],
+})
+
+const succeeded = makeJob({
+  status: 'Succeeded',
+  startedAt: '2026-10-12T10:00:01Z',
+  finishedAt: '2026-10-12T10:02:00Z',
+  steps: [
+    { name: 'adapt', status: 'Succeeded', startedAt: '2026-10-12T10:00:01Z', finishedAt: '2026-10-12T10:01:58Z', message: 'Агент работает: 1 мин' },
+    { name: 'render-latex', status: 'Succeeded', startedAt: '2026-10-12T10:01:58Z', finishedAt: '2026-10-12T10:01:58.1Z', message: null },
+    { name: 'export-pdf', status: 'Succeeded', startedAt: '2026-10-12T10:01:58.1Z', finishedAt: '2026-10-12T10:02:00Z', message: 'Готово: 1 стр.' },
+  ],
+  pdfUrl: '/api/jobs/job1/pdf',
+  fileName: 'cv-northwind-health-2026-10-12.pdf',
+})
+
+/** Serves agents and health; GET of the job walks through `sequence`, then repeats the last state. */
+function serveBackend(sequence: JobDto[], post?: () => Response) {
+  let polls = 0
+  return mockFetch((method, url) => {
+    if (url === '/health') return jsonResponse(healthy)
+    if (url === '/api/agents') return jsonResponse(agents)
+    if (method === 'POST' && url === '/api/jobs') return post ? post() : jsonResponse({ jobId: 'job1' }, 202)
+    if (method === 'GET' && url === '/api/jobs/job1') return jsonResponse(sequence[Math.min(polls++, sequence.length - 1)])
+    if (method === 'GET' && url === '/api/jobs/job1/pdf') {
+      return new Response(new Blob(['%PDF-1.7'], { type: 'application/pdf' }), { headers: { 'content-type': 'application/pdf' } })
+    }
+    throw new Error(`Unexpected request ${method} ${url}`)
+  })
+}
+
+async function fillForm() {
+  await screen.findByRole('option', { name: 'Claude Code' })
+  await userEvent.type(screen.getByLabelText('Текст вакансии'), 'Senior .NET Engineer at Northwind Health')
+  await userEvent.click(screen.getByLabelText('Базовое CV (JSON Resume)'))
+  await userEvent.paste(validCvText)
+}
+
+const adaptButton = () => screen.getByRole('button', { name: /Адаптировать/ })
+
+describe('App', () => {
+  const createObjectURL = vi.fn(() => 'blob:mock-pdf')
+  const revokeObjectURL = vi.fn()
+
+  beforeEach(() => {
+    Object.defineProperty(URL, 'createObjectURL', { value: createObjectURL, configurable: true, writable: true })
+    Object.defineProperty(URL, 'revokeObjectURL', { value: revokeObjectURL, configurable: true, writable: true })
+  })
+
+  afterEach(() => {
+    createObjectURL.mockClear()
+    revokeObjectURL.mockClear()
+  })
+
+  it('creates a job, polls it to success and previews / offers the PDF', async () => {
+    const queued = makeJob()
+    const fetchMock = serveBackend([queued, running, succeeded])
+    renderWithClient(<App />)
+
+    await fillForm()
+    expect(adaptButton()).toBeEnabled()
+    await userEvent.click(adaptButton())
+
+    const [, init] = callsTo(fetchMock, 'POST', '/api/jobs')[0]
+    expect(JSON.parse(init!.body as string)).toEqual({
+      vacancyText: 'Senior .NET Engineer at Northwind Health',
+      baseCv: JSON.parse(validCvText),
+      agentId: 'claude',
+      modelId: 'claude-haiku-4-5',
+    })
+    expect(sessionStorage.getItem('cvacc.jobId')).toBe('job1')
+
+    expect(await screen.findByText('Агент запущен', {}, { timeout: 4000 })).toBeInTheDocument()
+    expect(adaptButton()).toBeDisabled()
+
+    const iframe = await screen.findByTitle('Предпросмотр PDF', {}, { timeout: 5000 })
+    expect(iframe).toHaveAttribute('src', 'blob:mock-pdf')
+    expect(createObjectURL).toHaveBeenCalledOnce()
+    expect(callsTo(fetchMock, 'GET', '/api/jobs/job1/pdf')).toHaveLength(1)
+    expect(callsTo(fetchMock, 'GET', '/api/jobs/job1').length).toBeGreaterThanOrEqual(3)
+
+    const download = screen.getByRole('link', { name: 'Скачать PDF' })
+    expect(download).toHaveAttribute('href', 'blob:mock-pdf')
+    expect(download).toHaveAttribute('download', 'cv-northwind-health-2026-10-12.pdf')
+    expect(adaptButton()).toBeEnabled()
+
+    // Polling stops once the job is finished.
+    const polls = callsTo(fetchMock, 'GET', '/api/jobs/job1').length
+    await new Promise(resolve => setTimeout(resolve, 1500))
+    expect(callsTo(fetchMock, 'GET', '/api/jobs/job1')).toHaveLength(polls)
+  })
+
+  it('shows ProblemDetails of a rejected POST and re-enables the button', async () => {
+    serveBackend([], () => problemResponse(400, 'Bad Request', 'Модель \'x\' недоступна для агента \'claude\''))
+    renderWithClient(<App />)
+
+    await fillForm()
+    await userEvent.click(adaptButton())
+
+    const panel = await screen.findByRole('alert', { name: 'Ошибка' })
+    expect(panel).toHaveTextContent('Bad Request')
+    expect(panel).toHaveTextContent('Модель \'x\' недоступна для агента \'claude\'')
+    expect(adaptButton()).toBeEnabled()
+    expect(sessionStorage.getItem('cvacc.jobId')).toBeNull()
+  })
+
+  it('shows the failed step and lets the user retry', async () => {
+    const failed = makeJob({
+      status: 'Failed',
+      finishedAt: '2026-10-12T10:00:05Z',
+      steps: [{ name: 'adapt', status: 'Failed', startedAt: '2026-10-12T10:00:01Z', finishedAt: '2026-10-12T10:00:05Z', message: null }],
+      error: { step: 'adapt', message: 'Orca не запущена', details: 'orca status: exit 1' },
+    })
+    serveBackend([running, failed])
+    renderWithClient(<App />)
+
+    await fillForm()
+    await userEvent.click(adaptButton())
+
+    const panel = await screen.findByRole('alert', { name: 'Ошибка' }, { timeout: 5000 })
+    expect(panel).toHaveTextContent('Адаптация под вакансию')
+    expect(panel).toHaveTextContent('Orca не запущена')
+    expect(adaptButton()).toBeEnabled()
+  })
+
+  it('resumes polling of the job saved in sessionStorage after a reload', async () => {
+    sessionStorage.setItem('cvacc.jobId', 'job1')
+    const fetchMock = serveBackend([running, succeeded])
+    renderWithClient(<App />)
+
+    expect(await screen.findByText('Агент запущен', {}, { timeout: 4000 })).toBeInTheDocument()
+    expect(await screen.findByTitle('Предпросмотр PDF', {}, { timeout: 5000 })).toHaveAttribute('src', 'blob:mock-pdf')
+    expect(callsTo(fetchMock, 'GET', '/api/jobs/job1').length).toBeGreaterThanOrEqual(2)
+    expect(callsTo(fetchMock, 'POST', '/api/jobs')).toHaveLength(0)
+  })
+
+  it('forgets a saved job that no longer exists', async () => {
+    sessionStorage.setItem('cvacc.jobId', 'gone')
+    const fetchMock = mockFetch((_, url) => {
+      if (url === '/health') return jsonResponse(healthy)
+      if (url === '/api/agents') return jsonResponse(agents)
+      if (url === '/api/jobs/gone') return problemResponse(404, 'Not Found', 'Задача не найдена')
+      throw new Error(`Unexpected request ${url}`)
+    })
+    renderWithClient(<App />)
+
+    await waitFor(() => expect(sessionStorage.getItem('cvacc.jobId')).toBeNull())
+    expect(await screen.findByText(/нажмите «Адаптировать»/)).toBeInTheDocument()
+    expect(screen.queryByRole('alert', { name: 'Ошибка' })).not.toBeInTheDocument()
+    await new Promise(resolve => setTimeout(resolve, 1200))
+    expect(callsTo(fetchMock, 'GET', '/api/jobs/gone')).toHaveLength(1)
+  })
+
+  it('restores the last valid CV from localStorage', async () => {
+    localStorage.setItem('cvacc.baseCv', validCvText)
+    serveBackend([])
+    renderWithClient(<App />)
+
+    expect(screen.getByLabelText('Базовое CV (JSON Resume)')).toHaveValue(validCvText)
+    expect(await screen.findByText('JSON корректен')).toBeInTheDocument()
+  })
+
+  it('shows unhealthy checks in a banner', async () => {
+    mockFetch((_, url) => {
+      if (url === '/health') {
+        return jsonResponse({ status: 'Unhealthy', checks: [{ name: 'orca', status: 'Unhealthy', description: 'Orca не запущена', durationMs: 3 }] }, 503)
+      }
+      if (url === '/api/agents') return jsonResponse(agents)
+      throw new Error(`Unexpected request ${url}`)
+    })
+    renderWithClient(<App />)
+
+    expect(await screen.findByRole('status')).toHaveTextContent('orca: Orca не запущена')
+  })
+})

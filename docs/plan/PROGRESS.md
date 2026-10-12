@@ -480,3 +480,97 @@
     `MaxConcurrency` проверяет только терминальный статус (без Tectonic задачи завершаются `Failed` на `export-pdf`).
   - Задачи в очереди при остановке хоста теряются (in-memory store) — ожидаемо для этой итерации.
   - Неизвестный HTTP-метод на существующем пути `/api/**` может попасть в catch-all и дать 404 вместо 405 (не проверялось).
+
+### Часть 7 — Frontend (Vite + React + TypeScript) и сборка в один процесс — 2026-10-12
+- Статус: **done**. Node 24.10.0, npm 11.6.0, macOS.
+- Сделано:
+  - `frontend/` из `npm create vite@latest frontend -- --template react-ts` (create-vite 9.2.1); демо-ассеты шаблона
+    удалены, `index.html` — `lang="ru"`, заголовок «CV Accelerator», свой favicon.
+  - Структура `frontend/src/`:
+    - `main.tsx` (StrictMode + `QueryClientProvider`), `queryClient.ts`, `App.tsx`, `App.css`;
+    - `api/`: `types.ts` (контракт §3 дословно), `client.ts` (`ApiError(status, problem)`, `send/getJson/postJson/getBlob`;
+      не-2xx с JSON → ProblemDetails, сетевая ошибка → status 0 «Сервер недоступен», `AbortError` пробрасывается),
+      `agents.ts`, `jobs.ts`, `health.ts` (503 от `/health` читается как тело, не ошибка);
+    - `hooks/`: `useAgents` (`staleTime: Infinity`), `useCreateJob`, `useJob` (поллинг 1 с до `Succeeded`/`Failed`, 404 —
+      без ретраев и без поллинга, колбэк `onNotFound`), `usePdfBlob` (включается только при `Succeeded`, object URL
+      создаётся в эффекте и отзывается в cleanup — при смене задачи и размонтировании), `useLocalStorage`
+      (+ `readStorage/writeStorage` с `try/catch` для local/sessionStorage), **`useAgentSelection`** (см. отклонения);
+    - `components/`: `VacancyInput`, `BaseCvInput`, `AgentSelector`, `AdaptButton`, `JobProgress`, `ErrorPanel`, `PdfPreview`,
+      `DownloadButton`, `HealthBanner` (поллинг `/health` раз в 30 с; показывает Unhealthy-проверки «orca: Orca не запущена»
+      или «Сервер недоступен»);
+    - `lib/`: `stepLabels.ts`, `cvValidation.ts`, `adaptConditions.ts` (`canAdapt`), `format.ts` (длительность «0,7 с»,
+      «2 мин 43 с»);
+    - `test/`: `setup.ts` (jest-dom, очистка storage и моков), `utils.tsx` (QueryClient для тестов, роутер-мок `fetch`).
+  - `vite.config.ts`: proxy `/api` и `/health` → `http://localhost:5080`, порт 5173; `build.outDir =
+    ../backend/src/CvAccelerator.Api/wwwroot`, `emptyOutDir`; `test: { environment: 'jsdom', setupFiles, testTimeout 15 с }`.
+    Scripts: `dev`, `build` (`tsc -b && vite build`), `test` (`vitest run`), `lint` (`oxlint`), `preview`.
+  - `.gitignore`: `frontend/node_modules/`, `backend/src/CvAccelerator.Api/wwwroot/`.
+  - `scripts/dev.sh` — API (`dotnet run … --launch-profile http`) + Vite параллельно, каждый в своей группе процессов;
+    `trap` на INT/TERM/EXIT гасит обе группы; если один процесс упал — останавливается и второй; при отсутствии
+    `node_modules` делает `npm ci`; переменные окружения доходят до API (`Pipeline__Steps__0=copy-base-cv scripts/dev.sh`).
+  - `scripts/build.sh` — `npm ci && npm run build`, `dotnet publish … -c Release -o out/app`, проверка
+    `out/app/wwwroot/index.html` и `out/app/templates/latex/default/{resume.cls,cv.tex.scriban}`, печать команды запуска.
+  - Тесты Vitest: 42 в 8 файлах — `BaseCvInput` (SyntaxError + invalid, не-объект, сохранение в localStorage, загрузка файла),
+    `AgentSelector` (модели следуют за агентом, сохранение, восстановление, неизвестное значение → первый вариант, неизвестная
+    модель → первая модель), `AdaptButton` (каждое условие неактивности + активна после Succeeded/Failed), `JobProgress`
+    (подписи, статусы, сообщения, длительности, неизвестный шаг как есть), `ErrorPanel` (шаг, сообщение, детали свёрнуты,
+    ProblemDetails), `cvValidation`, `api/client`, `App`: сквозной сценарий (тело POST с `baseCv` объектом, поллинг
+    `Queued → Running → Succeeded`, blob-src iframe, `download = fileName`, остановка поллинга), 400 ProblemDetails → `detail`
+    и активная кнопка, `Failed` → ErrorPanel и активная кнопка, возобновление поллинга из `sessionStorage`, 404 по
+    сохранённому id → id сброшен, поллинг остановлен; восстановление CV из localStorage; баннер health.
+- Версии ключевых пакетов (поставил шаблон / `npm install` без пинов): react / react-dom 19.3.0, vite 8.3.4,
+  @vitejs/plugin-react 6.1.2, typescript 6.0.3, oxlint 1.87.0 (линтер шаблона вместо ESLint), @tanstack/react-query 5.104.2,
+  vitest 5.0.4, jsdom 29.1.1, @testing-library/react 16.3.3, user-event 14.6.7, jest-dom 7.0.1, dom 10.4.2.
+  Production-бандл: JS 267 КБ (83 КБ gzip), CSS 4 КБ.
+- Отклонения от плана и почему:
+  - **Команда запуска production-сборки**: из корня репозитория `ASPNETCORE_URLS=… dotnet out/app/CvAccelerator.Api.dll`
+    не стартует — content root = текущая папка, `appsettings.json` не находится («Agents: the agent catalog is empty»,
+    «WebRootPath was not found»). Backend не менял; `scripts/build.sh` печатает
+    `cd out/app && ASPNETCORE_URLS=http://localhost:5080 dotnet CvAccelerator.Api.dll`. Части 8 (Docker) — `WORKDIR` = папка
+    приложения (или `--contentRoot`).
+  - Добавлен хук `useAgentSelection` (не было в списке §4): хранение `cvacc.agent`/`cvacc.model` и разрешение по каталогу
+    (`resolveSelection`: сохранённое значение, если есть в каталоге, иначе первый агент/первая модель). `AgentSelector` —
+    управляемый компонент; тесты §8.2 идут через связку хук + компонент.
+  - `canAdapt` вынесен в `lib/adaptConditions.ts` (правило oxlint `only-export-components` для fast refresh).
+  - Линтер — `oxlint` из шаблона create-vite 9 (ESLint шаблон больше не ставит). Правило `react/set-state-in-effect` точечно
+    отключено в `usePdfBlob` (синхронизация с внешним ресурсом — object URL).
+  - 404 по сохранённому `jobId`: id удаляется из `sessionStorage` в `queryFn` (без `setState` в эффекте); на экране такая
+    задача не показывается, ошибка не выводится.
+  - Текст вакансии не сохраняется между перезагрузками (план этого не требует); CV и выбор агента — сохраняются.
+  - Время шагов «тикает» раз в секунду, пока задача `Queued`/`Running` (данные поллинга при неизменном ответе не
+    перерисовывают компонент).
+  - Изменений backend нет (CORS не нужен благодаря proxy; SPA fallback и статика уже были в `Program.cs` части 6).
+- Ручная проверка (§9), встроенный браузер Orca (`orca tab create/fill/upload/snapshot/screenshot/eval`):
+  1. LLM-free: `Pipeline__Steps__0=copy-base-cv scripts/dev.sh` → `http://localhost:5173`: вакансия
+     `samples/vacancy-example.txt` (2401 символ), `samples/base-cv.json` через «Загрузить .json» («JSON корректен»),
+     «Адаптировать» → `copy-base-cv`/`render-latex`/`export-pdf` ✓ за 0,7 с, сообщение fit на шаге PDF; PDF во встроенном
+     просмотрщике (1/1 стр.), `a[download] = cv-2026-10-12.pdf` (компании нет — так формирует сервер), blob 26 702 байт
+     `application/pdf`. Перезагрузка страницы → задача из `sessionStorage` и CV из `localStorage` восстановлены.
+     После перезапуска API старый id → 404 → сброшен. Ctrl+C в pty → «Hosting stopped», порты 5080/5173 свободны.
+  2. Реальная Orca (`scripts/dev.sh`, модель `claude-haiku-4-5-20251001`): шаг `adapt` показывал «Агент работает: N мин» и
+     тикающее время; итог — «Готово» за 2 мин 44 с (`adapt` 2 мин 43 с, `render-latex` 0,0 с, `export-pdf` 1,2 с, «попытка 2 —
+     1 стр.»), PDF в превью, `download = cv-northwind-health-2026-10-12.pdf`. После: `orca terminal list --worktree
+     path:~/.cv-accelerator/orca-workspace` → 0, `jobs/` пуст.
+  3. Production: `scripts/build.sh` → OK (wwwroot + шаблоны в `out/app`); `cd out/app && Pipeline__Steps__0=copy-base-cv
+     ASPNETCORE_URLS=http://localhost:5080 dotnet CvAccelerator.Api.dll` → `GET /` отдаёт `index.html` сборки,
+     `/some/spa/route` → 200 text/html, `/api/nope` → 404 problem+json; сценарий в UI на `http://localhost:5080/` → «Готово»,
+     превью и ссылка `cv-2026-10-12.pdf`.
+  4. Вёрстка: на 1044 px — две колонки (скриншот проверен визуально: слева поля, справа прогресс и PDF-превью во всю
+     высоту); эмуляция iPhone 12 (390 px) — одна колонка, без горизонтального скролла.
+  - Все процессы (API, Vite, prod) остановлены, вкладка браузера закрыта.
+- Как проверить:
+  ```
+  cd frontend && npm ci && npm run lint && npm test && npm run build   # 42 passed, сборка в API wwwroot
+  dotnet build backend/CvAccelerator.slnx                              # 0 warnings
+  dotnet test --solution backend/CvAccelerator.slnx                    # 373: 371 passed, 2 skipped (live Orca)
+  scripts/dev.sh                                                       # http://localhost:5173 (API :5080)
+  Pipeline__Steps__0=copy-base-cv scripts/dev.sh                       # без LLM
+  scripts/build.sh && (cd out/app && ASPNETCORE_URLS=http://localhost:5080 dotnet CvAccelerator.Api.dll)
+  ```
+- Известные проблемы / TODO:
+  - В UI при остановке `dotnet run` во время прогрева Tectonic в лог пишется стек отменённой компиляции (warning
+    `TectonicWarmupService`, поведение части 4) — на работу не влияет.
+  - `localStorage` привязан к origin: CV, сохранённое в dev (`:5173`), не видно в prod (`:5080`).
+  - `orca select` в браузере Orca оставляет нативный список открытым — следующий `orca click` по кнопке теряется
+    (особенность инструмента; в ручной проверке кнопка нажималась через `eval`).
+  - Задача в памяти backend: после перезапуска API сохранённый `jobId` даёт 404 и сбрасывается (ожидаемо).
