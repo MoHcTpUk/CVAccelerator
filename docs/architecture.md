@@ -113,7 +113,7 @@ public sealed class PipelineContext
   `CvJson` в `CvDocument` без дополнительной проверки и без повторов; пустой/невалидный JSON → `AdaptationException`.
   Отладочные файлы — `<WorkDir>/adapt/{prompt.md, vacancy.txt, base-cv.json, llm-output.json}` (видны при
   `Workspace:KeepWorkDirs=true`).
-- `PromptBuilder` — шаблон `Prompts/adapt-cv.md` (EmbeddedResource, версия в первой строке, сейчас **`adapt-cv v2`**,
+- `PromptBuilder` — шаблон `Prompts/adapt-cv.md` (EmbeddedResource, версия в первой строке, сейчас **`adapt-cv v3`**,
   логируется на каждую задачу) → `AdaptationPrompt(Text, Attachments, OutputFileName, Version)`.
 - `ILlmClient.CompleteAsync(LlmRequest, ct) → string`: `LlmRequest` — промпт, вложения (`vacancy.txt`,
   `base-cv.json`), имя выходного файла (`adapted-cv.json`), агент, модель, таймаут, `CorrelationId`, `IProgress<string>`.
@@ -121,14 +121,15 @@ public sealed class PipelineContext
 - `IAgentCatalog` / `AgentsOptions` (секция `Agents`, валидация при старте) — каталог для `GET /api/agents` и проверки
   агента/модели в API.
 
-### Контракт промпта (`adapt-cv v2`)
+### Контракт промпта (`adapt-cv v3`)
 
 Вход: базовое CV (JSON) + текст вакансии в файлах папки задачи. Выход: **строго JSON по той же схеме** в
 `adapted-cv.json`. Правила для модели:
 
 1. Извлечь из вакансии должность, компанию, hard/soft skills, технологии, обязанности, формулировки требований.
 2. Переписать `summary` под роль (2–3 предложения, ≤ 400 символов); переупорядочить и переформулировать пункты опыта
-   (3–5 на место работы, ≤ 220 символов), не выдумывая достижений, метрик, работодателей и проектов.
+   (3–5 на место работы, ≤ 220 символов); можно придумывать правдоподобные достижения, метрики и проекты, которых
+   нет в базовом CV (v3).
 3. **Точные формулировки ключевых слов из вакансии** (ATS ищет буквальные совпадения), аббревиатура и полная форма
    («Continuous Integration/Continuous Delivery (CI/CD)»).
 4. Можно добавлять навыки и технологии из вакансии, которых не было в базовом CV; не более 25 технических ключей.

@@ -55,7 +55,7 @@ public sealed class CvAdaptationStepTests : IDisposable
         request.OutputFileName.ShouldBe("adapted-cv.json");
         request.CorrelationId.ShouldBe(context.JobId.ToString());
         request.Timeout.ShouldBeNull();
-        request.Prompt.ShouldStartWith("<!-- prompt: adapt-cv v2 -->");
+        request.Prompt.ShouldStartWith("<!-- prompt: adapt-cv v3 -->");
         request.Attachments.Select(a => a.FileName).ShouldBe(["vacancy.txt", "base-cv.json"]);
         request.Attachments[0].Content.ShouldBe(TestData.Vacancy);
         request.Prompt.ShouldNotContain(TestData.Vacancy);
@@ -69,7 +69,7 @@ public sealed class CvAdaptationStepTests : IDisposable
         await CreateStep(new FakeLlmClient(_ => AdaptedJson)).ExecuteAsync(context, TestContext.Current.CancellationToken);
 
         var dir = Path.Combine(_workDir.Directory.FullName, "adapt");
-        File.ReadAllText(Path.Combine(dir, "prompt.md")).ShouldStartWith("<!-- prompt: adapt-cv v2 -->");
+        File.ReadAllText(Path.Combine(dir, "prompt.md")).ShouldStartWith("<!-- prompt: adapt-cv v3 -->");
         File.ReadAllText(Path.Combine(dir, "vacancy.txt")).ShouldBe(TestData.Vacancy);
         File.ReadAllText(Path.Combine(dir, "base-cv.json")).ShouldBe(CvJson.Serialize(TestData.BaseCv));
         File.ReadAllText(Path.Combine(dir, "llm-output.json")).ShouldBe(AdaptedJson);

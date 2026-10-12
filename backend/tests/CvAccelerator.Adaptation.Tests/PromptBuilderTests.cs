@@ -14,7 +14,7 @@ public sealed class PromptBuilderTests
         prompt.Text.ShouldContain("`vacancy.txt`");
         prompt.Text.ShouldContain("`base-cv.json`");
         prompt.Text.ShouldContain("`adapted-cv.json`");
-        prompt.Text.ShouldStartWith("<!-- prompt: adapt-cv v2 -->");
+        prompt.Text.ShouldStartWith("<!-- prompt: adapt-cv v3 -->");
     }
 
     /// <summary>Regression (part 8, E3): with a Russian vacancy v1 put the Russian job title into an English CV.</summary>
@@ -33,8 +33,8 @@ public sealed class PromptBuilderTests
         var builder = new PromptBuilder();
         var prompt = builder.Build(TestData.Request());
 
-        builder.Version.ShouldBe("adapt-cv v2");
-        prompt.Version.ShouldBe("adapt-cv v2");
+        builder.Version.ShouldBe("adapt-cv v3");
+        prompt.Version.ShouldBe("adapt-cv v3");
         prompt.OutputFileName.ShouldBe("adapted-cv.json");
     }
 
