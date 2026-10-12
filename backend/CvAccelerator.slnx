@@ -11,6 +11,7 @@
   <Folder Name="/tests/">
     <Project Path="tests/CvAccelerator.Architecture.Tests/CvAccelerator.Architecture.Tests.csproj" />
     <Project Path="tests/CvAccelerator.Core.Tests/CvAccelerator.Core.Tests.csproj" />
+    <Project Path="tests/CvAccelerator.Export.Pdf.Tests/CvAccelerator.Export.Pdf.Tests.csproj" />
     <Project Path="tests/CvAccelerator.Infrastructure.Tests/CvAccelerator.Infrastructure.Tests.csproj" />
     <Project Path="tests/CvAccelerator.Rendering.Latex.Tests/CvAccelerator.Rendering.Latex.Tests.csproj" />
   </Folder>

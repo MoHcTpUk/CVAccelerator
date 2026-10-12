@@ -1,4 +1,5 @@
 using CvAccelerator.Core;
+using CvAccelerator.Export.Pdf;
 using CvAccelerator.Infrastructure;
 using CvAccelerator.Rendering.Latex;
 using Serilog;
@@ -14,6 +15,7 @@ builder.Services.AddSerilog((services, configuration) => configuration
 builder.Services.AddCvCore(builder.Configuration);
 builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddLatexRendering(builder.Configuration);
+builder.Services.AddPdfExport(builder.Configuration);
 
 var app = builder.Build();
 

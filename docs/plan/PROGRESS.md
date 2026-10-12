@@ -219,3 +219,80 @@
   - Main font грузится с `Ligatures=TeX` (по умолчанию fontspec): `"` в данных выводится как ”, `''` — как ”,
     `` !` ``/`` ?` `` — как ¡/¿. Текст в PDF отличается от исходного только этими символами.
   - Шаг `render-latex` всегда рендерит с `LayoutOptions.Default`; перерендер с другими параметрами делает fit (часть 4).
+
+### Часть 4 — LaTeX → PDF: Tectonic и fit-to-one-page — 2026-10-12
+- Статус: **done**. Tectonic 0.17.0, macOS.
+- Сделано (`CvAccelerator.Export.Pdf`, зависит только от Core):
+  - `TectonicOptions` (`Latex:Tectonic`: `ExecutablePath`, `CacheDirectory`, `OnlyCached`, `CompileTimeout`,
+    `WarmUpOnStartup`), `FitOptions` (`Latex:Fit:MaxAttempts`); секции добавлены в `appsettings.json` Api.
+  - `ILatexCompiler` + `TectonicCompiler`: копирует ассеты шаблона (кроме `*.scriban`, `*.md`, с подпапками), пишет
+    `cv.tex` (UTF-8 без BOM), запускает `tectonic -X compile cv.tex --outdir <dir> --keep-logs --untrusted
+    [--only-cached]` через `IProcessRunner`, `TECTONIC_CACHE_DIR` — если задан `CacheDirectory` (через `PathResolver`).
+    Перед запуском удаляет старые `cv.pdf`/`cv.log` (чтобы попытка fit не прочитала лог предыдущей).
+  - `TectonicLogParser.Parse(log, stderr, source) → CompilationFailure(Message, Details)`; `LatexCompilationException`.
+  - `PdfInspector` (`GetPageCount`, `IsA4`), PdfPig 0.1.16 в `Directory.Packages.props`.
+  - `IFitStrategy` + `StepwiseFitStrategy` (база) + `CompactSpacingStrategy`/`ShrinkMarginsStrategy`/`ShrinkFontStrategy`,
+    `OnePageFitter` → `FitResult(Pdf, Layout, Attempts)`, `FitAttempt`, `OnePageFitException`.
+  - `ExportPdfStep` (`export-pdf`, Reads `[adapted-cv, latex]`, Writes `[pdf]`, папка `<WorkDir>/latex`),
+    `TectonicHealthCheck`, `TectonicWarmupService`, `services.AddPdfExport(IConfiguration)` (вызов в `Program.cs`).
+  - Тесты `CvAccelerator.Export.Pdf.Tests` (63): стратегии, fitter (фейковый компилятор + PDF из `PdfDocumentBuilder`),
+    парсер логов (реальные логи/stderr Tectonic 0.17 в `Fixtures/`, включая сетевую ошибку с несуществующим bundle URL),
+    компилятор с фейковым `IProcessRunner`, инспектор, шаг, health check, регистрация DI, warm-up;
+    6 интеграционных с реальным Tectonic (выполняются, не пропускаются).
+- Итоговые стратегии и границы (значения плана, без подстройки):
+  1. `compact-spacing`: (a) name/section/sectionLine skip → 4pt, ParSkipRatio → 0.35; (b) section → 2pt, sectionLine → 3pt,
+     ParSkipRatio → 0.2, BulletSep → −4pt.
+  2. `shrink-margins`: MarginIn 0.35 → 0.3in.
+  3. `shrink-font`: FontSizePt 10.5 → 10 (+ LineSpacing 1.2 на 10pt).
+  Каждый шаг только уплотняет (`Math.Min` по полю), поэтому стратегия не ослабляет результат предыдущей и не уходит
+  ниже своего последнего шага; при значениях уже ниже шага `Next` → `null`. Полная цепочка — 7 компиляций (≤ MaxAttempts 10).
+  Самая плотная вёрстка: 10pt × 1.2, поля 0.3in, name 4pt, section 2pt, sectionLine 3pt, ParSkipRatio 0.2, BulletSep −4pt.
+- Тайминги компиляции базового CV: холодный кэш (пустой `TECTONIC_CACHE_DIR`, скачивание 42 МБ + генерация формата) —
+  **131 с**; прогретый — 0.48 с (CLI), ~0.53 с через пайплайн (`render-latex` + `export-pdf`). Попытка fit ≈ 0.5 с.
+- «Длинное» CV: highlights ×2 помещается на **7-й попытке** (последней: 10pt, поля 0.3in); PDF читабелен
+  (`TestResults/export-pdf/long-cv.pdf`). Базовое CV — 1 попытка.
+- Отклонения от плана и почему:
+  - «Длинное» CV в тесте — highlights **×2**, а не ×3: ×3 остаётся на 2 страницах даже на самой плотной вёрстке выше
+    нижних границ читаемости (границы не ослаблял). «Огромное» ×10 → `OnePageFitException` после 7 попыток.
+  - `TectonicOptions.WarmUpOnStartup` (по умолчанию `true`) — в тех же опциях `Latex:Tectonic`.
+  - `TectonicLogParser`: строка `l.<номер>` ищется не только в следующей строке после `! `, а в пределах 20 строк до
+    следующей `! ` (у `Missing $ inserted` между ними `<inserted text>`); ведущие `!` и хвостовые точки убираются
+    (`! ! LaTeX Error: File … not found..` → `LaTeX Error: File … not found`). Без лога номер строки берётся из
+    `error: cv.tex:N: …` в stderr. Сетевая подсказка проверяется по stderr при любом виде лога.
+  - Дополнительные ошибки компилятора: нет папки ассетов, код 0 без `cv.pdf` — тоже `LatexCompilationException`.
+  - `OnePageFitException.Attempts` (`FitAttempt(Number, Layout, Pages, Strategy)`) — история попыток и для кода, не только в Details.
+  - `ExportPdfStep` берёт `latex` как начальный документ (его `Layout` — стартовая точка цепочки), CV — из `adapted-cv`.
+  - Команда тестов — `dotnet test --solution backend/CvAccelerator.slnx` (как в части 2): позиционный путь MTP отклоняет
+    («Specifying a solution for 'dotnet test' should be via '--solution'»).
+  - В Directory.Packages.props добавлены `Microsoft.Extensions.Diagnostics.HealthChecks.Abstractions`,
+    `Microsoft.Extensions.Configuration` и `Microsoft.Extensions.DependencyInjection` (последние два — только для тестов).
+- Решения и контракты, важные для следующих частей:
+  - `ILatexCompiler.CompileAsync(LatexDocument, DirectoryInfo, CancellationToken) → byte[]`; `TectonicCompiler.SourceFileName/
+    PdfFileName/LogFileName`, `CacheDirectoryVariable = "TECTONIC_CACHE_DIR"`.
+  - `ExportPdfStep.StepName = "export-pdf"`, `LatexDirectoryName = "latex"`. Прогресс fit — `StepState.Running`,
+    «Подгонка под одну страницу: попытка N — K стр.; шрифт Xpt, поля Yin».
+  - `AddPdfExport` требует зарегистрированных `IProcessRunner` (Infrastructure) и `ILatexRenderer` (Rendering.Latex).
+    `TectonicHealthCheck` зарегистрирован как singleton-сервис; часть 6 добавляет его в `AddHealthChecks()`
+    (`AddCheck<TectonicHealthCheck>("tectonic")`) и заменяет заглушку `/health`.
+  - `TectonicWarmupService` — hosted service, ошибки → warning в лог, приложение не останавливает.
+  - Сообщения ошибок (Message, по-русски): «Ошибка компиляции LaTeX: <текст> (строка N)», «Tectonic не найден: '<path>'. …»,
+    «Компиляция LaTeX не уложилась в N с», сетевая подсказка `TectonicLogParser.NetworkErrorMessage`,
+    «CV не помещается на одну страницу … (страниц: N). Сократите содержимое.»
+- Ручная проверка (§9):
+  - `TestResults/export-pdf/base-cv.pdf` сравнён с `cv_template/resume_faangpath.tex`, скомпилированным Tectonic, —
+    отличия только намеренные из части 3 (подпись LinkedIn, «degree in», выравнивание влево, порядок Languages).
+  - `dotnet run scripts/check-pdf.cs -- TestResults/export-pdf/base-cv.pdf --expect-pages 1 --expect-a4` → код 0
+    (1 стр., 595.28 × 841.89 pt, Title/Author/Keywords заполнены, шрифты LMRoman10). То же для `long-cv.pdf` → код 0.
+  - Лог попыток «длинного» CV и итоговая вёрстка — `TestResults/export-pdf/integration.log` (дописывается при каждом прогоне).
+- Как проверить:
+  ```
+  dotnet build backend/CvAccelerator.slnx                # 0 warnings
+  dotnet test --solution backend/CvAccelerator.slnx      # 228 passed, 0 skipped (63 новых)
+  dotnet run scripts/check-pdf.cs -- TestResults/export-pdf/base-cv.pdf --expect-pages 1 --expect-a4
+  ```
+- Известные проблемы / TODO:
+  - Холодная компиляция (131 с) дольше `CompileTimeout` по умолчанию (2 мин): первая задача на машине без кэша может
+    упасть по таймауту. Смягчение — warm-up при старте (хотя и он ограничен тем же таймаутом; процесс убивается,
+    но скачанное остаётся в кэше и следующий запуск продолжает). Для Docker — прогревать кэш при сборке образа и
+    включать `OnlyCached`.
+  - Интеграционные тесты используют общий кэш Tectonic пользователя; на чистой машине первый прогон долгий и требует сети.
