@@ -16,6 +16,21 @@ public sealed class PipelineContext
 
     public IProgress<StepProgress> Progress { get; init; } = NullProgress.Instance;
 
+    /// <summary>When set, steps up to and including this checkpoint are skipped (their artifacts are pre-set).</summary>
+    public string? ResumeAfterStep { get; init; }
+
+    /// <summary>Set by <see cref="RequestPause"/>: the step progress message shown while the pipeline is paused.</summary>
+    public string? PauseMessage { get; private set; }
+
+    public bool PauseRequested => PauseMessage is not null;
+
+    /// <summary>Asks the runner to stop after the current step. Allowed only in an <see cref="IPipelineCheckpoint"/>.</summary>
+    public void RequestPause(string message)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(message);
+        PauseMessage = message;
+    }
+
     private sealed class NullProgress : IProgress<StepProgress>
     {
         public static readonly NullProgress Instance = new();

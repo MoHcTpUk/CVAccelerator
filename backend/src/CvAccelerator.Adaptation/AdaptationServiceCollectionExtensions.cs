@@ -12,7 +12,7 @@ public static class AdaptationServiceCollectionExtensions
 {
     /// <summary>
     /// Registers the agent catalog (root array "Agents", validated on start), <see cref="PromptBuilder"/> and the
-    /// "adapt" and "copy-base-cv" steps. <see cref="Llm.ILlmClient"/> is registered by its implementation.
+    /// "adapt", "copy-base-cv" and "review" steps. <see cref="Llm.ILlmClient"/> is registered by its implementation.
     /// </summary>
     public static IServiceCollection AddCvAdaptation(this IServiceCollection services, IConfiguration configuration)
     {
@@ -28,6 +28,7 @@ public static class AdaptationServiceCollectionExtensions
         services.TryAddSingleton<PromptBuilder>();
         services.AddSingleton<IPipelineStep, CvAdaptationStep>();
         services.AddSingleton<IPipelineStep, CopyBaseCvStep>();
+        services.AddSingleton<IPipelineStep, ReviewStep>();
 
         return services;
     }

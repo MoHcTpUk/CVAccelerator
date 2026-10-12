@@ -58,6 +58,7 @@ export function makeJob(overrides: Partial<JobDto> = {}): JobDto {
     error: null,
     pdfUrl: null,
     fileName: null,
+    reviewUrl: null,
     ...overrides,
   }
 }

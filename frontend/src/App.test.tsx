@@ -84,6 +84,7 @@ describe('App', () => {
       baseCv: JSON.parse(validCvText),
       agentId: 'claude',
       modelId: 'claude-haiku-4-5',
+      review: true,
     })
     expect(sessionStorage.getItem('cvacc.jobId')).toBe('job1')
 
@@ -105,6 +106,71 @@ describe('App', () => {
     const polls = callsTo(fetchMock, 'GET', '/api/jobs/job1').length
     await new Promise(resolve => setTimeout(resolve, 1500))
     expect(callsTo(fetchMock, 'GET', '/api/jobs/job1')).toHaveLength(polls)
+  })
+
+  it('pauses for review, then sends the approved CV and continues to the PDF', async () => {
+    const awaiting = makeJob({
+      status: 'AwaitingReview',
+      startedAt: '2026-10-12T10:00:01Z',
+      currentStep: 'review',
+      reviewUrl: '/api/jobs/job1/review',
+      steps: [
+        { name: 'adapt', status: 'Succeeded', startedAt: '2026-10-12T10:00:01Z', finishedAt: '2026-10-12T10:00:30Z', message: null },
+        { name: 'review', status: 'Running', startedAt: '2026-10-12T10:00:30Z', finishedAt: null, message: 'Ожидает проверки изменений' },
+        { name: 'render-latex', status: 'Pending', startedAt: null, finishedAt: null, message: null },
+        { name: 'export-pdf', status: 'Pending', startedAt: null, finishedAt: null, message: null },
+      ],
+    })
+    let approved = false
+    const fetchMock = mockFetch((method, url) => {
+      if (url === '/health') return jsonResponse(healthy)
+      if (url === '/api/agents') return jsonResponse(agents)
+      if (method === 'POST' && url === '/api/jobs') return jsonResponse({ jobId: 'job1' }, 202)
+      if (method === 'GET' && url === '/api/jobs/job1') return jsonResponse(approved ? succeeded : awaiting)
+      if (method === 'GET' && url === '/api/jobs/job1/review') {
+        return jsonResponse({ baseCv: validCvText, proposedCv: validCvText.replace('Test Person', 'Test Person, MSc') })
+      }
+      if (method === 'POST' && url === '/api/jobs/job1/approve') {
+        approved = true
+        return jsonResponse({ jobId: 'job1' }, 202)
+      }
+      if (method === 'GET' && url === '/api/jobs/job1/pdf') {
+        return new Response(new Blob(['%PDF-1.7'], { type: 'application/pdf' }), { headers: { 'content-type': 'application/pdf' } })
+      }
+      throw new Error(`Unexpected request ${method} ${url}`)
+    })
+    renderWithClient(<App />)
+
+    await fillForm()
+    await userEvent.click(adaptButton())
+
+    expect(await screen.findByText('Ожидает проверки', {}, { timeout: 4000 })).toBeInTheDocument()
+    const approve = await screen.findByRole('button', { name: 'Подтвердить и собрать PDF' }, { timeout: 4000 })
+    // Polling pauses while the job waits for the user.
+    const polls = callsTo(fetchMock, 'GET', '/api/jobs/job1').length
+    await new Promise(resolve => setTimeout(resolve, 1200))
+    expect(callsTo(fetchMock, 'GET', '/api/jobs/job1')).toHaveLength(polls)
+
+    await userEvent.click(approve)
+
+    expect(await screen.findByTitle('Предпросмотр PDF', {}, { timeout: 5000 })).toHaveAttribute('src', 'blob:mock-pdf')
+    const [, init] = callsTo(fetchMock, 'POST', '/api/jobs/job1/approve')[0]
+    expect(JSON.parse(init!.body as string)).toEqual({ cv: { basics: { name: 'Test Person, MSc' }, work: [] } })
+    expect(screen.queryByRole('region', { name: 'Проверка изменений' })).not.toBeInTheDocument()
+  })
+
+  it('sends review: false when the review checkbox is off and remembers it', async () => {
+    const fetchMock = serveBackend([makeJob()])
+    renderWithClient(<App />)
+
+    await fillForm()
+    await userEvent.click(screen.getByLabelText('Проверить изменения перед генерацией PDF'))
+    await userEvent.click(adaptButton())
+
+    await waitFor(() => expect(callsTo(fetchMock, 'POST', '/api/jobs')).toHaveLength(1))
+    const [, init] = callsTo(fetchMock, 'POST', '/api/jobs')[0]
+    expect(JSON.parse(init!.body as string)).toMatchObject({ review: false })
+    expect(localStorage.getItem('cvacc.review')).toBe('false')
   })
 
   it('shows ProblemDetails of a rejected POST and re-enables the button', async () => {

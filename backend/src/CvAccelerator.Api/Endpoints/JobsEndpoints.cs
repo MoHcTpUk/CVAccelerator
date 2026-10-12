@@ -1,4 +1,5 @@
 using System.Text.Json;
+using CvAccelerator.Adaptation;
 using CvAccelerator.Adaptation.Agents;
 using CvAccelerator.Api.Contracts;
 using CvAccelerator.Api.Errors;
@@ -14,10 +15,15 @@ public static class JobsEndpoints
     public const string QueueFullDetail = "Очередь задач переполнена";
     public const string JobNotFoundDetail = "Задача не найдена";
     public const string JobInProgressDetail = "Задача ещё выполняется";
+    public const string NotAwaitingReviewDetail = "Задача не ожидает проверки";
+    public const string ApprovedMessage = "Подтверждено";
+    public const string ApprovedWithEditsMessage = "Подтверждено с правками";
 
     public static string JobPath(JobId id) => $"/api/jobs/{id}";
 
     public static string PdfPath(JobId id) => $"/api/jobs/{id}/pdf";
+
+    public static string ReviewPath(JobId id) => $"/api/jobs/{id}/review";
 
     public static RouteGroupBuilder MapJobsEndpoints(this RouteGroupBuilder api)
     {
@@ -25,6 +31,8 @@ public static class JobsEndpoints
         jobs.MapPost("/", CreateAsync);
         jobs.MapGet("/{id}", GetAsync);
         jobs.MapGet("/{id}/pdf", GetPdfAsync);
+        jobs.MapGet("/{id}/review", GetReviewAsync);
+        jobs.MapPost("/{id}/approve", ApproveAsync);
         return api;
     }
 
@@ -49,11 +57,16 @@ public static class JobsEndpoints
                 : $"Неизвестный агент '{agentId}'");
         }
 
-        var baseCv = ParseBaseCv(body.BaseCv);
+        var baseCv = ParseCv(body.BaseCv, "baseCv");
 
         var id = JobId.New();
-        var request = new AdaptationRequest(body.VacancyText, baseCv, agentId, modelId);
-        var snapshot = JobSnapshot.CreateQueued(id, request, pipeline.StepNames, timeProvider.GetUtcNow());
+        var review = body.Review ?? false;
+        var request = new AdaptationRequest(body.VacancyText, baseCv, agentId, modelId, review);
+        // Without a review the "review" step passes instantly: it is not shown.
+        var stepNames = review
+            ? pipeline.StepNames
+            : pipeline.StepNames.Where(s => !string.Equals(s, ReviewStep.StepName, StringComparison.Ordinal));
+        var snapshot = JobSnapshot.CreateQueued(id, request, stepNames, timeProvider.GetUtcNow());
 
         await store.CreateAsync(snapshot, request, ct).ConfigureAwait(false);
         if (!queue.TryEnqueue(id))
@@ -73,23 +86,23 @@ public static class JobsEndpoints
         return TypedResults.Accepted(JobPath(id), new CreateJobResponse(id.ToString()));
     }
 
-    private static CvDocument ParseBaseCv(JsonElement? element)
+    private static CvDocument ParseCv(JsonElement? element, string field)
     {
         try
         {
             return element switch
             {
                 null or { ValueKind: JsonValueKind.Null or JsonValueKind.Undefined } =>
-                    throw new BadRequestException("baseCv: поле обязательно"),
+                    throw new BadRequestException($"{field}: поле обязательно"),
                 { ValueKind: JsonValueKind.Object } cv => CvJson.Parse(cv),
                 { ValueKind: JsonValueKind.String } text => CvJson.Parse(text.GetString()!),
                 { } other => throw new BadRequestException(
-                    $"baseCv: ожидается JSON-объект или строка с JSON, получено: {other.ValueKind}"),
+                    $"{field}: ожидается JSON-объект или строка с JSON, получено: {other.ValueKind}"),
             };
         }
         catch (CvJsonException ex)
         {
-            throw new BadRequestException("baseCv: " + ex.Message);
+            throw new BadRequestException($"{field}: " + ex.Message);
         }
     }
 
@@ -123,6 +136,90 @@ public static class JobsEndpoints
 
         return new PdfResult(pdf, disposition.ToString());
     }
+
+    private static async Task<IResult> GetReviewAsync(string id, IJobStore store, CancellationToken ct)
+    {
+        var job = JobId.TryParse(id, out var jobId) ? await store.GetAsync(jobId, ct).ConfigureAwait(false) : null;
+        if (job is null)
+            return NotFound();
+        if (job.Status != JobStatus.AwaitingReview)
+            return NotAwaitingReview();
+
+        var request = await store.GetRequestAsync(jobId, ct).ConfigureAwait(false);
+        var proposed = await store.GetProposedCvAsync(jobId, ct).ConfigureAwait(false);
+        if (request is null || proposed is null)
+            return NotFound();
+
+        return TypedResults.Ok(new JobReviewDto(CvJson.Serialize(request.BaseCv), CvJson.Serialize(proposed)));
+    }
+
+    private static async Task<IResult> ApproveAsync(
+        string id,
+        ApproveJobRequest body,
+        IJobStore store,
+        IJobQueue queue,
+        TimeProvider timeProvider,
+        CancellationToken ct)
+    {
+        var job = JobId.TryParse(id, out var jobId) ? await store.GetAsync(jobId, ct).ConfigureAwait(false) : null;
+        if (job is null)
+            return NotFound();
+        if (job.Status != JobStatus.AwaitingReview)
+            return NotAwaitingReview();
+
+        var approved = ParseCv(body.Cv, "cv");
+        var proposed = await store.GetProposedCvAsync(jobId, ct).ConfigureAwait(false);
+        var edited = proposed is null || CvJson.Serialize(proposed) != CvJson.Serialize(approved);
+        var step = job.PausedAtStep ?? ReviewStep.StepName;
+
+        // The status guard comes first, so a concurrent second approval cannot replace the CV; the processor
+        // sees the job only after it is enqueued below.
+        try
+        {
+            await store.UpdateAsync(
+                jobId,
+                s => s.Status == JobStatus.AwaitingReview
+                    ? s.Apply(
+                        new StepProgress(step, StepState.Succeeded, edited ? ApprovedWithEditsMessage : ApprovedMessage),
+                        timeProvider.GetUtcNow()) with
+                    {
+                        Status = JobStatus.Queued,
+                        ReviewRequestedAt = null,
+                    }
+                    : throw new ReviewConflictException(),
+                CancellationToken.None).ConfigureAwait(false);
+        }
+        catch (ReviewConflictException)
+        {
+            return NotAwaitingReview();
+        }
+
+        await store.SaveApprovedCvAsync(jobId, approved, CancellationToken.None).ConfigureAwait(false);
+        if (!queue.TryEnqueue(jobId))
+        {
+            // Back to review: the user can approve again later.
+            await store.UpdateAsync(
+                jobId,
+                s => s with
+                {
+                    Status = JobStatus.AwaitingReview,
+                    ReviewRequestedAt = timeProvider.GetUtcNow(),
+                    Steps = [.. s.Steps.Select(x => x.Name == step
+                        ? x with { Status = JobStepStatus.Running, FinishedAt = null, Message = ReviewStep.AwaitingMessage }
+                        : x)],
+                    CurrentStep = step,
+                },
+                CancellationToken.None).ConfigureAwait(false);
+            return TypedResults.Problem(statusCode: StatusCodes.Status503ServiceUnavailable, detail: QueueFullDetail);
+        }
+
+        return TypedResults.Accepted(JobPath(jobId), new CreateJobResponse(jobId.ToString()));
+    }
+
+    private static IResult NotAwaitingReview() =>
+        TypedResults.Problem(statusCode: StatusCodes.Status409Conflict, detail: NotAwaitingReviewDetail);
+
+    private sealed class ReviewConflictException : Exception;
 
     private static IResult NotFound() =>
         TypedResults.Problem(statusCode: StatusCodes.Status404NotFound, detail: JobNotFoundDetail);

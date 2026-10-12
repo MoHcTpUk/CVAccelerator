@@ -1,5 +1,9 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json.Nodes;
+using CvAccelerator.Api.Contracts;
+using CvAccelerator.Api.Endpoints;
+using CvAccelerator.Core.Cv;
 using CvAccelerator.Core.Jobs;
 using UglyToad.PdfPig;
 
@@ -163,5 +167,83 @@ public sealed class JobProcessingTests
         response.StatusCode.ShouldBe(HttpStatusCode.ServiceUnavailable);
         (await response.ReadProblemAsync()).Detail.ShouldBe("Очередь задач переполнена");
         llm.Release();
+    }
+
+    [Fact]
+    public async Task Review_PausesAfterAdapt_ApprovedEditsGoToPdf()
+    {
+        Tectonic.SkipIfMissing();
+        await using var factory = new ApiFactory(new FakeLlmClient(_ => TestData.CvFor("Northwind Health")));
+        using var client = factory.CreateClient();
+
+        var id = await client.CreateJobAsync(TestData.Body(review: true));
+        var awaiting = await client.WaitForAsync(id, j => j.Status != JobStatus.Queued && j.Status != JobStatus.Running);
+
+        awaiting.Status.ShouldBe(JobStatus.AwaitingReview, awaiting.Error?.Message);
+        awaiting.ReviewUrl.ShouldBe($"/api/jobs/{id}/review");
+        awaiting.PdfUrl.ShouldBeNull();
+        awaiting.CurrentStep.ShouldBe("review");
+        awaiting.Steps.Select(s => (s.Name, s.Status)).ShouldBe(
+        [
+            ("adapt", JobStepStatus.Succeeded),
+            ("review", JobStepStatus.Running),
+            ("render-latex", JobStepStatus.Pending),
+            ("export-pdf", JobStepStatus.Pending),
+        ]);
+
+        var review = (await client.GetFromJsonAsync<JobReviewDto>(awaiting.ReviewUrl, TestData.Json, Ct))!;
+        review.BaseCv.ShouldBe(CvJson.Serialize(TestData.BaseCv));
+        review.ProposedCv.ShouldBe(TestData.CvFor("Northwind Health"));
+
+        var approve = await client.PostAsJsonAsync(
+            $"/api/jobs/{id}/approve", new JsonObject { ["cv"] = TestData.CvFor("Fabrikam") }, Ct);
+        approve.StatusCode.ShouldBe(HttpStatusCode.Accepted);
+
+        var job = await client.WaitFinishedAsync(id);
+        job.Status.ShouldBe(JobStatus.Succeeded, job.Error?.Message);
+        job.FileName!.ShouldStartWith("cv-fabrikam-");
+        job.ReviewUrl.ShouldBeNull();
+        job.Steps.ShouldAllBe(s => s.Status == JobStepStatus.Succeeded);
+        job.Steps.Single(s => s.Name == "review").Message.ShouldBe(JobsEndpoints.ApprovedWithEditsMessage);
+
+        var again = await client.PostAsJsonAsync(
+            $"/api/jobs/{id}/approve", new JsonObject { ["cv"] = TestData.CvFor("Fabrikam") }, Ct);
+        again.StatusCode.ShouldBe(HttpStatusCode.Conflict);
+        (await again.ReadProblemAsync()).Detail.ShouldBe(JobsEndpoints.NotAwaitingReviewDetail);
+    }
+
+    [Fact]
+    public async Task Review_InvalidApprovedCv_Is400_AndJobKeepsWaiting()
+    {
+        await using var factory = new ApiFactory(new FakeLlmClient(_ => TestData.CvFor("Northwind Health")));
+        using var client = factory.CreateClient();
+
+        var id = await client.CreateJobAsync(TestData.Body(review: true));
+        await client.WaitForAsync(id, j => j.Status == JobStatus.AwaitingReview);
+
+        var response = await client.PostAsJsonAsync(
+            $"/api/jobs/{id}/approve", new JsonObject { ["cv"] = "{\"basics\": " }, Ct);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await response.ReadProblemAsync()).Detail!.ShouldStartWith("cv: ");
+        (await client.GetJobAsync(id)).Status.ShouldBe(JobStatus.AwaitingReview);
+    }
+
+    [Fact]
+    public async Task Review_NotAwaiting_Is409()
+    {
+        await using var factory = new ApiFactory(new FakeLlmClient(_ => "{not json"));
+        using var client = factory.CreateClient();
+
+        var id = await client.CreateJobAsync();
+        var job = await client.WaitFinishedAsync(id);
+        job.Steps.Select(s => s.Name).ShouldNotContain("review");
+
+        (await client.GetAsync($"/api/jobs/{id}/review", Ct)).StatusCode.ShouldBe(HttpStatusCode.Conflict);
+        var approve = await client.PostAsJsonAsync(
+            $"/api/jobs/{id}/approve", new JsonObject { ["cv"] = TestData.CvFor("X") }, Ct);
+        approve.StatusCode.ShouldBe(HttpStatusCode.Conflict);
+        (await client.PostAsJsonAsync($"/api/jobs/{JobId.New()}/approve", new JsonObject(), Ct))
+            .StatusCode.ShouldBe(HttpStatusCode.NotFound);
     }
 }

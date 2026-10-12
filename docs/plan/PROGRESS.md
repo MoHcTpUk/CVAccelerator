@@ -644,3 +644,20 @@
   - Другие агенты в каталоге (codex, opencode…) — проверить live, добавить в `Agents`.
   - Шаги `ats-score` (покрытие ключевых слов вакансии до/после, предупреждение в UI) и `cover-letter`.
   - Изоляция воркера: sandbox Claude Code или отдельный пользователь ОС; очистка транскриптов воркеров.
+
+### Доработка — ревью изменений CV перед генерацией PDF — 2026-10-13
+- Статус: done.
+- Сделано: шаг-контрольная точка `review` (`IPipelineCheckpoint`) и пауза/возобновление в `PipelineRunner`
+  (`RequestPause`, `PipelineResult.Paused`, `ResumeAfterStep`); статус `AwaitingReview`, хранение предложенного и
+  подтверждённого CV в `IJobStore`; `GET /api/jobs/{id}/review`, `POST /api/jobs/{id}/approve`; поле `review` в
+  `POST /api/jobs`. UI: галочка «Проверить изменения перед генерацией PDF», `CvReviewPanel` на `@codemirror/merge`
+  (unified/split, принять/откатить фрагмент, ручная правка, черновик в `sessionStorage`), lazy-чанк.
+- Решения: `review` по умолчанию `false` в API (старые клиенты и `smoke-api.sh` не меняются), `true` в UI. Без
+  ревью шаг `review` не попадает в `steps` задачи. Обе стороны diff сериализуются `CvJson.Serialize` — разница в
+  форматировании базового CV не видна. Возобновлённая задача получает новую рабочую папку; после контрольной точки
+  шаги могут читать только её `Writes` (проверяется `Validate()`).
+- Как проверить: `dotnet test --solution backend/CvAccelerator.slnx` (399: 397 passed, 2 skipped);
+  `(cd frontend && npm run lint && npm test && npm run build)` (51 passed); офлайн-прогон API с `review: true` →
+  `AwaitingReview` → approve с правкой → PDF с правкой.
+- Известные проблемы / TODO: в UI нет кнопки «Отклонить» (брошенное ревью истекает по `Jobs:Ttl`); общее время
+  задачи включает ожидание пользователя.

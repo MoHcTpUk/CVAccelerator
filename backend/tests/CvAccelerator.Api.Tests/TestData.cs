@@ -27,14 +27,24 @@ internal static class TestData
     public static string CvFor(string targetCompany) =>
         CvJson.Serialize(BaseCv with { Meta = new CvMeta { TargetCompany = targetCompany } });
 
-    public static JsonObject Body(object? baseCv = null, string vacancy = Vacancy, string agent = Agent, string model = Model) =>
-        new()
+    public static JsonObject Body(
+        object? baseCv = null,
+        string vacancy = Vacancy,
+        string agent = Agent,
+        string model = Model,
+        bool? review = null)
+    {
+        var body = new JsonObject
         {
             ["vacancyText"] = vacancy,
             ["baseCv"] = baseCv is null ? JsonNode.Parse(BaseCvJson) : JsonValue.Create(baseCv),
             ["agentId"] = agent,
             ["modelId"] = model,
         };
+        if (review is not null)
+            body["review"] = review;
+        return body;
+    }
 
     public static CancellationToken Ct => TestContext.Current.CancellationToken;
 

@@ -35,8 +35,19 @@ public sealed partial class PipelineRunner : IPipelineRunner
 
         using var scope = _logger.BeginScope(new Dictionary<string, object> { ["JobId"] = context.JobId });
 
+        var skipping = context.ResumeAfterStep is not null;
+        if (skipping && !steps.Any(s => s is IPipelineCheckpoint && s.Name == context.ResumeAfterStep))
+            throw new InvalidOperationException(
+                $"Cannot resume after '{context.ResumeAfterStep}': it is not a checkpoint step of the pipeline.");
+
         foreach (var step in steps)
         {
+            if (skipping)
+            {
+                skipping = !string.Equals(step.Name, context.ResumeAfterStep, StringComparison.Ordinal);
+                continue;
+            }
+
             context.Progress.Report(new StepProgress(step.Name, StepState.Started));
             var stopwatch = Stopwatch.StartNew();
 
@@ -60,6 +71,23 @@ public sealed partial class PipelineRunner : IPipelineRunner
             }
 
             stopwatch.Stop();
+
+            if (context.PauseRequested)
+            {
+                if (step is not IPipelineCheckpoint)
+                {
+                    var error = new PipelineError(
+                        step.Name, $"Внутренняя ошибка шага '{step.Name}': пауза возможна только в контрольной точке", null);
+                    context.Progress.Report(
+                        new StepProgress(step.Name, StepState.Failed, error.Message, stopwatch.Elapsed));
+                    return PipelineResult.Failure(error);
+                }
+
+                LogPipelinePaused(step.Name);
+                context.Progress.Report(new StepProgress(step.Name, StepState.Running, context.PauseMessage));
+                return PipelineResult.Paused(step.Name);
+            }
+
             LogStepCompleted(step.Name, stopwatch.ElapsedMilliseconds);
             context.Progress.Report(
                 new StepProgress(step.Name, StepState.Succeeded, Elapsed: stopwatch.Elapsed));
@@ -115,6 +143,10 @@ public sealed partial class PipelineRunner : IPipelineRunner
             foreach (var write in step.Writes)
                 available.Add(write.Name);
 
+            // A resumed pipeline has only the checkpoint's artifacts.
+            if (step is IPipelineCheckpoint)
+                available.IntersectWith(step.Writes.Select(w => w.Name));
+
             ordered.Add(step);
         }
 
@@ -134,6 +166,9 @@ public sealed partial class PipelineRunner : IPipelineRunner
 
     [LoggerMessage(Level = LogLevel.Error, Message = "Step {Step} failed after {ElapsedMs} ms: {ErrorMessage}")]
     private partial void LogStepFailed(string step, long elapsedMs, string errorMessage, Exception exception);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Pipeline paused after step {Step}")]
+    private partial void LogPipelinePaused(string step);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Step {Step} cancelled after {ElapsedMs} ms")]
     private partial void LogStepCancelled(string step, long elapsedMs);

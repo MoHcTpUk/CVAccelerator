@@ -359,3 +359,148 @@ textarea[aria-invalid='true'] {
   border-radius: 6px;
   background: #fff;
 }
+
+.checkbox {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: normal;
+  cursor: pointer;
+}
+
+.status-awaitingreview {
+  color: var(--accent);
+}
+
+.review-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.review-panel .panel-header {
+  margin-bottom: 0;
+}
+
+.review-hint {
+  margin: 0;
+}
+
+.diff-stats {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.9em;
+  font-weight: 600;
+}
+
+.diff-added {
+  color: var(--ok);
+}
+
+.diff-removed {
+  color: var(--error);
+}
+
+.segmented {
+  display: inline-flex;
+  margin-left: auto;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.segmented button {
+  font: inherit;
+  font-size: 0.9em;
+  padding: 3px 12px;
+  border: 0;
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.segmented button + button {
+  border-left: 1px solid var(--border);
+}
+
+.segmented button[aria-pressed='true'] {
+  background: var(--accent);
+  color: #fff;
+}
+
+.diff-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.diff-nav {
+  display: flex;
+  gap: 8px;
+}
+
+.diff-host {
+  height: 60vh;
+  min-height: 360px;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-size: 13px;
+}
+
+.diff-host .cm-editor {
+  min-height: 100%;
+}
+
+.diff-host .cm-scroller {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+.diff-host .cm-editor.cm-focused {
+  outline: none;
+}
+
+/* Git-like colors: whole changed lines tinted, changed words stronger. */
+.diff-host .cm-changedLine,
+.diff-host .cm-merge-b .cm-changedLine {
+  background: rgba(26, 127, 55, 0.12);
+}
+
+.diff-host .cm-merge-a .cm-changedLine,
+.diff-host .cm-deletedChunk {
+  background: rgba(198, 40, 40, 0.1);
+}
+
+.diff-host .cm-changedText,
+.diff-host .cm-merge-b .cm-changedText {
+  background: rgba(26, 127, 55, 0.3);
+}
+
+.diff-host .cm-merge-a .cm-changedText,
+.diff-host .cm-deletedChunk .cm-deletedText {
+  background: rgba(198, 40, 40, 0.28);
+}
+
+.diff-host .cm-changeGutter {
+  width: 3px;
+}
+
+.diff-host .cm-merge-b .cm-changedLineGutter,
+.diff-host.diff-unified .cm-changedLineGutter {
+  background: var(--ok);
+}
+
+.diff-host .cm-merge-a .cm-changedLineGutter,
+.diff-host .cm-deletedLineGutter {
+  background: var(--error);
+}
+
+.review-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.review-actions .button.primary {
+  margin-left: auto;
+}

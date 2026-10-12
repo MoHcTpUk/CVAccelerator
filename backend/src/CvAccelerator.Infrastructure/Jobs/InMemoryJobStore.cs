@@ -1,12 +1,13 @@
 using System.Collections.Concurrent;
+using CvAccelerator.Core.Cv;
 using CvAccelerator.Core.Jobs;
 using Microsoft.Extensions.Options;
 
 namespace CvAccelerator.Infrastructure.Jobs;
 
 /// <summary>
-/// In-process job store. Finished jobs expire <see cref="JobsOptions.Ttl"/> after <c>FinishedAt</c>;
-/// expired jobs are invisible immediately and removed by <see cref="EvictExpired"/>.
+/// In-process job store. Finished jobs expire <see cref="JobsOptions.Ttl"/> after <c>FinishedAt</c>, jobs awaiting
+/// review — after <c>ReviewRequestedAt</c>; expired jobs are invisible immediately and removed by <see cref="EvictExpired"/>.
 /// </summary>
 public sealed class InMemoryJobStore(IOptions<JobsOptions> options, TimeProvider timeProvider) : IJobStore
 {
@@ -58,6 +59,26 @@ public sealed class InMemoryJobStore(IOptions<JobsOptions> options, TimeProvider
     public Task<byte[]?> GetPdfAsync(JobId id, CancellationToken ct = default) =>
         Task.FromResult(TryGetLive(id)?.Pdf);
 
+    public Task SaveProposedCvAsync(JobId id, CvDocument cv, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(cv);
+        GetLive(id).ProposedCv = cv;
+        return Task.CompletedTask;
+    }
+
+    public Task<CvDocument?> GetProposedCvAsync(JobId id, CancellationToken ct = default) =>
+        Task.FromResult(TryGetLive(id)?.ProposedCv);
+
+    public Task SaveApprovedCvAsync(JobId id, CvDocument cv, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(cv);
+        GetLive(id).ApprovedCv = cv;
+        return Task.CompletedTask;
+    }
+
+    public Task<CvDocument?> GetApprovedCvAsync(JobId id, CancellationToken ct = default) =>
+        Task.FromResult(TryGetLive(id)?.ApprovedCv);
+
     /// <summary>Removes finished jobs whose TTL has elapsed. Returns the number of removed jobs.</summary>
     public int EvictExpired()
     {
@@ -73,20 +94,30 @@ public sealed class InMemoryJobStore(IOptions<JobsOptions> options, TimeProvider
         return evicted;
     }
 
+    private Entry GetLive(JobId id) => TryGetLive(id) ?? throw new KeyNotFoundException($"Job {id} not found.");
+
     private Entry? TryGetLive(JobId id) =>
         _entries.TryGetValue(id, out var entry) && !IsExpired(entry.Snapshot, timeProvider.GetUtcNow())
             ? entry
             : null;
 
-    private bool IsExpired(JobSnapshot snapshot, DateTimeOffset now) =>
-        snapshot.Status is JobStatus.Succeeded or JobStatus.Failed
-        && snapshot.FinishedAt is { } finishedAt
-        && now - finishedAt > options.Value.Ttl;
+    private bool IsExpired(JobSnapshot snapshot, DateTimeOffset now)
+    {
+        var since = snapshot.Status switch
+        {
+            JobStatus.Succeeded or JobStatus.Failed => snapshot.FinishedAt,
+            JobStatus.AwaitingReview => snapshot.ReviewRequestedAt,
+            _ => null,
+        };
+        return since is { } start && now - start > options.Value.Ttl;
+    }
 
     private sealed class Entry(JobSnapshot snapshot, AdaptationRequest request)
     {
         public volatile JobSnapshot Snapshot = snapshot;
         public volatile byte[]? Pdf;
+        public volatile CvDocument? ProposedCv;
+        public volatile CvDocument? ApprovedCv;
 
         public AdaptationRequest Request { get; } = request;
     }

@@ -45,6 +45,91 @@ public sealed class PipelineRunnerTests
     }
 
     [Fact]
+    public async Task RunAsync_PauseInCheckpoint_StopsAfterIt()
+    {
+        var executed = new List<string>();
+        var progress = new RecordingProgress();
+        var runner = CreateRunner(
+            [
+                new FakeStep("adapt", writes: [ArtifactKeys.AdaptedCv], onExecute: (ctx, _) => executed.Add("adapt")),
+                new FakeCheckpoint("review", onExecute: (ctx, _) =>
+                {
+                    executed.Add("review");
+                    ctx.RequestPause("waiting");
+                }),
+                new FakeStep("export-pdf", reads: [ArtifactKeys.AdaptedCv], writes: [ArtifactKeys.Pdf], onExecute: (_, _) => executed.Add("export-pdf")),
+            ],
+            ["adapt", "review", "export-pdf"]);
+
+        var result = await runner.RunAsync(CreateContext(progress), TestContext.Current.CancellationToken);
+
+        result.Succeeded.ShouldBeFalse();
+        result.Error.ShouldBeNull();
+        result.PausedAtStep.ShouldBe("review");
+        executed.ShouldBe(["adapt", "review"]);
+        progress.Items[^1].ShouldBe(new StepProgress("review", StepState.Running, "waiting"));
+    }
+
+    [Fact]
+    public async Task RunAsync_PauseOutsideCheckpoint_Fails()
+    {
+        var runner = CreateRunner(
+            [new FakeStep("adapt", writes: [ArtifactKeys.Pdf], onExecute: (ctx, _) => ctx.RequestPause("waiting"))],
+            ["adapt"]);
+
+        var result = await runner.RunAsync(CreateContext(), TestContext.Current.CancellationToken);
+
+        result.Succeeded.ShouldBeFalse();
+        result.PausedAtStep.ShouldBeNull();
+        result.Error!.Step.ShouldBe("adapt");
+    }
+
+    [Fact]
+    public async Task RunAsync_ResumeAfterCheckpoint_SkipsStepsUpToIt()
+    {
+        var executed = new List<string>();
+        var progress = new RecordingProgress();
+        var runner = CreateRunner(
+            [
+                new FakeStep("adapt", writes: [ArtifactKeys.AdaptedCv], onExecute: (_, _) => executed.Add("adapt")),
+                new FakeCheckpoint("review", onExecute: (_, _) => executed.Add("review")),
+                new FakeStep("export-pdf", reads: [ArtifactKeys.AdaptedCv], writes: [ArtifactKeys.Pdf], onExecute: (_, _) => executed.Add("export-pdf")),
+            ],
+            ["adapt", "review", "export-pdf"]);
+        var context = new PipelineContext
+        {
+            JobId = JobId.New(),
+            Request = new AdaptationRequest("vacancy", new CvDocument(), "claude", "sonnet"),
+            WorkDir = new DirectoryInfo(Path.GetTempPath()),
+            Progress = progress,
+            ResumeAfterStep = "review",
+        };
+
+        var result = await runner.RunAsync(context, TestContext.Current.CancellationToken);
+
+        result.ShouldBe(PipelineResult.Success);
+        executed.ShouldBe(["export-pdf"]);
+        progress.Items.ShouldAllBe(p => p.Step == "export-pdf");
+    }
+
+    [Fact]
+    public void Validate_StepAfterCheckpointReadsArtifactFromBeforeIt_Throws()
+    {
+        var latexBefore = new ArtifactKey<string>("early");
+        var runner = CreateRunner(
+            [
+                new FakeStep("adapt", writes: [ArtifactKeys.AdaptedCv, latexBefore]),
+                new FakeCheckpoint("review"),
+                new FakeStep("export-pdf", reads: [latexBefore], writes: [ArtifactKeys.Pdf]),
+            ],
+            ["adapt", "review", "export-pdf"]);
+
+        var ex = Should.Throw<PipelineConfigurationException>(runner.Validate);
+
+        ex.Message.ShouldContain("'early'");
+    }
+
+    [Fact]
     public void Validate_ValidChain_DoesNotThrow()
     {
         var runner = CreateRunner(
@@ -289,6 +374,22 @@ public sealed class PipelineRunnerTests
         public IReadOnlyCollection<ArtifactKey> Reads { get; } = reads ?? [];
 
         public IReadOnlyCollection<ArtifactKey> Writes { get; } = writes ?? [];
+
+        public Task ExecuteAsync(PipelineContext context, CancellationToken cancellationToken)
+        {
+            onExecute?.Invoke(context, cancellationToken);
+            return Task.CompletedTask;
+        }
+    }
+
+    private sealed class FakeCheckpoint(string name, Action<PipelineContext, CancellationToken>? onExecute = null)
+        : IPipelineCheckpoint
+    {
+        public string Name { get; } = name;
+
+        public IReadOnlyCollection<ArtifactKey> Reads { get; } = [ArtifactKeys.AdaptedCv];
+
+        public IReadOnlyCollection<ArtifactKey> Writes { get; } = [ArtifactKeys.AdaptedCv];
 
         public Task ExecuteAsync(PipelineContext context, CancellationToken cancellationToken)
         {

@@ -1,5 +1,5 @@
 import { getBlob, getJson, postJson } from './client'
-import type { CreateJobRequest, CreateJobResponse, JobDto } from './types'
+import type { CreateJobRequest, CreateJobResponse, JobDto, JobReviewDto } from './types'
 
 export function createJob(request: CreateJobRequest): Promise<CreateJobResponse> {
   return postJson<CreateJobResponse>('/api/jobs', request)
@@ -11,4 +11,13 @@ export function getJob(jobId: string, signal?: AbortSignal): Promise<JobDto> {
 
 export function getPdf(pdfUrl: string, signal?: AbortSignal): Promise<Blob> {
   return getBlob(pdfUrl, signal)
+}
+
+export function getReview(reviewUrl: string, signal?: AbortSignal): Promise<JobReviewDto> {
+  return getJson<JobReviewDto>(reviewUrl, signal)
+}
+
+/** Approves the (possibly edited) CV: the job is queued again and continues with LaTeX and PDF. */
+export function approveJob(jobId: string, cv: unknown): Promise<CreateJobResponse> {
+  return postJson<CreateJobResponse>(`/api/jobs/${encodeURIComponent(jobId)}/approve`, { cv })
 }

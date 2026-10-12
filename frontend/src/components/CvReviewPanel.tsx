@@ -1,0 +1,122 @@
+import { useState } from 'react'
+import type { JobDto, JobReviewDto } from '../api/types'
+import { readStorage, useLocalStorage, writeStorage } from '../hooks/useLocalStorage'
+import { useApproveJob, useReview } from '../hooks/useReview'
+import { validateCv } from '../lib/cvValidation'
+import { diffStats } from '../lib/diffStats'
+import { CvDiffEditor, type DiffMode } from './CvDiffEditor'
+
+const MODE_STORAGE_KEY = 'cvacc.reviewMode'
+
+/** Unsent edits survive a page reload, like the job id itself (same tab). */
+const reviewDraftKey = (jobId: string) => `cvacc.reviewDraft.${jobId}`
+
+/** Review of the adapted CV: Git-style diff against the base CV, manual edits, approval. */
+export default function CvReviewPanel({ job }: { job: JobDto }) {
+  const review = useReview(job)
+
+  return (
+    <section className="panel review-panel" aria-label="Проверка изменений">
+      {review.data ? (
+        <ReviewEditor key={job.id} jobId={job.id} review={review.data} />
+      ) : review.error ? (
+        <div className="field-error" role="alert">
+          Не удалось загрузить изменения: {review.error.message}
+        </div>
+      ) : (
+        <div className="hint">Загрузка изменений…</div>
+      )}
+    </section>
+  )
+}
+
+function ReviewEditor({ jobId, review }: { jobId: string; review: JobReviewDto }) {
+  const [storedMode, setStoredMode] = useLocalStorage(MODE_STORAGE_KEY)
+  const mode: DiffMode = storedMode === 'split' ? 'split' : 'unified'
+  const [text, setText] = useState(() => readStorage('sessionStorage', reviewDraftKey(jobId)) ?? review.proposedCv)
+  // Remounts the editor: on reset and on mode switch (it is created once per mount).
+  const [generation, setGeneration] = useState(0)
+  const approve = useApproveJob(jobId)
+
+  const validation = validateCv(text)
+  const stats = diffStats(review.baseCv, text)
+  const edited = text !== review.proposedCv
+
+  const update = (next: string) => {
+    setText(next)
+    writeStorage('sessionStorage', reviewDraftKey(jobId), next === review.proposedCv ? null : next)
+  }
+
+  const reset = () => {
+    update(review.proposedCv)
+    setGeneration(g => g + 1)
+  }
+
+  const submit = () => {
+    if (validation.status !== 'valid') return
+    approve.mutate(validation.cv, { onSuccess: () => writeStorage('sessionStorage', reviewDraftKey(jobId), null) })
+  }
+
+  return (
+    <>
+      <div className="panel-header">
+        <h2>Проверка изменений</h2>
+        <span className="diff-stats" aria-label={`Добавлено строк: ${stats.added}, удалено строк: ${stats.removed}`}>
+          <span className="diff-added">+{stats.added}</span> <span className="diff-removed">−{stats.removed}</span>
+        </span>
+        <div className="segmented" role="group" aria-label="Вид сравнения">
+          {(
+            [
+              ['unified', 'Построчно'],
+              ['split', 'Рядом'],
+            ] as const
+          ).map(([value, label]) => (
+            <button
+              key={value}
+              type="button"
+              aria-pressed={mode === value}
+              onClick={() => setStoredMode(value)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+      <p className="hint review-hint">
+        Красным — что было в базовом CV, зелёным — что предложил агент. Правьте JSON прямо в редакторе;
+        {mode === 'unified' ? ' кнопки у фрагмента принимают или откатывают изменение.' : ' стрелка у фрагмента возвращает исходный текст.'}
+      </p>
+      <CvDiffEditor
+        key={`${mode}-${generation}`}
+        original={review.baseCv}
+        initialValue={text}
+        mode={mode}
+        onChange={update}
+      />
+      {validation.status !== 'valid' && (
+        <div role="alert" className="field-error">
+          {validation.status === 'empty' ? 'CV пустое' : validation.error}
+        </div>
+      )}
+      {approve.error && (
+        <div role="alert" className="field-error">
+          Не удалось подтвердить: {approve.error.message}
+        </div>
+      )}
+      <div className="review-actions">
+        <button type="button" className="button secondary" disabled={!edited || approve.isPending} onClick={reset}>
+          Сбросить правки
+        </button>
+        {edited && <span className="hint">Есть ручные правки</span>}
+        <button
+          type="button"
+          className="button primary"
+          disabled={validation.status !== 'valid' || approve.isPending}
+          onClick={submit}
+        >
+          {approve.isPending ? 'Отправка…' : 'Подтвердить и собрать PDF'}
+        </button>
+      </div>
+    </>
+  )
+}

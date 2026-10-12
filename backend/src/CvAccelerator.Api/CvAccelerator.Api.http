@@ -47,3 +47,27 @@ Content-Type: application/json
   "agentId": "claude-code",
   "modelId": "claude-sonnet-5-5"
 }
+
+### Create a job that pauses for review after adaptation (status AwaitingReview, reviewUrl set)
+# @name reviewJob
+POST {{baseUrl}}/api/jobs
+Content-Type: application/json
+
+{
+  "vacancyText": "Northwind Health is hiring a Senior .NET Engineer (Platform Team). Kafka, Terraform, GitHub Actions, Kubernetes, PostgreSQL.",
+  "baseCv": < ../../../samples/base-cv.json,
+  "agentId": "claude-code",
+  "modelId": "claude-sonnet-5-5",
+  "review": true
+}
+
+### Review: base and proposed CV as identically formatted JSON strings (409 unless AwaitingReview)
+GET {{baseUrl}}/api/jobs/{{reviewJob.response.body.jobId}}/review
+
+### Approve (optionally edited) CV: the job is queued again and resumes after "review"
+POST {{baseUrl}}/api/jobs/{{reviewJob.response.body.jobId}}/approve
+Content-Type: application/json
+
+{
+  "cv": < ../../../samples/base-cv.json
+}

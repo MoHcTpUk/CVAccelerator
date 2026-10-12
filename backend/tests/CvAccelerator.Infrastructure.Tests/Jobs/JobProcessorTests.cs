@@ -78,6 +78,56 @@ public sealed class JobProcessorTests
     }
 
     [Fact]
+    public async Task Paused_StoresProposedCvAndAwaitsReview()
+    {
+        var id = await CreateJobAsync();
+        var proposed = new CvDocument { Meta = new CvMeta { TargetCompany = "Contoso" } };
+        using var root = new TempDirectory();
+        var runner = new FakeRunner(ctx =>
+        {
+            ctx.Artifacts.Set(ArtifactKeys.AdaptedCv, proposed);
+            return PipelineResult.Paused("b");
+        });
+
+        await CreateProcessor(new TempWorkspaceFactory(root.Path), runner).ProcessAsync(id, Ct);
+
+        var job = (await _store.GetAsync(id, Ct))!;
+        job.Status.ShouldBe(JobStatus.AwaitingReview);
+        job.PausedAtStep.ShouldBe("b");
+        job.CurrentStep.ShouldBe("b");
+        job.ReviewRequestedAt.ShouldNotBeNull();
+        job.FinishedAt.ShouldBeNull();
+        (await _store.GetProposedCvAsync(id, Ct)).ShouldBeSameAs(proposed);
+        Directory.EnumerateFileSystemEntries(root.Path).ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task Resumed_RunsAfterPausedStepWithApprovedCv()
+    {
+        var id = await CreateJobAsync();
+        var startedAt = DateTimeOffset.UtcNow.AddMinutes(-5);
+        await _store.UpdateAsync(id, s => s with { StartedAt = startedAt, PausedAtStep = "a" }, Ct);
+        var approved = new CvDocument { Meta = new CvMeta { TargetCompany = "Northwind" } };
+        await _store.SaveApprovedCvAsync(id, approved, Ct);
+        PipelineContext? seen = null;
+        var runner = new FakeRunner(ctx =>
+        {
+            seen = ctx;
+            ctx.Artifacts.Set(ArtifactKeys.Pdf, [1]);
+            return PipelineResult.Success;
+        });
+        using var root = new TempDirectory();
+
+        await CreateProcessor(new TempWorkspaceFactory(root.Path), runner).ProcessAsync(id, Ct);
+
+        seen!.ResumeAfterStep.ShouldBe("a");
+        var job = (await _store.GetAsync(id, Ct))!;
+        job.Status.ShouldBe(JobStatus.Succeeded);
+        job.StartedAt.ShouldBe(startedAt);
+        job.PdfFileName!.ShouldStartWith("cv-northwind-");
+    }
+
+    [Fact]
     public async Task RunnerThrows_DoesNotPropagate()
     {
         var id = await CreateJobAsync();

@@ -1,3 +1,5 @@
+using CvAccelerator.Core.Cv;
+
 namespace CvAccelerator.Core.Jobs;
 
 public interface IJobStore
@@ -15,4 +17,14 @@ public interface IJobStore
     Task SavePdfAsync(JobId id, byte[] pdf, CancellationToken ct = default);
 
     Task<byte[]?> GetPdfAsync(JobId id, CancellationToken ct = default);
+
+    /// <summary>CV produced before the review pause, shown to the user.</summary>
+    Task SaveProposedCvAsync(JobId id, CvDocument cv, CancellationToken ct = default);
+
+    Task<CvDocument?> GetProposedCvAsync(JobId id, CancellationToken ct = default);
+
+    /// <summary>CV approved (and possibly edited) by the user; the pipeline resumes with it.</summary>
+    Task SaveApprovedCvAsync(JobId id, CvDocument cv, CancellationToken ct = default);
+
+    Task<CvDocument?> GetApprovedCvAsync(JobId id, CancellationToken ct = default);
 }

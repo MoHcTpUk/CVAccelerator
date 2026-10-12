@@ -114,6 +114,21 @@ public sealed class InMemoryJobStoreTests
         (await _store.GetAsync(running.Id, Ct)).ShouldNotBeNull();
     }
 
+    [Fact]
+    public async Task Ttl_ExpiresAbandonedReview()
+    {
+        var awaiting = NewSnapshot() with { Status = JobStatus.AwaitingReview, ReviewRequestedAt = _time.GetUtcNow() };
+        await _store.CreateAsync(awaiting, Request, Ct);
+        await _store.SaveProposedCvAsync(awaiting.Id, new CvDocument(), Ct);
+
+        _time.Advance(TimeSpan.FromHours(2));
+        (await _store.GetProposedCvAsync(awaiting.Id, Ct)).ShouldNotBeNull();
+
+        _time.Advance(TimeSpan.FromMinutes(1));
+        (await _store.GetAsync(awaiting.Id, Ct)).ShouldBeNull();
+        _store.EvictExpired().ShouldBe(1);
+    }
+
     private JobSnapshot NewSnapshot() =>
         JobSnapshot.CreateQueued(JobId.New(), Request, ["adapt", "render-latex", "export-pdf"], _time.GetUtcNow());
 }

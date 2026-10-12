@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import { ApiError } from './api/client'
 import { AdaptButton } from './components/AdaptButton'
 import { AgentSelector } from './components/AgentSelector'
@@ -13,12 +13,16 @@ import { useAgents } from './hooks/useAgents'
 import { useAgentSelection } from './hooks/useAgentSelection'
 import { useCreateJob } from './hooks/useCreateJob'
 import { isNotFound, useJob } from './hooks/useJob'
-import { readStorage, writeStorage } from './hooks/useLocalStorage'
+import { readStorage, useLocalStorage, writeStorage } from './hooks/useLocalStorage'
 import { usePdfBlob } from './hooks/usePdfBlob'
 import { validateCv } from './lib/cvValidation'
 import './App.css'
 
+// CodeMirror is loaded only when a review is shown.
+const CvReviewPanel = lazy(() => import('./components/CvReviewPanel'))
+
 const JOB_ID_STORAGE_KEY = 'cvacc.jobId'
+const REVIEW_STORAGE_KEY = 'cvacc.review'
 
 function asApiError(error: unknown): ApiError | null {
   if (!error) return null
@@ -32,6 +36,8 @@ export default function App() {
 
   const agents = useAgents()
   const selection = useAgentSelection(agents.data)
+  const [reviewSetting, setReviewSetting] = useLocalStorage(REVIEW_STORAGE_KEY)
+  const review = reviewSetting !== 'false'
 
   // The current job survives a page reload (same tab) so its progress keeps showing.
   const [jobId, setJobIdState] = useState(() => readStorage('sessionStorage', JOB_ID_STORAGE_KEY))
@@ -49,7 +55,7 @@ export default function App() {
   const submit = () => {
     if (cv.status !== 'valid' || !selection.agentId || !selection.modelId) return
     createJob.mutate(
-      { vacancyText, baseCv: cv.cv, agentId: selection.agentId, modelId: selection.modelId },
+      { vacancyText, baseCv: cv.cv, agentId: selection.agentId, modelId: selection.modelId, review },
       { onSuccess: response => setJobId(response.jobId) },
     )
   }
@@ -82,6 +88,10 @@ export default function App() {
               onChange={selection.select}
             />
           )}
+          <label className="checkbox">
+            <input type="checkbox" checked={review} onChange={e => setReviewSetting(String(e.target.checked))} />
+            Проверить изменения перед генерацией PDF
+          </label>
           <AdaptButton
             vacancyText={vacancyText}
             cvValid={cv.status === 'valid'}
@@ -99,6 +109,11 @@ export default function App() {
             </div>
           )}
           {current && <JobProgress job={current} />}
+          {current?.status === 'AwaitingReview' && (
+            <Suspense fallback={<div className="hint">Загрузка редактора…</div>}>
+              <CvReviewPanel job={current} />
+            </Suspense>
+          )}
           <ErrorPanel jobError={jobError} apiError={apiError} />
           {current?.status === 'Succeeded' && (
             <section className="panel preview-panel" aria-label="Результат PDF">

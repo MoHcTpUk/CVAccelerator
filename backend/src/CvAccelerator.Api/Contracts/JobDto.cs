@@ -13,7 +13,10 @@ public sealed record JobStepDto(
 
 public sealed record JobErrorDto(string Step, string Message, string? Details);
 
-/// <summary>Job status for the UI. <see cref="PdfUrl"/> and <see cref="FileName"/> are set only when succeeded.</summary>
+/// <summary>
+/// Job status for the UI. <see cref="PdfUrl"/> and <see cref="FileName"/> are set only when succeeded,
+/// <see cref="ReviewUrl"/> only when awaiting review.
+/// </summary>
 public sealed record JobDto(
     string Id,
     JobStatus Status,
@@ -26,7 +29,8 @@ public sealed record JobDto(
     IReadOnlyList<JobStepDto> Steps,
     JobErrorDto? Error,
     string? PdfUrl,
-    string? FileName)
+    string? FileName,
+    string? ReviewUrl)
 {
     public static JobDto From(JobSnapshot job)
     {
@@ -43,7 +47,8 @@ public sealed record JobDto(
             [.. job.Steps.Select(s => new JobStepDto(s.Name, s.Status, s.StartedAt?.UtcDateTime, s.FinishedAt?.UtcDateTime, s.Message))],
             job.Error is { } error ? From(error) : null,
             succeeded ? JobsEndpoints.PdfPath(job.Id) : null,
-            succeeded ? job.PdfFileName : null);
+            succeeded ? job.PdfFileName : null,
+            job.Status == JobStatus.AwaitingReview ? JobsEndpoints.ReviewPath(job.Id) : null);
     }
 
     private static JobErrorDto From(PipelineError error) => new(error.Step, error.Message, error.Details);

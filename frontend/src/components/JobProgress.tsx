@@ -13,6 +13,7 @@ const stepIcons: Record<StepStatus, { icon: string; label: string }> = {
 const jobLabels: Record<JobStatus, string> = {
   Queued: 'В очереди',
   Running: 'Выполняется',
+  AwaitingReview: 'Ожидает проверки',
   Succeeded: 'Готово',
   Failed: 'Ошибка',
 }

@@ -6,6 +6,9 @@ public enum JobStatus
 {
     Queued,
     Running,
+
+    /// <summary>The pipeline is paused at <see cref="JobSnapshot.PausedAtStep"/> until the user approves the CV.</summary>
+    AwaitingReview,
     Succeeded,
     Failed,
 }
@@ -39,6 +42,12 @@ public sealed record JobSnapshot
     public string? CurrentStep { get; init; }
     public PipelineError? Error { get; init; }
     public string? PdfFileName { get; init; }
+
+    /// <summary>Step the pipeline paused at; kept after approval so the processor resumes after it.</summary>
+    public string? PausedAtStep { get; init; }
+
+    /// <summary>When the job entered <see cref="JobStatus.AwaitingReview"/>; abandoned reviews expire from here.</summary>
+    public DateTimeOffset? ReviewRequestedAt { get; init; }
 
     public static JobSnapshot CreateQueued(
         JobId id,

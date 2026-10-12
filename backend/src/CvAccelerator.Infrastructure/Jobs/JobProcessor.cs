@@ -10,6 +10,7 @@ namespace CvAccelerator.Infrastructure.Jobs;
 /// <summary>
 /// Runs queued jobs through the pipeline, at most <see cref="JobsOptions.MaxConcurrency"/> at a time.
 /// No retries: a failed job stays <see cref="JobStatus.Failed"/>. Never lets an exception stop the host.
+/// A job paused for review is enqueued again after approval and resumes after the paused step.
 /// </summary>
 public sealed partial class JobProcessor(
     IJobQueue queue,
@@ -56,11 +57,20 @@ public sealed partial class JobProcessor(
                 return;
             }
 
-            await store.UpdateAsync(
+            var snapshot = await store.UpdateAsync(
                 id,
-                s => s with { Status = JobStatus.Running, StartedAt = timeProvider.GetUtcNow() },
+                s => s with { Status = JobStatus.Running, StartedAt = s.StartedAt ?? timeProvider.GetUtcNow() },
                 ct).ConfigureAwait(false);
-            LogJobStarted(request.AgentId, request.ModelId);
+
+            var resumeAfter = snapshot.PausedAtStep;
+            var approvedCv = resumeAfter is null ? null : await store.GetApprovedCvAsync(id, ct).ConfigureAwait(false);
+            if (resumeAfter is not null && approvedCv is null)
+                throw new InvalidOperationException($"Job resumes after '{resumeAfter}' but has no approved CV.");
+
+            if (resumeAfter is null)
+                LogJobStarted(request.AgentId, request.ModelId);
+            else
+                LogJobResumed(resumeAfter);
 
             await using var workspace = await workspaceFactory.CreateAsync(id, ct).ConfigureAwait(false);
 
@@ -70,12 +80,17 @@ public sealed partial class JobProcessor(
                 Request = request,
                 WorkDir = workspace.Directory,
                 Progress = new SyncProgress<StepProgress>(p => ApplyProgress(id, p)),
+                ResumeAfterStep = resumeAfter,
             };
+            if (approvedCv is not null)
+                context.Artifacts.Set(ArtifactKeys.AdaptedCv, approvedCv);
 
             var result = await pipelineRunner.RunAsync(context, ct).ConfigureAwait(false);
 
             if (result.Succeeded)
                 await CompleteAsync(id, context, ct).ConfigureAwait(false);
+            else if (result.PausedAtStep is { } pausedAt)
+                await PauseAsync(id, pausedAt, context, ct).ConfigureAwait(false);
             else
                 await FailAsync(id, result.Error!).ConfigureAwait(false);
         }
@@ -108,6 +123,23 @@ public sealed partial class JobProcessor(
             ct).ConfigureAwait(false);
 
         LogJobSucceeded(fileName, pdf.Length, (long)(snapshot.FinishedAt - snapshot.StartedAt)!.Value.TotalMilliseconds);
+    }
+
+    private async Task PauseAsync(JobId id, string step, PipelineContext context, CancellationToken ct)
+    {
+        await store.SaveProposedCvAsync(id, context.Artifacts.Get(ArtifactKeys.AdaptedCv), ct).ConfigureAwait(false);
+        await store.UpdateAsync(
+            id,
+            s => s with
+            {
+                Status = JobStatus.AwaitingReview,
+                CurrentStep = step,
+                PausedAtStep = step,
+                ReviewRequestedAt = timeProvider.GetUtcNow(),
+            },
+            ct).ConfigureAwait(false);
+
+        LogJobAwaitingReview(step);
     }
 
     /// <summary>Marks the job failed. Uses no cancellation token: the state must be recorded even on shutdown.</summary>
@@ -151,6 +183,12 @@ public sealed partial class JobProcessor(
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Job started: agent {AgentId}, model {ModelId}")]
     private partial void LogJobStarted(string agentId, string modelId);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Job resumed after step {Step}")]
+    private partial void LogJobResumed(string step);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Job paused at step {Step}, awaiting review")]
+    private partial void LogJobAwaitingReview(string step);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Job succeeded: {FileName}, {PdfBytes} bytes, {ElapsedMs} ms")]
     private partial void LogJobSucceeded(string fileName, int pdfBytes, long elapsedMs);

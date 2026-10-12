@@ -8,7 +8,7 @@ export function isNotFound(error: unknown): boolean {
   return error instanceof ApiError && error.status === 404
 }
 
-/** Polls the job every second until it is Succeeded or Failed; `onNotFound` runs when the job is gone (404). */
+/** Polls the job every second until it is Succeeded, Failed or AwaitingReview (approval refetches it); `onNotFound` runs when the job is gone (404). */
 export function useJob(jobId: string | null, onNotFound?: () => void) {
   return useQuery({
     queryKey: ['job', jobId],
@@ -22,7 +22,7 @@ export function useJob(jobId: string | null, onNotFound?: () => void) {
     },
     enabled: jobId !== null,
     refetchInterval: q =>
-      (q.state.data && ['Succeeded', 'Failed'].includes(q.state.data.status)) || isNotFound(q.state.error)
+      (q.state.data && ['Succeeded', 'Failed', 'AwaitingReview'].includes(q.state.data.status)) || isNotFound(q.state.error)
         ? false
         : POLL_INTERVAL_MS,
     // 404 means the job expired (or never existed): retrying will not help.

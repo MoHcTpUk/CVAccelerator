@@ -13,8 +13,9 @@
 ```
 React UI ──HTTP (поллинг)──▶ ASP.NET Core API ──▶ IJobQueue ──▶ JobProcessor ──▶ PipelineRunner
                                                                                   ├─ 1. adapt         (JSON → JSON, воркер Claude Code через Orca CLI)
-                                                                                  ├─ 2. render-latex  (JSON → LaTeX по эталонному шаблону)
-                                                                                  └─ 3. export-pdf    (LaTeX → PDF, подгонка под «1 страница A4»)
+                                                                                  ├─ 2. review        (пауза: diff и правка JSON в UI, по галочке)
+                                                                                  ├─ 3. render-latex  (JSON → LaTeX по эталонному шаблону)
+                                                                                  └─ 4. export-pdf    (LaTeX → PDF, подгонка под «1 страница A4»)
 ```
 
 LaTeX живёт только во временной папке задачи и удаляется после компиляции. В production UI и API — один процесс
@@ -44,7 +45,7 @@ CVAccelerator/
 │  │  │                                  #   Logging/, appsettings*.json, wwwroot/ (сборка frontend, не в git)
 │  │  ├─ CvAccelerator.Core/             # Модель CV (Cv/), пайплайн (Pipeline/), задачи (Jobs/), абстракции процессов,
 │  │  │                                  #   рабочих папок, рендеринга (Processes/, Workspaces/, Rendering/), PathResolver
-│  │  ├─ CvAccelerator.Adaptation/       # Шаги adapt и copy-base-cv, Prompts/adapt-cv.md, ILlmClient, каталог агентов
+│  │  ├─ CvAccelerator.Adaptation/       # Шаги adapt, copy-base-cv и review, Prompts/adapt-cv.md, ILlmClient, каталог агентов
 │  │  ├─ CvAccelerator.Llm.Orca/         # OrcaLlmClient, OrcaCli, OrcaHealthCheck
 │  │  ├─ CvAccelerator.Rendering.Latex/  # Шаг render-latex: Scriban, LatexEscaper, CvTemplateModelBuilder
 │  │  ├─ CvAccelerator.Export.Pdf/       # Шаг export-pdf: TectonicCompiler, OnePageFitter, стратегии, health, warm-up
@@ -95,7 +96,7 @@ public sealed class PipelineContext
   произведён предыдущим шагом, `RequiredArtifacts` произведены; иначе `PipelineConfigurationException` и приложение
   не стартует.
   ```json
-  "Pipeline": { "Steps": [ "adapt", "render-latex", "export-pdf" ], "RequiredArtifacts": [ "pdf" ] }
+  "Pipeline": { "Steps": [ "adapt", "review", "render-latex", "export-pdf" ], "RequiredArtifacts": [ "pdf" ] }
   ```
 - Шаг `copy-base-cv` (без LLM) кладёт базовое CV как `adapted-cv` — офлайн-режим и тесты:
   `Pipeline__Steps__0=copy-base-cv` (элементы массива переопределяются по индексу).
@@ -103,6 +104,17 @@ public sealed class PipelineContext
   `Succeeded`/`Failed` с `Elapsed`), логирует длительность в скоупе `JobId`. Повторов и обходных путей нет: исключение
   шага → пайплайн останавливается → `PipelineResult.Failure(PipelineError(step, message, details))`. Отмена (остановка
   хоста) → «Выполнение отменено», в лог — warning без стека.
+- **Пауза на ревью.** Шаг-контрольная точка (`IPipelineCheckpoint`) может вызвать `context.RequestPause(message)`:
+  runner останавливается после него (`PipelineResult.Paused(step)`, шаг остаётся `Running` с этим сообщением).
+  Возобновление — `PipelineContext.ResumeAfterStep`: шаги до контрольной точки включительно пропускаются, её `Writes`
+  засеяны заранее. Поэтому `Validate()` после контрольной точки считает доступными только её `Writes`.
+  Единственная контрольная точка — `ReviewStep` (`review`, Reads/Writes `adapted-cv`): ставит паузу, если в запросе
+  `review: true` (`AdaptationRequest.ReviewRequired`), иначе проходит мгновенно и в `steps` задачи не показывается.
+  `JobProcessor` при паузе сохраняет предложенное CV (`IJobStore.SaveProposedCvAsync`), статус `AwaitingReview`,
+  `PausedAtStep`, `ReviewRequestedAt`; рабочая папка удаляется. `POST /approve` сохраняет подтверждённое CV и снова
+  ставит задачу в очередь; `JobProcessor` видит `PausedAtStep`, кладёт подтверждённое CV в `adapted-cv` и запускает
+  пайплайн с `ResumeAfterStep` (новая рабочая папка, `StartedAt` не меняется). Брошенное ревью истекает через
+  `Jobs:Ttl` от `ReviewRequestedAt`.
 - Будущие шаги добавляются без правки существующих: `ats-score`, `cover-letter`, `translate`, `export-docx` и т.д.
 
 ## 5. Подсистема 1 — Адаптация CV (LLM)
@@ -241,8 +253,10 @@ Modern эталона, плюс кириллица; Latin Modern кирилли�
 | Метод | Путь                    | Назначение                                                                 |
 | ----- | ----------------------- | -------------------------------------------------------------------------- |
 | GET   | `/api/agents`           | Каталог агентов и моделей                                                  |
-| POST  | `/api/jobs`             | Тело: `{ vacancyText, baseCv (объект или строка с JSON), agentId, modelId }` → `202 { jobId }` + `Location` |
-| GET   | `/api/jobs/{id}`        | `JobDto`: `status` (`Queued/Running/Succeeded/Failed`), `currentStep`, `steps[]` (статус, время, последнее сообщение), `error{step, message, details}`, `pdfUrl`, `fileName` |
+| POST  | `/api/jobs`             | Тело: `{ vacancyText, baseCv (объект или строка с JSON), agentId, modelId, review? (по умолчанию false) }` → `202 { jobId }` + `Location` |
+| GET   | `/api/jobs/{id}`        | `JobDto`: `status` (`Queued/Running/AwaitingReview/Succeeded/Failed`), `currentStep`, `steps[]` (статус, время, последнее сообщение), `error{step, message, details}`, `pdfUrl`, `fileName`, `reviewUrl` (только в `AwaitingReview`) |
+| GET   | `/api/jobs/{id}/review` | `{ baseCv, proposedCv }` — строки, сериализованные одинаково (`CvJson.Serialize`), чтобы построчный diff показывал только смысловые изменения; `409` вне `AwaitingReview` |
+| POST  | `/api/jobs/{id}/approve`| Тело: `{ cv (объект или строка с JSON) }` → `202`; задача снова в очереди и продолжает с `render-latex`. `400` — некорректное CV (задача ждёт дальше), `409` — задача не ожидает проверки, `503` — очередь полна (задача остаётся в `AwaitingReview`) |
 | GET   | `/api/jobs/{id}/events` | SSE — **не реализовано в этой итерации** (поллинг `GET /api/jobs/{id}`)   |
 | GET   | `/api/jobs/{id}/pdf`    | `application/pdf` (inline; `?download=1` → attachment), имя `cv-<company>-<date>.pdf` |
 | GET   | `/health`               | `{ status, checks: [{ name: orca/tectonic, status, description, durationMs }] }`; 503 при Unhealthy |
@@ -282,7 +296,14 @@ Modern эталона, плюс кириллица; Latin Modern кирилли�
 - `VacancyInput` — textarea для текста вакансии (не сохраняется между перезагрузками).
 - `BaseCvInput` — загрузка `.json` / вставка текста, клиентская проверка JSON, последний CV в `localStorage`.
 - `AgentSelector` + `useAgentSelection` — агент → модели (из `GET /api/agents`), выбор в `localStorage`.
+- Галочка «Проверить изменения перед генерацией PDF» (по умолчанию вкл., `localStorage`) → `review` в POST.
 - `AdaptButton` — POST `/api/jobs`; неактивна при пустой вакансии, невалидном CV и во время обработки.
+- `CvReviewPanel` (lazy-чанк с CodeMirror) — при `AwaitingReview`: diff базового и предложенного CV в стиле Git
+  (`@codemirror/merge`): «Построчно» (unified, кнопки принять/откатить фрагмент) или «Рядом» (split, база read-only,
+  стрелка отката), подсветка изменённых слов, счётчик `+N −M`, переход между изменениями. Правая сторона
+  редактируется; черновик — в `sessionStorage` по id задачи. «Подтвердить и собрать PDF» — `POST /approve`
+  (неактивна при некорректном JSON), «Сбросить правки» — назад к предложенному CV. Поллинг задачи на время ревью
+  останавливается.
 - `JobProgress` — шаги пайплайна, их статус, время и последнее сообщение (поллинг раз в 1 с; id задачи в
   `sessionStorage`, поэтому перезагрузка страницы продолжает показывать прогресс).
 - `ErrorPanel` — при `Failed` или `400` показывает шаг, сообщение и раскрываемые детали; кнопка снова активна.
