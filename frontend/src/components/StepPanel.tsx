@@ -10,7 +10,20 @@ interface Props {
   children?: ReactNode
 }
 
-/** Header of a step tab: name, status, duration and the latest progress message, then the step's own content. */
+const downloadLabels: Record<string, string> = {
+  json: 'Скачать CV (JSON)',
+  tex: 'Скачать LaTeX',
+  pdf: 'Скачать PDF',
+}
+
+function downloadLabel(fileName: string) {
+  return downloadLabels[fileName.split('.').at(-1)?.toLowerCase() ?? ''] ?? 'Скачать'
+}
+
+/**
+ * Header of a step tab: name, status, duration, the step's result for download and the latest progress message,
+ * then the step's own content.
+ */
 export function StepPanel({ step, now, children }: Props) {
   const duration = formatDuration(step.startedAt, step.finishedAt, now)
   return (
@@ -19,6 +32,12 @@ export function StepPanel({ step, now, children }: Props) {
         <h2>{stepLabel(step.name)}</h2>
         <span className={`badge status-${step.status.toLowerCase()}`}>{stepIcons[step.status].label}</span>
         {duration && <span className="hint">{duration}</span>}
+        {step.artifactUrl && step.artifactFileName && (
+          // The server sends the file as an attachment; `download` keeps the browser on the page meanwhile.
+          <a className="button secondary" href={step.artifactUrl} download={step.artifactFileName} title={step.artifactFileName}>
+            {downloadLabel(step.artifactFileName)}
+          </a>
+        )}
       </div>
       {step.message && <p className="step-message">{step.message}</p>}
       {children}

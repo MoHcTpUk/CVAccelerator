@@ -15,6 +15,7 @@ public static class JobsEndpoints
     public const string QueueFullDetail = "Очередь задач переполнена";
     public const string JobNotFoundDetail = "Задача не найдена";
     public const string JobInProgressDetail = "Задача ещё выполняется";
+    public const string StepArtifactNotFoundDetail = "Результат шага недоступен";
     public const string NotAwaitingReviewDetail = "Задача не ожидает проверки";
     public const string ApprovedMessage = "Подтверждено";
     public const string ApprovedWithEditsMessage = "Подтверждено с правками";
@@ -25,12 +26,15 @@ public static class JobsEndpoints
 
     public static string ReviewPath(JobId id) => $"/api/jobs/{id}/review";
 
+    public static string StepArtifactPath(JobId id, string step) => $"/api/jobs/{id}/steps/{Uri.EscapeDataString(step)}/artifact";
+
     public static RouteGroupBuilder MapJobsEndpoints(this RouteGroupBuilder api)
     {
         var jobs = api.MapGroup("/jobs");
         jobs.MapPost("/", CreateAsync);
         jobs.MapGet("/{id}", GetAsync);
         jobs.MapGet("/{id}/pdf", GetPdfAsync);
+        jobs.MapGet("/{id}/steps/{step}/artifact", GetStepArtifactAsync);
         jobs.MapGet("/{id}/review", GetReviewAsync);
         jobs.MapPost("/{id}/approve", ApproveAsync);
         return api;
@@ -134,7 +138,25 @@ public static class JobsEndpoints
         var disposition = new ContentDispositionHeaderValue(asAttachment ? "attachment" : "inline");
         disposition.SetHttpFileName(job.PdfFileName ?? "cv.pdf");
 
-        return new PdfResult(pdf, disposition.ToString());
+        return new FileWithDispositionResult(pdf, "application/pdf", disposition.ToString());
+    }
+
+    private static async Task<IResult> GetStepArtifactAsync(string id, string step, IJobStore store, CancellationToken ct)
+    {
+        var job = JobId.TryParse(id, out var jobId) ? await store.GetAsync(jobId, ct).ConfigureAwait(false) : null;
+        if (job is null)
+            return NotFound();
+
+        // Only steps shown to the user offer a download (a skipped review step saves a result too).
+        var artifact = job.Steps.Any(s => s.Name == step && s.ArtifactFileName is not null)
+            ? await store.GetStepArtifactAsync(jobId, step, ct).ConfigureAwait(false)
+            : null;
+        if (artifact is null)
+            return TypedResults.Problem(statusCode: StatusCodes.Status404NotFound, detail: StepArtifactNotFoundDetail);
+
+        var disposition = new ContentDispositionHeaderValue("attachment");
+        disposition.SetHttpFileName(artifact.FileName);
+        return new FileWithDispositionResult(artifact.Content, artifact.ContentType, disposition.ToString());
     }
 
     private static async Task<IResult> GetReviewAsync(string id, IJobStore store, CancellationToken ct)
@@ -224,13 +246,13 @@ public static class JobsEndpoints
     private static IResult NotFound() =>
         TypedResults.Problem(statusCode: StatusCodes.Status404NotFound, detail: JobNotFoundDetail);
 
-    /// <summary>PDF with an explicit Content-Disposition (inline or attachment, with <c>filename*</c> for Unicode).</summary>
-    private sealed class PdfResult(byte[] pdf, string contentDisposition) : IResult
+    /// <summary>File with an explicit Content-Disposition (inline or attachment, with <c>filename*</c> for Unicode).</summary>
+    private sealed class FileWithDispositionResult(byte[] content, string contentType, string contentDisposition) : IResult
     {
         public Task ExecuteAsync(HttpContext httpContext)
         {
             httpContext.Response.Headers.ContentDisposition = contentDisposition;
-            return TypedResults.File(pdf, "application/pdf").ExecuteAsync(httpContext);
+            return TypedResults.File(content, contentType).ExecuteAsync(httpContext);
         }
     }
 }

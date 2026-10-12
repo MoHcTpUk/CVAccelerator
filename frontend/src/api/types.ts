@@ -3,7 +3,11 @@ export type StepStatus = 'Pending' | 'Running' | 'Succeeded' | 'Failed';
 export interface AgentDto { id: string; displayName: string; models: string[] }
 export interface CreateJobRequest { vacancyText: string; baseCv: unknown; agentId: string; modelId: string; review?: boolean }
 export interface CreateJobResponse { jobId: string }
-export interface JobStepDto { name: string; status: StepStatus; startedAt: string | null; finishedAt: string | null; message: string | null }
+export interface JobStepDto {
+  name: string; status: StepStatus; startedAt: string | null; finishedAt: string | null; message: string | null;
+  /** Set once the step succeeded and saved its result (CV JSON, LaTeX source or PDF). */
+  artifactUrl: string | null; artifactFileName: string | null;
+}
 export interface JobErrorDto { step: string; message: string; details: string | null }
 export interface JobDto {
   id: string; status: JobStatus; agentId: string; modelId: string;

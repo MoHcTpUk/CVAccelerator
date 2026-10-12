@@ -1,3 +1,5 @@
+using System.Text;
+using CvAccelerator.Core.Cv;
 using CvAccelerator.Core.Jobs;
 using CvAccelerator.Core.Pipeline;
 using CvAccelerator.Core.Workspaces;
@@ -81,9 +83,14 @@ public sealed partial class JobProcessor(
                 WorkDir = workspace.Directory,
                 Progress = new SyncProgress<StepProgress>(p => ApplyProgress(id, p)),
                 ResumeAfterStep = resumeAfter,
+                StepSucceeded = (step, artifacts, _) => SaveStepArtifactAsync(id, step.Name, step.Writes, artifacts),
             };
             if (approvedCv is not null)
+            {
                 context.Artifacts.Set(ArtifactKeys.AdaptedCv, approvedCv);
+                // The checkpoint is skipped on resume: its result is the approved CV.
+                await SaveStepArtifactAsync(id, resumeAfter!, [ArtifactKeys.AdaptedCv], context.Artifacts).ConfigureAwait(false);
+            }
 
             var result = await pipelineRunner.RunAsync(context, ct).ConfigureAwait(false);
 
@@ -165,6 +172,42 @@ public sealed partial class JobProcessor(
         }
     }
 
+    /// <summary>
+    /// Saves the last of <paramref name="writes"/> that has a file format as the step's downloadable result.
+    /// Never throws: a missing download must not fail the job.
+    /// </summary>
+    private async Task SaveStepArtifactAsync(JobId id, string step, IEnumerable<ArtifactKey> writes, ArtifactBag artifacts)
+    {
+        try
+        {
+            artifacts.TryGet(ArtifactKeys.AdaptedCv, out var cv);
+            var artifact = writes.Select(key => CreateArtifact(key, artifacts, cv)).LastOrDefault(a => a is not null);
+            if (artifact is null)
+                return;
+
+            await store.SaveStepArtifactAsync(id, step, artifact, CancellationToken.None).ConfigureAwait(false);
+            await store.UpdateAsync(
+                id,
+                s => s with { Steps = [.. s.Steps.Select(x => x.Name == step ? x with { ArtifactFileName = artifact.FileName } : x)] },
+                CancellationToken.None).ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            LogStepArtifactFailed(step, ex);
+        }
+    }
+
+    private StepArtifact? CreateArtifact(ArtifactKey key, ArtifactBag artifacts, CvDocument? cv)
+    {
+        if (key == ArtifactKeys.AdaptedCv && artifacts.TryGet(ArtifactKeys.AdaptedCv, out var adapted))
+            return new StepArtifact(fileNameBuilder.Build(adapted, ".json"), "application/json", Encoding.UTF8.GetBytes(CvJson.Serialize(adapted)));
+        if (key == ArtifactKeys.Latex && artifacts.TryGet(ArtifactKeys.Latex, out var latex))
+            return new StepArtifact(fileNameBuilder.Build(cv, ".tex"), "application/x-tex", Encoding.UTF8.GetBytes(latex.Source));
+        if (key == ArtifactKeys.Pdf && artifacts.TryGet(ArtifactKeys.Pdf, out var pdf))
+            return new StepArtifact(fileNameBuilder.Build(cv, ".pdf"), "application/pdf", pdf);
+        return null;
+    }
+
     private void ApplyProgress(JobId id, StepProgress progress)
     {
         try
@@ -198,6 +241,9 @@ public sealed partial class JobProcessor(
 
     [LoggerMessage(Level = LogLevel.Error, Message = "Job processing failed outside the pipeline")]
     private partial void LogJobCrashed(Exception exception);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Failed to save the result of step {Step}")]
+    private partial void LogStepArtifactFailed(string step, Exception exception);
 
     [LoggerMessage(Level = LogLevel.Error, Message = "Failed to update the job state")]
     private partial void LogStoreUpdateFailed(Exception exception);

@@ -89,6 +89,8 @@ public sealed partial class PipelineRunner : IPipelineRunner
             }
 
             LogStepCompleted(step.Name, stopwatch.ElapsedMilliseconds);
+            if (context.StepSucceeded is { } stepSucceeded)
+                await stepSucceeded(step, context.Artifacts, cancellationToken).ConfigureAwait(false);
             context.Progress.Report(
                 new StepProgress(step.Name, StepState.Succeeded, Elapsed: stopwatch.Elapsed));
         }

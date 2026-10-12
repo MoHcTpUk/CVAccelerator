@@ -19,6 +19,9 @@ public sealed class PipelineContext
     /// <summary>When set, steps up to and including this checkpoint are skipped (their artifacts are pre-set).</summary>
     public string? ResumeAfterStep { get; init; }
 
+    /// <summary>Called after a step succeeds (not after a pause), before its success is reported.</summary>
+    public Func<IPipelineStep, ArtifactBag, CancellationToken, Task>? StepSucceeded { get; init; }
+
     /// <summary>Set by <see cref="RequestPause"/>: the step progress message shown while the pipeline is paused.</summary>
     public string? PauseMessage { get; private set; }
 

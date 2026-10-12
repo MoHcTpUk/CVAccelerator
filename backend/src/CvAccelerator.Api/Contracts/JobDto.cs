@@ -9,7 +9,9 @@ public sealed record JobStepDto(
     JobStepStatus Status,
     DateTime? StartedAt,
     DateTime? FinishedAt,
-    string? Message);
+    string? Message,
+    string? ArtifactUrl,
+    string? ArtifactFileName);
 
 public sealed record JobErrorDto(string Step, string Message, string? Details);
 
@@ -44,7 +46,14 @@ public sealed record JobDto(
             job.StartedAt?.UtcDateTime,
             job.FinishedAt?.UtcDateTime,
             job.CurrentStep,
-            [.. job.Steps.Select(s => new JobStepDto(s.Name, s.Status, s.StartedAt?.UtcDateTime, s.FinishedAt?.UtcDateTime, s.Message))],
+            [.. job.Steps.Select(s => new JobStepDto(
+                s.Name,
+                s.Status,
+                s.StartedAt?.UtcDateTime,
+                s.FinishedAt?.UtcDateTime,
+                s.Message,
+                s.ArtifactFileName is null ? null : JobsEndpoints.StepArtifactPath(job.Id, s.Name),
+                s.ArtifactFileName))],
             job.Error is { } error ? From(error) : null,
             succeeded ? JobsEndpoints.PdfPath(job.Id) : null,
             succeeded ? job.PdfFileName : null,

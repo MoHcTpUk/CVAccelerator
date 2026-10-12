@@ -27,4 +27,9 @@ public interface IJobStore
     Task SaveApprovedCvAsync(JobId id, CvDocument cv, CancellationToken ct = default);
 
     Task<CvDocument?> GetApprovedCvAsync(JobId id, CancellationToken ct = default);
+
+    /// <summary>Result of a succeeded step; replaces an earlier one of the same step.</summary>
+    Task SaveStepArtifactAsync(JobId id, string step, StepArtifact artifact, CancellationToken ct = default);
+
+    Task<StepArtifact?> GetStepArtifactAsync(JobId id, string step, CancellationToken ct = default);
 }

@@ -26,7 +26,11 @@ public sealed record JobStepSnapshot(
     JobStepStatus Status,
     DateTimeOffset? StartedAt,
     DateTimeOffset? FinishedAt,
-    string? Message);
+    string? Message)
+{
+    /// <summary>Set once the step's result is saved (<see cref="IJobStore.SaveStepArtifactAsync"/>).</summary>
+    public string? ArtifactFileName { get; init; }
+}
 
 /// <summary>Immutable job state. Job status transitions are made by the job processor, not by <see cref="Apply"/>.</summary>
 public sealed record JobSnapshot

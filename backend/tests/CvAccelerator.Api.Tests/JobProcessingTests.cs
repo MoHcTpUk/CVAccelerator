@@ -213,6 +213,74 @@ public sealed class JobProcessingTests
     }
 
     [Fact]
+    public async Task StepArtifacts_DownloadableFromEachStep()
+    {
+        Tectonic.SkipIfMissing();
+        await using var factory = new ApiFactory(new FakeLlmClient(_ => TestData.CvFor("Northwind Health")));
+        using var client = factory.CreateClient();
+
+        var id = await client.CreateJobAsync(TestData.Body(review: true));
+        var awaiting = await client.WaitForAsync(id, j => j.Status != JobStatus.Queued && j.Status != JobStatus.Running);
+        awaiting.Status.ShouldBe(JobStatus.AwaitingReview, awaiting.Error?.Message);
+        awaiting.Steps.Select(s => s.ArtifactUrl).ShouldBe([$"/api/jobs/{id}/steps/adapt/artifact", null, null, null]);
+
+        await client.PostAsJsonAsync($"/api/jobs/{id}/approve", new JsonObject { ["cv"] = TestData.CvFor("Fabrikam") }, Ct);
+        var job = await client.WaitFinishedAsync(id);
+        job.Status.ShouldBe(JobStatus.Succeeded, job.Error?.Message);
+
+        async Task<(HttpResponseMessage Response, JobStepDto Step)> DownloadAsync(string name)
+        {
+            var step = job.Steps.Single(s => s.Name == name);
+            var response = await client.GetAsync(step.ArtifactUrl, Ct);
+            response.StatusCode.ShouldBe(HttpStatusCode.OK);
+            response.Content.Headers.ContentDisposition!.DispositionType.ShouldBe("attachment");
+            response.Content.Headers.ContentDisposition.FileNameStar.ShouldBe(step.ArtifactFileName);
+            return (response, step);
+        }
+
+        var (adapted, adaptStep) = await DownloadAsync("adapt");
+        adaptStep.ArtifactFileName!.ShouldMatch(@"^cv-northwind-health-\d{4}-\d{2}-\d{2}\.json$");
+        adapted.Content.Headers.ContentType!.MediaType.ShouldBe("application/json");
+        (await adapted.Content.ReadAsStringAsync(Ct)).ShouldBe(TestData.CvFor("Northwind Health"));
+
+        var (approved, reviewStep) = await DownloadAsync("review");
+        reviewStep.ArtifactFileName!.ShouldStartWith("cv-fabrikam-");
+        (await approved.Content.ReadAsStringAsync(Ct)).ShouldBe(TestData.CvFor("Fabrikam"));
+
+        var (latex, latexStep) = await DownloadAsync("render-latex");
+        latexStep.ArtifactFileName!.ShouldEndWith(".tex");
+        (await latex.Content.ReadAsStringAsync(Ct)).ShouldContain(@"\documentclass");
+
+        var (pdf, pdfStep) = await DownloadAsync("export-pdf");
+        pdfStep.ArtifactFileName.ShouldBe(job.FileName);
+        pdf.Content.Headers.ContentType!.MediaType.ShouldBe("application/pdf");
+        using (var document = PdfDocument.Open(await pdf.Content.ReadAsByteArrayAsync(Ct)))
+            document.NumberOfPages.ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task StepArtifact_OfFailedOrHiddenStep_Is404()
+    {
+        await using var factory = new ApiFactory(new FakeLlmClient(_ => "{not json"));
+        using var client = factory.CreateClient();
+
+        var id = await client.CreateJobAsync();
+        var job = await client.WaitFinishedAsync(id);
+        job.Status.ShouldBe(JobStatus.Failed);
+        job.Steps.ShouldAllBe(s => s.ArtifactUrl == null && s.ArtifactFileName == null);
+
+        foreach (var step in new[] { "adapt", "review", "unknown" })
+        {
+            var response = await client.GetAsync($"/api/jobs/{id}/steps/{step}/artifact", Ct);
+            response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
+            (await response.ReadProblemAsync()).Detail.ShouldBe(JobsEndpoints.StepArtifactNotFoundDetail);
+        }
+
+        (await client.GetAsync($"/api/jobs/{Guid.NewGuid():N}/steps/adapt/artifact", Ct)).StatusCode
+            .ShouldBe(HttpStatusCode.NotFound);
+    }
+
+    [Fact]
     public async Task Review_InvalidApprovedCv_Is400_AndJobKeepsWaiting()
     {
         await using var factory = new ApiFactory(new FakeLlmClient(_ => TestData.CvFor("Northwind Health")));

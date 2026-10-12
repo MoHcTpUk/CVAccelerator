@@ -4,16 +4,22 @@ using CvAccelerator.Core.Cv;
 
 namespace CvAccelerator.Infrastructure.Jobs;
 
-/// <summary>Builds "cv-&lt;company slug&gt;-&lt;yyyy-MM-dd&gt;.pdf" (local date), or "cv-&lt;date&gt;.pdf" without a company.</summary>
+/// <summary>
+/// Builds "cv-&lt;company slug&gt;-&lt;yyyy-MM-dd&gt;.pdf" (local date), or "cv-&lt;date&gt;.pdf" without a company;
+/// other step results get the same name with their own extension.
+/// </summary>
 public sealed class PdfFileNameBuilder(TimeProvider timeProvider)
 {
     public const int MaxSlugLength = 40;
 
-    public string Build(CvDocument? cv)
+    public string Build(CvDocument? cv) => Build(cv, ".pdf");
+
+    /// <param name="extension">With the leading dot, e.g. ".tex".</param>
+    public string Build(CvDocument? cv, string extension)
     {
         var date = timeProvider.GetLocalNow().ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
         var slug = Slugify(cv?.Meta?.TargetCompany);
-        return slug.Length == 0 ? $"cv-{date}.pdf" : $"cv-{slug}-{date}.pdf";
+        return slug.Length == 0 ? $"cv-{date}{extension}" : $"cv-{slug}-{date}{extension}";
     }
 
     /// <summary>Lower case; Unicode letters and digits kept, everything else → "-", collapsed and trimmed; ≤ 40 chars.</summary>

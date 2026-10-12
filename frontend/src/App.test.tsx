@@ -7,14 +7,19 @@ import { agents, callsTo, jsonResponse, makeJob, mockFetch, problemResponse, ren
 
 const healthy = { status: 'Healthy', checks: [{ name: 'orca', status: 'Healthy', description: 'Orca 1.4.221', durationMs: 5 }] }
 
+const artifact = (step: string, extension: string) => ({
+  artifactUrl: `/api/jobs/job1/steps/${step}/artifact`,
+  artifactFileName: `cv-northwind-health-2026-10-12.${extension}`,
+})
+
 const running = makeJob({
   status: 'Running',
   startedAt: '2026-10-12T10:00:01Z',
   currentStep: 'adapt',
   steps: [
-    { name: 'adapt', status: 'Running', startedAt: '2026-10-12T10:00:01Z', finishedAt: null, message: 'Агент запущен' },
-    { name: 'render-latex', status: 'Pending', startedAt: null, finishedAt: null, message: null },
-    { name: 'export-pdf', status: 'Pending', startedAt: null, finishedAt: null, message: null },
+    { name: 'adapt', status: 'Running', startedAt: '2026-10-12T10:00:01Z', finishedAt: null, message: 'Агент запущен', artifactUrl: null, artifactFileName: null },
+    { name: 'render-latex', status: 'Pending', startedAt: null, finishedAt: null, message: null, artifactUrl: null, artifactFileName: null },
+    { name: 'export-pdf', status: 'Pending', startedAt: null, finishedAt: null, message: null, artifactUrl: null, artifactFileName: null },
   ],
 })
 
@@ -23,9 +28,9 @@ const succeeded = makeJob({
   startedAt: '2026-10-12T10:00:01Z',
   finishedAt: '2026-10-12T10:02:00Z',
   steps: [
-    { name: 'adapt', status: 'Succeeded', startedAt: '2026-10-12T10:00:01Z', finishedAt: '2026-10-12T10:01:58Z', message: 'Агент работает: 1 мин' },
-    { name: 'render-latex', status: 'Succeeded', startedAt: '2026-10-12T10:01:58Z', finishedAt: '2026-10-12T10:01:58.1Z', message: null },
-    { name: 'export-pdf', status: 'Succeeded', startedAt: '2026-10-12T10:01:58.1Z', finishedAt: '2026-10-12T10:02:00Z', message: 'Готово: 1 стр.' },
+    { name: 'adapt', status: 'Succeeded', startedAt: '2026-10-12T10:00:01Z', finishedAt: '2026-10-12T10:01:58Z', message: 'Агент работает: 1 мин', ...artifact('adapt', 'json') },
+    { name: 'render-latex', status: 'Succeeded', startedAt: '2026-10-12T10:01:58Z', finishedAt: '2026-10-12T10:01:58.1Z', message: null, ...artifact('render-latex', 'tex') },
+    { name: 'export-pdf', status: 'Succeeded', startedAt: '2026-10-12T10:01:58.1Z', finishedAt: '2026-10-12T10:02:00Z', message: 'Готово: 1 стр.', ...artifact('export-pdf', 'pdf') },
   ],
   pdfUrl: '/api/jobs/job1/pdf',
   fileName: 'cv-northwind-health-2026-10-12.pdf',
@@ -106,9 +111,20 @@ describe('App', () => {
     expect(callsTo(fetchMock, 'GET', '/api/jobs/job1/pdf')).toHaveLength(1)
     expect(callsTo(fetchMock, 'GET', '/api/jobs/job1').length).toBeGreaterThanOrEqual(3)
 
+    // Every step offers its own result for download.
     const download = screen.getByRole('link', { name: 'Скачать PDF' })
-    expect(download).toHaveAttribute('href', 'blob:mock-pdf')
+    expect(download).toHaveAttribute('href', '/api/jobs/job1/steps/export-pdf/artifact')
     expect(download).toHaveAttribute('download', 'cv-northwind-health-2026-10-12.pdf')
+    await userEvent.click(tab(/Генерация LaTeX/))
+    expect(screen.getByRole('link', { name: 'Скачать LaTeX' })).toHaveAttribute(
+      'href',
+      '/api/jobs/job1/steps/render-latex/artifact',
+    )
+    await userEvent.click(tab(/Адаптация/))
+    expect(screen.getByRole('link', { name: 'Скачать CV (JSON)' })).toHaveAttribute(
+      'download',
+      'cv-northwind-health-2026-10-12.json',
+    )
     expect(adaptButton()).toBeEnabled()
 
     // Polling stops once the job is finished.
@@ -124,10 +140,10 @@ describe('App', () => {
       currentStep: 'review',
       reviewUrl: '/api/jobs/job1/review',
       steps: [
-        { name: 'adapt', status: 'Succeeded', startedAt: '2026-10-12T10:00:01Z', finishedAt: '2026-10-12T10:00:30Z', message: null },
-        { name: 'review', status: 'Running', startedAt: '2026-10-12T10:00:30Z', finishedAt: null, message: 'Ожидает проверки изменений' },
-        { name: 'render-latex', status: 'Pending', startedAt: null, finishedAt: null, message: null },
-        { name: 'export-pdf', status: 'Pending', startedAt: null, finishedAt: null, message: null },
+        { name: 'adapt', status: 'Succeeded', startedAt: '2026-10-12T10:00:01Z', finishedAt: '2026-10-12T10:00:30Z', message: null, artifactUrl: null, artifactFileName: null },
+        { name: 'review', status: 'Running', startedAt: '2026-10-12T10:00:30Z', finishedAt: null, message: 'Ожидает проверки изменений', artifactUrl: null, artifactFileName: null },
+        { name: 'render-latex', status: 'Pending', startedAt: null, finishedAt: null, message: null, artifactUrl: null, artifactFileName: null },
+        { name: 'export-pdf', status: 'Pending', startedAt: null, finishedAt: null, message: null, artifactUrl: null, artifactFileName: null },
       ],
     })
     let approved = false
@@ -200,7 +216,7 @@ describe('App', () => {
     const failed = makeJob({
       status: 'Failed',
       finishedAt: '2026-10-12T10:00:05Z',
-      steps: [{ name: 'adapt', status: 'Failed', startedAt: '2026-10-12T10:00:01Z', finishedAt: '2026-10-12T10:00:05Z', message: null }],
+      steps: [{ name: 'adapt', status: 'Failed', startedAt: '2026-10-12T10:00:01Z', finishedAt: '2026-10-12T10:00:05Z', message: null, artifactUrl: null, artifactFileName: null }],
       error: { step: 'adapt', message: 'Orca не запущена', details: 'orca status: exit 1' },
     })
     serveBackend([running, failed])

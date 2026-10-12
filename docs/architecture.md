@@ -254,11 +254,12 @@ Modern эталона, плюс кириллица; Latin Modern кирилли�
 | ----- | ----------------------- | -------------------------------------------------------------------------- |
 | GET   | `/api/agents`           | Каталог агентов и моделей                                                  |
 | POST  | `/api/jobs`             | Тело: `{ vacancyText, baseCv (объект или строка с JSON), agentId, modelId, review? (по умолчанию false) }` → `202 { jobId }` + `Location` |
-| GET   | `/api/jobs/{id}`        | `JobDto`: `status` (`Queued/Running/AwaitingReview/Succeeded/Failed`), `currentStep`, `steps[]` (статус, время, последнее сообщение), `error{step, message, details}`, `pdfUrl`, `fileName`, `reviewUrl` (только в `AwaitingReview`) |
+| GET   | `/api/jobs/{id}`        | `JobDto`: `status` (`Queued/Running/AwaitingReview/Succeeded/Failed`), `currentStep`, `steps[]` (статус, время, последнее сообщение, `artifactUrl`/`artifactFileName` — результат шага после успеха), `error{step, message, details}`, `pdfUrl`, `fileName`, `reviewUrl` (только в `AwaitingReview`) |
 | GET   | `/api/jobs/{id}/review` | `{ baseCv, proposedCv }` — строки, сериализованные одинаково (`CvJson.Serialize`), чтобы построчный diff показывал только смысловые изменения; `409` вне `AwaitingReview` |
 | POST  | `/api/jobs/{id}/approve`| Тело: `{ cv (объект или строка с JSON) }` → `202`; задача снова в очереди и продолжает с `render-latex`. `400` — некорректное CV (задача ждёт дальше), `409` — задача не ожидает проверки, `503` — очередь полна (задача остаётся в `AwaitingReview`) |
 | GET   | `/api/jobs/{id}/events` | SSE — **не реализовано в этой итерации** (поллинг `GET /api/jobs/{id}`)   |
 | GET   | `/api/jobs/{id}/pdf`    | `application/pdf` (inline; `?download=1` → attachment), имя `cv-<company>-<date>.pdf` |
+| GET   | `/api/jobs/{id}/steps/{step}/artifact` | Результат шага (attachment): `adapt`/`review` — CV `.json`, `render-latex` — `.tex`, `export-pdf` — `.pdf`; имя `cv-<company>-<date>.<ext>`. `404`, пока шаг не сохранил результат (не выполнен, упал или скрыт) |
 | GET   | `/health`               | `{ status, checks: [{ name: orca/tectonic, status, description, durationMs }] }`; 503 при Unhealthy |
 
 - Задачи: `IJobQueue` (`ChannelJobQueue`, bounded `Channel<JobId>`, `Jobs:QueueCapacity`) + `JobProcessor :
@@ -308,7 +309,8 @@ Modern эталона, плюс кириллица; Latin Modern кирилли�
   `sessionStorage`, поэтому перезагрузка страницы продолжает показывать прогресс).
 - `ErrorPanel` — при `Failed` или `400` показывает шаг, сообщение и раскрываемые детали; кнопка снова активна.
 - `HealthBanner` — поллинг `/health` раз в 30 с, баннер с Unhealthy-проверками («orca: Orca не запущена…»).
-- `PdfPreview` — `<iframe>` на blob URL (`/api/jobs/{id}/pdf`); `DownloadButton` — `cv-<company>-<date>.pdf`.
+- `PdfPreview` — `<iframe>` на blob URL (`/api/jobs/{id}/pdf`).
+- `StepPanel` — в шапке каждого шага ссылка «Скачать …» на `artifactUrl` шага (CV JSON, LaTeX, PDF).
 
 Данные — TanStack Query; API-клиент в `src/api/`. В dev — proxy Vite (`:5173`) на backend (`:5080`); в prod сборка
 кладётся в `wwwroot` API (один процесс, SPA fallback) — или позже отдельным nginx-контейнером.

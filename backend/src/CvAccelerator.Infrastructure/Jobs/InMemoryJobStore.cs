@@ -79,6 +79,17 @@ public sealed class InMemoryJobStore(IOptions<JobsOptions> options, TimeProvider
     public Task<CvDocument?> GetApprovedCvAsync(JobId id, CancellationToken ct = default) =>
         Task.FromResult(TryGetLive(id)?.ApprovedCv);
 
+    public Task SaveStepArtifactAsync(JobId id, string step, StepArtifact artifact, CancellationToken ct = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(step);
+        ArgumentNullException.ThrowIfNull(artifact);
+        GetLive(id).StepArtifacts[step] = artifact;
+        return Task.CompletedTask;
+    }
+
+    public Task<StepArtifact?> GetStepArtifactAsync(JobId id, string step, CancellationToken ct = default) =>
+        Task.FromResult(TryGetLive(id)?.StepArtifacts.GetValueOrDefault(step));
+
     /// <summary>Removes finished jobs whose TTL has elapsed. Returns the number of removed jobs.</summary>
     public int EvictExpired()
     {
@@ -120,5 +131,7 @@ public sealed class InMemoryJobStore(IOptions<JobsOptions> options, TimeProvider
         public volatile CvDocument? ApprovedCv;
 
         public AdaptationRequest Request { get; } = request;
+
+        public ConcurrentDictionary<string, StepArtifact> StepArtifacts { get; } = new(StringComparer.Ordinal);
     }
 }

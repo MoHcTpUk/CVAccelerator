@@ -4,7 +4,6 @@ import type { JobStepDto } from './api/types'
 import { AdaptButton } from './components/AdaptButton'
 import { AgentSelector } from './components/AgentSelector'
 import { BASE_CV_STORAGE_KEY, BaseCvInput } from './components/BaseCvInput'
-import { DownloadButton } from './components/DownloadButton'
 import { ErrorPanel } from './components/ErrorPanel'
 import { HealthBanner } from './components/HealthBanner'
 import { PdfPreview } from './components/PdfPreview'
@@ -158,7 +157,6 @@ export default function App() {
             <section className="preview-panel" aria-label="Результат PDF">
               <div className="panel-header">
                 <h3>Предпросмотр</h3>
-                {pdf.blobUrl && <DownloadButton blobUrl={pdf.blobUrl} fileName={current.fileName} />}
               </div>
               {pdf.blobUrl ? <PdfPreview blobUrl={pdf.blobUrl} /> : pdf.isLoading && <div className="hint">Загрузка PDF…</div>}
             </section>
