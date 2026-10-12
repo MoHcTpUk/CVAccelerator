@@ -1,17 +1,20 @@
 :root {
-  --bg: #f5f6f8;
-  --surface: #ffffff;
-  --border: #d9dde3;
-  --text: #1f2328;
-  --muted: #656d76;
-  --accent: #2f5bd3;
-  --accent-hover: #2449ad;
-  --ok: #1a7f37;
-  --running: #9a6700;
-  --error: #c62828;
-  --error-bg: #fdecea;
-  --warn-bg: #fff4d6;
-  --warn-border: #e5c26a;
+  --bg: #0d1117;
+  --surface: #161b22;
+  --border: #30363d;
+  --text: #e6edf3;
+  --muted: #8b949e;
+  --accent: #2f6feb;
+  --accent-hover: #4a83f0;
+  --accent-text: #58a6ff;
+  --ok: #3fb950;
+  --running: #d29922;
+  --error: #f85149;
+  --error-bg: #2d1517;
+  --warn-bg: #2b2111;
+  --warn-border: #9e6a03;
+
+  color-scheme: dark;
 
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   font-size: 15px;
@@ -357,7 +360,7 @@ textarea[aria-invalid='true'] {
   min-height: 600px;
   border: 1px solid var(--border);
   border-radius: 6px;
-  background: #fff;
+  background: var(--surface);
 }
 
 .checkbox {
@@ -369,7 +372,7 @@ textarea[aria-invalid='true'] {
 }
 
 .status-awaitingreview {
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 .review-panel {
@@ -462,22 +465,22 @@ textarea[aria-invalid='true'] {
 /* Git-like colors: whole changed lines tinted, changed words stronger. */
 .diff-host .cm-changedLine,
 .diff-host .cm-merge-b .cm-changedLine {
-  background: rgba(26, 127, 55, 0.12);
+  background: rgba(63, 185, 80, 0.15);
 }
 
 .diff-host .cm-merge-a .cm-changedLine,
 .diff-host .cm-deletedChunk {
-  background: rgba(198, 40, 40, 0.1);
+  background: rgba(248, 81, 73, 0.15);
 }
 
 .diff-host .cm-changedText,
 .diff-host .cm-merge-b .cm-changedText {
-  background: rgba(26, 127, 55, 0.3);
+  background: rgba(63, 185, 80, 0.35);
 }
 
 .diff-host .cm-merge-a .cm-changedText,
 .diff-host .cm-deletedChunk .cm-deletedText {
-  background: rgba(198, 40, 40, 0.28);
+  background: rgba(248, 81, 73, 0.35);
 }
 
 .diff-host .cm-changeGutter {

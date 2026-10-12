@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { defaultKeymap, history, historyKeymap } from '@codemirror/commands'
 import { json } from '@codemirror/lang-json'
-import { bracketMatching, defaultHighlightStyle, syntaxHighlighting } from '@codemirror/language'
+import { bracketMatching, HighlightStyle, syntaxHighlighting } from '@codemirror/language'
 import { goToNextChunk, goToPreviousChunk, MergeView, unifiedMergeView } from '@codemirror/merge'
 import { EditorState } from '@codemirror/state'
 import { drawSelection, EditorView, highlightActiveLine, keymap, lineNumbers } from '@codemirror/view'
+import { tags } from '@lezer/highlight'
 
 export type DiffMode = 'unified' | 'split'
 
@@ -17,7 +18,32 @@ interface Props {
   onChange: (text: string) => void
 }
 
+const darkTheme = EditorView.theme(
+  {
+    '&': { color: 'var(--text)', backgroundColor: 'var(--surface)' },
+    '.cm-content': { caretColor: 'var(--text)' },
+    '.cm-cursor, .cm-dropCursor': { borderLeftColor: 'var(--text)' },
+    '&.cm-focused .cm-selectionBackground, .cm-selectionBackground, .cm-content ::selection': {
+      backgroundColor: 'rgba(56, 139, 253, 0.3)',
+    },
+    '.cm-activeLine': { backgroundColor: 'rgba(110, 118, 129, 0.1)' },
+    '.cm-gutters': { backgroundColor: 'var(--surface)', color: 'var(--muted)', borderRight: '1px solid var(--border)' },
+    '.cm-activeLineGutter': { backgroundColor: 'rgba(110, 118, 129, 0.1)', color: 'var(--text)' },
+    '&.cm-focused .cm-matchingBracket': { backgroundColor: 'rgba(63, 185, 80, 0.25)' },
+  },
+  { dark: true },
+)
+
+const darkHighlight = HighlightStyle.define([
+  { tag: tags.propertyName, color: '#7ee787' },
+  { tag: tags.string, color: '#a5d6ff' },
+  { tag: tags.number, color: '#79c0ff' },
+  { tag: [tags.bool, tags.null], color: '#ff7b72' },
+  { tag: tags.punctuation, color: '#8b949e' },
+])
+
 const editorExtensions = [
+  darkTheme,
   lineNumbers(),
   drawSelection(),
   highlightActiveLine(),
@@ -25,7 +51,7 @@ const editorExtensions = [
   bracketMatching(),
   keymap.of([...defaultKeymap, ...historyKeymap]),
   json(),
-  syntaxHighlighting(defaultHighlightStyle, { fallback: true }),
+  syntaxHighlighting(darkHighlight),
   EditorView.lineWrapping,
 ]
 
