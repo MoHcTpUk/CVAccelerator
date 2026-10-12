@@ -16,7 +16,7 @@
 %
 % Created by Trey Hunner and modified by www.LaTeXTemplates.com
 %
-% Modified for CV Accelerator: A4 paper, XeTeX + fontspec (Latin Modern from the
+% Modified for CV Accelerator: A4 paper, XeTeX + fontspec (CMU Serif from the
 % Tectonic bundle), real spaces in the PDF text layer, no hyphenation, ragged-right
 % text, fractional font size and all layout parameters set from the document
 % (cv.tex.scriban), ATS-friendly skills and job commands.
@@ -34,10 +34,10 @@
 %	FONT AND TEXT LAYER (ATS: extractable text with real spaces, no hyphenation)
 %----------------------------------------------------------------------------------------
 
-% Latin Modern by file name from the Tectonic bundle: deterministic, no system fonts
+% CMU Serif (Computer Modern Unicode) by file name from the Tectonic bundle: deterministic, no system fonts.
+% Same design as Latin Modern, but also covers Cyrillic (Latin Modern has no Cyrillic glyphs).
 \RequirePackage{fontspec}
-\setmainfont{lmroman10}[Extension=.otf, UprightFont=*-regular, BoldFont=*-bold,
-                        ItalicFont=*-italic, BoldItalicFont=*-bolditalic]
+\setmainfont{cmunrm}[Extension=.otf, BoldFont=cmunbx, ItalicFont=cmunti, BoldItalicFont=cmunbi]
 
 \XeTeXinterwordspaceshaping=2 % Emit real space glyphs between words
 \frenchspacing

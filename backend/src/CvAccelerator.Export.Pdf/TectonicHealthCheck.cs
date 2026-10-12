@@ -1,3 +1,4 @@
+using System.Globalization;
 using CvAccelerator.Core.Processes;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Options;
@@ -21,15 +22,15 @@ public sealed class TectonicHealthCheck(IProcessRunner processRunner, IOptions<T
                 return HealthCheckResult.Healthy(result.StandardOutput.Trim());
 
             return HealthCheckResult.Unhealthy(
-                $"Tectonic '{path}': exit code {result.ExitCode}. {result.StandardError.Trim()}".TrimEnd());
+                $"Tectonic '{path}' завершился с кодом {result.ExitCode}. {result.StandardError.Trim()}".TrimEnd());
         }
         catch (ProcessStartException ex)
         {
-            return HealthCheckResult.Unhealthy($"Tectonic '{path}' not found or cannot be started.", ex);
+            return HealthCheckResult.Unhealthy($"Tectonic не найден: '{path}'. Установите Tectonic или проверьте Latex:Tectonic:ExecutablePath.", ex);
         }
         catch (ProcessTimeoutException ex)
         {
-            return HealthCheckResult.Unhealthy($"Tectonic '{path}' did not answer within {Timeout.TotalSeconds:0} s.", ex);
+            return HealthCheckResult.Unhealthy(string.Create(CultureInfo.InvariantCulture, $"Tectonic '{path}' не ответил за {Timeout.TotalSeconds:0} с."), ex);
         }
     }
 }

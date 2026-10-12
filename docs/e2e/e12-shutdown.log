@@ -1,0 +1,9 @@
+# E12: SIGINT (= Ctrl+C) во время шага adapt, job 992bdc08a59240bf937459ba35982f35
+[14:59:53 INF] Job started: agent claude-code, model claude-sonnet-5-5
+[14:59:53 INF] HTTP POST /api/jobs responded 202 in 11.7073 ms
+[14:59:53 INF] Prompt adapt-cv v2 built for agent claude-code, model claude-sonnet-5-5
+[14:59:56 INF] Orca worker ready: run run_a9c20572a435, dispatch ctx_d8ee436bb65b, agent claude, model claude-sonnet-5-5, after 3303 ms
+[15:00:03 INF] Application is shutting down...
+[15:00:06 INF] Orca job finished (including cleanup) in 12833 ms
+[15:00:06 WRN] Step adapt cancelled after 12841 ms
+[15:00:06 WRN] Job failed at step adapt: Выполнение отменено

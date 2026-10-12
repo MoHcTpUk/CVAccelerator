@@ -1,0 +1,184 @@
+# CV Accelerator
+
+Утилита адаптирует базовое CV (JSON Resume) под текст вакансии с помощью LLM-агента (Claude Code через
+Orca CLI) и выдаёт одностраничный PDF A4, рассчитанный на прохождение ATS-фильтров.
+
+```
+React UI ──HTTP──▶ ASP.NET Core API ──▶ очередь задач ──▶ Pipeline
+                                                           ├─ adapt         JSON → JSON (воркер Claude Code через Orca)
+                                                           ├─ render-latex  JSON → LaTeX (Scriban-шаблон)
+                                                           └─ export-pdf    LaTeX → PDF (Tectonic, подгонка под 1 стр. A4)
+```
+
+UI и API в production — один процесс (`out/app`). Задачи хранятся в памяти, прогресс UI получает поллингом.
+Подробности — [docs/architecture.md](docs/architecture.md).
+
+## Требования
+
+| Что | Версия | Зачем |
+|-----|--------|-------|
+| macOS или Linux | — | проверено на macOS |
+| [.NET SDK](https://dotnet.microsoft.com/download) | 10.0.100+ (`global.json`) | backend, `scripts/check-pdf.cs` |
+| [Node.js](https://nodejs.org) | 24+ (npm 11) | сборка frontend |
+| [Tectonic](https://tectonic-typesetting.github.io) | 0.17 | LaTeX → PDF (`brew install tectonic`) |
+| Orca с агентом Claude Code | 1.4.221+ | шаг `adapt`; приложение Orca должно быть запущено |
+| `python3`, `curl`, `git` | — | скрипты |
+
+Без Orca продукт работает в офлайн-режиме (CV без адаптации, см. ниже).
+
+## Разовая настройка
+
+```bash
+# 1. Папка воркеров Orca: ~/.cv-accelerator/orca-workspace (CLAUDE.md роли, deny-правила, jobs/),
+#    git init + регистрация в Orca. Идемпотентно; запускать при запущенной Orca.
+scripts/orca-setup-workspace.sh
+
+# 2. Прогрев кэша Tectonic (первая компиляция скачивает ~42 МБ пакетов и длится ~2 мин).
+#    Приложение тоже прогревает кэш при старте (Latex:Tectonic:WarmUpOnStartup), но первая задача
+#    на холодном кэше может упереться в CompileTimeout (2 мин) — лучше прогреть заранее:
+mkdir -p /tmp/cvacc-warmup && cp templates/latex/default/resume.cls /tmp/cvacc-warmup/ \
+  && printf '\\documentclass{resume}\n\\begin{document}\nwarm-up\n\\end{document}\n' > /tmp/cvacc-warmup/w.tex \
+  && tectonic -X compile /tmp/cvacc-warmup/w.tex && rm -rf /tmp/cvacc-warmup
+```
+
+## Запуск
+
+**Development** — API (`dotnet run`, http://localhost:5080) и Vite (http://localhost:5173, проксирует `/api` и
+`/health`) вместе; Ctrl+C останавливает оба:
+
+```bash
+scripts/dev.sh                                  # откройте http://localhost:5173
+Pipeline__Steps__0=copy-base-cv scripts/dev.sh  # без LLM
+```
+
+**Production** — сборка frontend в `wwwroot` и `dotnet publish` в `out/app`:
+
+```bash
+scripts/build.sh
+cd out/app && ASPNETCORE_URLS=http://localhost:5080 dotnet CvAccelerator.Api.dll   # откройте http://localhost:5080
+```
+
+Запускать нужно **из `out/app`**: content root = текущая папка, иначе не найдутся `appsettings.json` и `wwwroot`
+(ошибка «Agents: the agent catalog is empty»). Шаблоны LaTeX ищутся относительно папки приложения.
+
+## Как пользоваться
+
+1. Вставьте текст вакансии.
+2. Загрузите базовое CV (`.json` в формате [JSON Resume](https://jsonresume.org/schema), пример —
+   [`samples/base-cv.json`](samples/base-cv.json)) или вставьте JSON. Ошибка разбора показывается сразу, CV
+   запоминается в браузере.
+3. Выберите агента и модель, нажмите «Адаптировать». Прогресс шагов обновляется раз в секунду; перезагрузка
+   страницы не прерывает задачу.
+4. Результат — предпросмотр PDF и кнопка «Скачать PDF» (`cv-<компания>-<дата>.pdf`). При ошибке — шаг, сообщение
+   и раскрываемые подробности.
+
+Сквозной сценарий занимает 30–60 с на `claude-sonnet-5-5`/`claude-opus-5-5` и 2–3 мин на
+`claude-haiku-4-5-20251001` (почти всё — работа модели). Пример вакансии — [`samples/vacancy-example.txt`](samples/vacancy-example.txt).
+
+## Конфигурация
+
+`backend/src/CvAccelerator.Api/appsettings.json` (в production — `out/app/appsettings.json`). Любой ключ
+переопределяется переменной окружения: `:` → `__`, элемент массива — индекс (`Pipeline__Steps__0`). Пути
+понимают `~` и относительные пути (от папки приложения).
+
+| Секция | Ключ | По умолчанию | Назначение |
+|--------|------|--------------|------------|
+| `Pipeline` | `Steps` | `["adapt", "render-latex", "export-pdf"]` | шаги по порядку; `copy-base-cv` вместо `adapt` — офлайн |
+| | `RequiredArtifacts` | `["pdf"]` | что цепочка обязана произвести (проверяется при старте) |
+| `Jobs` | `MaxConcurrency` | `1` | одновременно выполняемые задачи (Orca проверена на 2) |
+| | `QueueCapacity` | `100` | очередь; сверх — `503` |
+| | `Ttl` / `CleanupInterval` | `02:00:00` / `00:05:00` | сколько живёт завершённая задача и PDF |
+| `Workspace` | `Root` | `""` → `<temp>/cv-accelerator/jobs` | временные папки задач |
+| | `KeepWorkDirs` | `false` | не удалять папки задач (отладка: промпт, ответ модели, `cv.tex`) |
+| | `OrphanMaxAge` | `1.00:00:00` | при старте удаляются более старые папки |
+| `Latex` | `TemplatesRoot` / `Template` | `templates/latex` / `default` | шаблон CV |
+| `Latex:Tectonic` | `ExecutablePath` | `tectonic` | путь или имя в `PATH` |
+| | `CacheDirectory` | `""` (кэш Tectonic по умолчанию) | `TECTONIC_CACHE_DIR` |
+| | `OnlyCached` | `false` | `--only-cached`: не качать пакеты (нужен прогретый кэш) |
+| | `CompileTimeout` | `00:02:00` | таймаут одной компиляции |
+| | `WarmUpOnStartup` | `true` | прогрев кэша в фоне при старте |
+| `Latex:Fit` | `MaxAttempts` | `10` | предел компиляций при подгонке под 1 страницу (цепочка — 7) |
+| `Agents` | `[]` | Claude Code: `claude-opus-5-5`, `claude-sonnet-5-5`, `claude-haiku-4-5-20251001` | каталог агентов/моделей для UI; `orcaAgentId` — id агента Orca |
+| `Orca` | `ExecutablePath` | `orca` | Orca CLI |
+| | `WorkspacePath` | `~/.cv-accelerator/orca-workspace` | папка воркеров (`scripts/orca-setup-workspace.sh`) |
+| | `WorktreeSelector` | `""` → `path:<WorkspacePath>` | селектор `--worktree` |
+| | `WorkerTimeout` | `00:15:00` | дедлайн работы агента |
+| | `CommandTimeout`, `WorkerStartTimeout`, `WaitSlice`, `IdleRecheckSlice`, `CleanupTimeout` | `1 мин`, `3 мин`, `1 мин`, `10 с`, `30 с` | см. [docs/orca-integration.md §9](docs/orca-integration.md) |
+| | `KeepExchangeDirectories` | `false` | не удалять `jobs/<id>/` в папке воркеров |
+| `Serilog` | `MinimumLevel` | `Information` (`Debug` в Development) | успешные `GET` (поллинг) пишутся на уровне Debug |
+
+Часто нужные переменные: `ASPNETCORE_URLS`, `Orca__ExecutablePath`, `Latex__Tectonic__ExecutablePath`,
+`Latex__Tectonic__CacheDirectory`, `Workspace__Root`, `Jobs__MaxConcurrency`, `Pipeline__Steps__0`.
+
+### Офлайн-режим (без LLM)
+
+```bash
+Pipeline__Steps__0=copy-base-cv scripts/dev.sh
+# или в production:
+cd out/app && Pipeline__Steps__0=copy-base-cv ASPNETCORE_URLS=http://localhost:5080 dotnet CvAccelerator.Api.dll
+```
+
+Базовое CV без изменений проходит `render-latex` и `export-pdf`; Orca не вызывается (health check `orca` при этом
+может быть Unhealthy — на работу не влияет).
+
+## Проверки
+
+```bash
+dotnet build backend/CvAccelerator.slnx                       # 0 warnings (TreatWarningsAsErrors)
+dotnet test --solution backend/CvAccelerator.slnx             # unit + интеграционные (Tectonic), live пропускаются
+CVACC_ORCA_LIVE=1 dotnet test --project backend/tests/CvAccelerator.Llm.Orca.Tests \
+  -- --filter-trait "Category=Live"                           # живой воркер Orca (~2 мин на haiku)
+(cd frontend && npm ci && npm run lint && npm test && npm run build)
+scripts/smoke-api.sh [--model claude-sonnet-5-5]              # сквозной прогон против запущенного API, PDF → out/
+dotnet run scripts/check-pdf.cs -- out/<файл>.pdf --expect-pages 1 --expect-a4 --contains "Kafka"
+```
+
+`dotnet test` принимает решение только через `--solution`/`--project` (Microsoft.Testing.Platform, см. `global.json`).
+Протокол Orca после обновления Orca проверяется `scripts/orca-spike.sh` ([docs/orca-integration.md](docs/orca-integration.md)).
+
+## Устранение неполадок
+
+| Симптом | Причина и что делать |
+|---------|----------------------|
+| `no_active_sender_terminal` в логе/деталях | `orca orchestration` вызван без своего терминала. Бэкенд сам создаёт терминал-координатор; если ошибка из своих скриптов — передавайте `--from <handle>`/`--terminal`. См. [orca-integration.md §2](docs/orca-integration.md) |
+| Баннер «orca: Orca не запущена» / задача падает на `adapt` с «Orca не запущена или недоступна» | Запустите приложение Orca (`orca open`), проверьте `orca status --json` → `runtime.reachable: true` |
+| «orca не найден» / «Не найден исполняемый файл Orca CLI» | Orca CLI не в `PATH` → задайте `Orca__ExecutablePath` (macOS: `/Applications/Orca.app/Contents/Resources/bin/orca`) |
+| «Рабочая папка воркеров не настроена/не зарегистрирована» | `scripts/orca-setup-workspace.sh` |
+| Шаг `adapt` долго «Агент работает: N мин» | Откройте вкладку воркера в Orca: агент мог ждать действия пользователя (диалог доверия, лимиты подписки). Задача остановится по `Orca:WorkerTimeout` (15 мин) с сообщением «Агент не завершил работу…»; «Агент ожидает действия пользователя в Orca» — то же, обнаруженное раньше. Не кликайте во вкладку воркера: Orca передаст терминал вам, и бэкенд оставит его открытым |
+| «Агент завершил работу, не сообщив результат» | Обычно неверный id модели (Orca его не проверяет) или сбой агента; текст последнего ответа — в «Подробностях» |
+| «Tectonic не смог скачать пакеты LaTeX» / «Кэш пакетов Tectonic пуст…» | Нет сети при холодном кэше или включён `OnlyCached` без прогрева — прогрейте кэш (раздел «Разовая настройка») |
+| «Компиляция LaTeX не уложилась в 120 с» на первой задаче | Холодный кэш Tectonic: дождитесь окончания прогрева (лог «Tectonic package cache warmed up») или увеличьте `Latex__Tectonic__CompileTimeout` |
+| «CV не помещается на одну страницу даже при минимальных параметрах вёрстки» | Сократите базовое CV (пункты опыта, навыки). Подгонка уменьшает интервалы, поля (до 0.3in) и шрифт (до 10pt) |
+| `Failed to bind to address http://127.0.0.1:5080: address already in use` | Порт занят (часто — забытый процесс API): `lsof -nP -iTCP:5080 -sTCP:LISTEN`, остановите его или задайте другой `ASPNETCORE_URLS` (в dev ещё и proxy в `frontend/vite.config.ts`) |
+| Production не стартует: «the agent catalog is empty», «WebRootPath was not found» | Запуск не из `out/app` — см. «Запуск» |
+
+## Docker (на будущее)
+
+Dockerfile в этой итерации не пишется; код к нему готов:
+
+- Образ API: .NET 10 runtime + Tectonic + шрифты бандла. Кэш пакетов прогревается при сборке образа
+  (`TECTONIC_CACHE_DIR=/opt/tectonic-cache`, компиляция `templates/latex/default`), в контейнере —
+  `Latex__Tectonic__CacheDirectory=/opt/tectonic-cache`, `Latex__Tectonic__OnlyCached=true`.
+- `WORKDIR` = папка приложения (content root), `Workspace__Root` — volume или tmpfs.
+- Абсолютных и машинно-специфичных путей в коде и конфиге нет; всё переопределяется переменными окружения.
+  Health check `/health` проверяет `orca` и `tectonic`; состояние — только `IJobStore` (in-memory).
+- **Orca в контейнере не требуется и не запускается**: в контейнере доступен офлайн-режим
+  (`Pipeline__Steps__0=copy-base-cv`) либо нужен внешний Orca (удалённый runtime) — это задача следующих итераций.
+- Frontend можно отдавать тем же процессом (`wwwroot`) или отдельным nginx-контейнером.
+
+## Структура репозитория
+
+```
+backend/                     .NET 10: CvAccelerator.slnx, src/ (Api, Core, Adaptation, Llm.Orca,
+                             Rendering.Latex, Export.Pdf, Infrastructure), tests/
+frontend/                    Vite + React + TypeScript (сборка → backend/src/CvAccelerator.Api/wwwroot)
+templates/latex/default/     LaTeX-шаблон CV: cv.tex.scriban + resume.cls (README внутри)
+samples/                     base-cv.json, vacancy-example.txt
+scripts/                     dev.sh, build.sh, smoke-api.sh, check-pdf.cs, orca-setup-workspace.sh, orca-spike.sh
+cv_template/                 эталонный LaTeX-шаблон пользователя (исходник для templates/)
+docs/
+  architecture.md            архитектура (as built)
+  orca-integration.md        протокол работы с Orca CLI; orca-fixtures/ — ответы Orca
+  e2e-report.md              сквозная проверка (часть 8); e2e/ — доказательства
+  plan/                      план реализации по частям и журнал PROGRESS.md
+```

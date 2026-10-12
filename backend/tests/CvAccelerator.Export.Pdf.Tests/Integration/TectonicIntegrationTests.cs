@@ -97,6 +97,20 @@ public sealed partial class TectonicIntegrationTests : IDisposable
         text.ShouldContain("Shmatkov Oleg" + @"x\y{z}&50%$#_~^", Case.Insensitive);
     }
 
+    /// <summary>Regression (part 8, E3): Latin Modern has no Cyrillic, so Russian text came out as missing glyphs.</summary>
+    [Fact]
+    public async Task CyrillicText_IsRenderedAndExtractable()
+    {
+        const string summary = "Ведущий backend-разработчик (.NET): Жирный ёж, Chișinău.";
+        var cv = TestCv.LoadBaseCv();
+        cv = cv with { Basics = cv.Basics! with { Summary = summary } };
+
+        var pdf = await _services.RunPipelineAsync(cv);
+        Save("cyrillic-cv.pdf", pdf);
+
+        ExtractText(pdf).ShouldContain(summary);
+    }
+
     [Fact]
     public async Task ProfileUrl_IsPreservedInPdfLink()
     {

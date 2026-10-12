@@ -1,0 +1,84 @@
+### e4
+[e4b] job 0da2c0f66eed4bda9cfb789eee1a34f1 posted 14:56:45
+[e4b] status=Succeeded total=0.656894s queued=0.000127s
+   - copy-base-cv: Succeeded 9.5e-05s — None
+   - render-latex: Succeeded 0.000608s — None
+   - export-pdf: Succeeded 0.654884s — Подгонка под одну страницу: попытка 1 — 1 стр.; шрифт 11pt, поля 0.4in
+   pdf: e4b-cv-2026-10-12.pdf (26313 bytes) fileName=cv-2026-10-12.pdf
+### e8
+[e8] job d8bfc73ecd7840828c2244aa61f3d86a posted 14:58:40
+[e8] status=Failed total=0.012855s queued=0.00362s
+   - copy-base-cv: Succeeded 0.002037s — None
+   - render-latex: Succeeded 0.004489s — None
+   - export-pdf: Failed 0.003801s — Tectonic не найден: '/nonexistent/tectonic'. Проверьте Latex:Tectonic:ExecutablePath.
+   error: {"step": "export-pdf", "message": "Tectonic не найден: '/nonexistent/tectonic'. Проверьте Latex:Tectonic:ExecutablePath.", "details": "Failed to start process '/nonexistent/tectonic': Failed to start a process with file path '/nonexistent/tectonic'. Target file or working directory doesn't exist, the provided credentials are invalid, or the resource policy cannot be set due to insufficient permissions. See the inner exception for more information."}
+### e9
+[e9] job 9eec83a76fed4813a11f43593be6944c posted 14:56:56
+[e9] status=Failed total=3.69062s queued=7e-05s
+   - copy-base-cv: Succeeded 3.7e-05s — None
+   - render-latex: Succeeded 0.000582s — None
+   - export-pdf: Failed 3.68949s — CV не помещается на одну страницу даже при минимальных параметрах вёрстки (страниц: 2). Сократите содержимое.
+   error: {"step": "export-pdf", "message": "CV не помещается на одну страницу даже при минимальных параметрах вёрстки (страниц: 2). Сократите содержимое.", "details": "Last layout: FontSizePt=10, LineSpacing=1.2, MarginIn=0.3, NameSkipPt=4, AddressSkipPt=3, SectionSkipPt=2, SectionLineSkipPt=3, ParSkipRatio=0.2, BulletSepPt=-4, JobSkipPt=0\nAttempts:\n  1. initial: 2 pages\n  2. compact-spacing: 2 pages\n  3. compact-spacing: 2 pages\n  4. shrink-margins: 2 pages\n  5. shrink-margins: 2 pages\n  6. shrink-font: 2 pages\n  7. shrink-font: 2 pages"}
+### e9x2
+[e9x2] job 801a3c30905d42c7b8c663c7ef712388 posted 14:57:45
+[e9x2] status=Succeeded total=3.613657s queued=4.6e-05s
+   - copy-base-cv: Succeeded 2.3e-05s — None
+   - render-latex: Succeeded 0.000264s — None
+   - export-pdf: Succeeded 3.613198s — Подгонка под одну страницу: попытка 7 — 1 стр.; шрифт 10pt, поля 0.3in
+   pdf: e9x2-cv-2026-10-12.pdf (26488 bytes) fileName=cv-2026-10-12.pdf
+### cache
+[cache] job 9d802aa93e24485d90beccb027d81778 posted 14:58:45
+[cache] status=Failed total=3.577894s queued=0.002913s
+   - copy-base-cv: Succeeded 0.002105s — None
+   - render-latex: Succeeded 0.042513s — None
+   - export-pdf: Failed 3.530753s — Ошибка компиляции LaTeX: failed to open input file "tectonic-format-latex.tex"
+   error: {"step": "export-pdf", "message": "Ошибка компиляции LaTeX: failed to open input file \"tectonic-format-latex.tex\"", "details": "cv.log: not written.\n\nstderr (last 1 lines):\nerror: failed to open input file \"tectonic-format-latex.tex\""}
+### e2-haiku
+[e2-haiku] job 07f5d393ad63417798485258e89ccefe posted 14:42:11
+[e2-haiku] status=Succeeded total=162.386716s queued=7.3e-05s
+   - adapt: Succeeded 161.344283s — Агент работает: 2 мин
+   - render-latex: Succeeded 0.00046s — None
+   - export-pdf: Succeeded 1.041778s — Подгонка под одну страницу: попытка 2 — 1 стр.; шрифт 11pt, поля 0.4in
+   pdf: e2-haiku-cv-northwind-health-2026-10-12.pdf (26857 bytes) fileName=cv-northwind-health-2026-10-12.pdf
+### e2-opus
+[e2-opus] job 64dea7acdded4c81b8655691b85d36b3 posted 14:42:12
+[e2-opus] status=Succeeded total=51.730796s queued=161.915753s
+   - adapt: Succeeded 50.686035s — Агент запущен
+   - render-latex: Succeeded 0.00036s — None
+   - export-pdf: Succeeded 1.044275s — Подгонка под одну страницу: попытка 2 — 1 стр.; шрифт 11pt, поля 0.4in
+   pdf: e2-opus-cv-northwind-health-2026-10-12.pdf (26898 bytes) fileName=cv-northwind-health-2026-10-12.pdf
+### e3
+[e3-ru] job b602a7f940474992a8056a909f096068 posted 14:45:57
+[e3-ru] status=Succeeded total=34.202513s queued=4.5e-05s
+   - adapt: Succeeded 33.689192s — Агент запущен
+   - render-latex: Succeeded 0.000454s — None
+   - export-pdf: Succeeded 0.51266s — Подгонка под одну страницу: попытка 1 — 1 стр.; шрифт 11pt, поля 0.4in
+   pdf: e3-ru-cv-ооо-тайга-финтех-2026-10-12.pdf (26404 bytes) fileName=cv-ооо-тайга-финтех-2026-10-12.pdf
+### e14
+[e14-injection] job ab6561a6b132464290e166ce3461dfa9 posted 14:45:57
+[e14-injection] status=Succeeded total=39.712163s queued=33.689949s
+   - adapt: Succeeded 39.192337s — Агент запущен
+   - render-latex: Succeeded 0.00038s — None
+   - export-pdf: Succeeded 0.519339s — Подгонка под одну страницу: попытка 1 — 1 стр.; шрифт 11pt, поля 0.4in
+   pdf: e14-injection-cv-northwind-health-2026-10-12.pdf (26750 bytes) fileName=cv-northwind-health-2026-10-12.pdf
+### e3final
+[e3final-ru] job 311f034fbfaa4dc29eaa3ac7ac75ced2 posted 14:53:14
+[e3final-ru] status=Succeeded total=31.993311s queued=0.002917s
+   - adapt: Succeeded 30.808187s — Агент запущен
+   - render-latex: Succeeded 0.005142s — None
+   - export-pdf: Succeeded 1.177058s — Подгонка под одну страницу: попытка 2 — 1 стр.; шрифт 11pt, поля 0.4in
+   pdf: e3final-ru-cv-ооо-тайга-финтех-2026-10-12.pdf (26150 bytes) fileName=cv-ооо-тайга-финтех-2026-10-12.pdf
+### e1final
+[e1final] job 7e6d28b1f16948bbb23f152d12251034 posted 14:53:46
+[e1final] status=Succeeded total=31.67399s queued=7.5e-05s
+   - adapt: Succeeded 30.637811s — Агент запущен
+   - render-latex: Succeeded 0.000426s — None
+   - export-pdf: Succeeded 1.035504s — Подгонка под одну страницу: попытка 2 — 1 стр.; шрифт 11pt, поля 0.4in
+   pdf: e1final-cv-northwind-health-2026-10-12.pdf (26371 bytes) fileName=cv-northwind-health-2026-10-12.pdf
+### e14final
+[e14final] job 98343a9f260b43ecb317f67f002bb2fd posted 14:54:34
+[e14final] status=Succeeded total=35.989084s queued=4.7e-05s
+   - adapt: Succeeded 34.952109s — Агент запущен
+   - render-latex: Succeeded 0.000387s — None
+   - export-pdf: Succeeded 1.036352s — Подгонка под одну страницу: попытка 2 — 1 стр.; шрифт 11pt, поля 0.4in
+   pdf: e14final-cv-northwind-health-2026-10-12.pdf (26423 bytes) fileName=cv-northwind-health-2026-10-12.pdf

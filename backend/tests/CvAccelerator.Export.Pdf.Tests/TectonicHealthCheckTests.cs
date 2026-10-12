@@ -26,7 +26,7 @@ public sealed class TectonicHealthCheckTests
         var result = await Check(new FakeProcessRunner(_ => new ProcessResult(2, "", "bad", TimeSpan.Zero)));
 
         result.Status.ShouldBe(HealthStatus.Unhealthy);
-        result.Description.ShouldBe("Tectonic 'tectonic': exit code 2. bad");
+        result.Description.ShouldBe("Tectonic 'tectonic' завершился с кодом 2. bad");
     }
 
     [Fact]
@@ -35,7 +35,7 @@ public sealed class TectonicHealthCheckTests
         var result = await Check(new FakeProcessRunner(spec => throw new ProcessStartException(spec)), "/missing/tectonic");
 
         result.Status.ShouldBe(HealthStatus.Unhealthy);
-        result.Description.ShouldBe("Tectonic '/missing/tectonic' not found or cannot be started.");
+        result.Description.ShouldBe("Tectonic не найден: '/missing/tectonic'. Установите Tectonic или проверьте Latex:Tectonic:ExecutablePath.");
         result.Exception.ShouldBeOfType<ProcessStartException>();
     }
 
@@ -45,7 +45,7 @@ public sealed class TectonicHealthCheckTests
         var result = await Check(new FakeProcessRunner(spec => throw new ProcessTimeoutException(spec, spec.Timeout!.Value, "", "")));
 
         result.Status.ShouldBe(HealthStatus.Unhealthy);
-        result.Description.ShouldBe("Tectonic 'tectonic' did not answer within 10 s.");
+        result.Description.ShouldBe("Tectonic 'tectonic' не ответил за 10 с.");
     }
 
     private static Task<HealthCheckResult> Check(IProcessRunner runner, string path = "tectonic") =>

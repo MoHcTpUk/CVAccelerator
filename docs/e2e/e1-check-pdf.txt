@@ -1,0 +1,60 @@
+File:     e1final-cv-northwind-health-2026-10-12.pdf
+Pages:    1
+Title:    Shmatkov Oleg - Senior .NET Engineer — Platform Team CV
+Author:   Shmatkov Oleg
+Subject:  Curriculum Vitae
+Keywords: Senior .NET Engineer, C#, .NET 8, ASP.NET Core, microservices, Apache Kafka, event-driven architecture, Terraform, Microsoft Azure, Kubernetes, PostgreSQL, GitHub Actions, CI/CD, Docker, Helm, OpenTelemetry, Domain-Driven Design (DDD), CQRS, SQL, outbox pattern
+Page 1:   595.28 x 841.89 pt
+Fonts:    BZIVMZ+CMUSerif-Roman-Identity-H, IHAIZV+CMUSerif-Bold-Identity-H, IXFAWU+CMUSerif-Italic-Identity-H, TQTHRL+CMSY10
+
+----- text -----
+SHMATKOV OLEG
++37360790996 ⋄ Chișinău, Moldova
+oleg.shmatkoff@gmail.com ⋄ linkedin.com/in/shmatkov-oleg-199bab205
+SUMMARY
+Senior .NET Engineer with 8+ years building production systems in the pharmaceutical, insurance, and
+government sectors. Specialised in C#, ASP.NET Core microservices, event-driven architecture (NATS),
+Kubernetes, Microsoft Azure, and PostgreSQL.
+SKILLS
+Technical Skills: C#, .NET, .NET 8, ASP.NET Core, Microservices, Event-Driven Architecture, Apache
+Kafka, NATS, Kubernetes, Docker, Helm, Microsoft Azure, Terraform, PostgreSQL, SQL, GitHub Actions,
+Continuous Integration/Continuous Delivery (CI/CD), OpenTelemetry, Domain-Driven Design (DDD), CQRS,
+EF Core, Vue, TypeScript, Grafana, Prometheus
+Soft Skills: Strong problem-solving and analytical skills, effective communication and cross-team collaboration,
+ownership mindset, from design to delivery, ability to work in a distributed team, ability to mentor and support
+junior developers
+Languages: English (B2), Russian (Native)
+EXPERIENCE
+.NET Full-Stack Developer (.NET + Vue) Mar 2022 – Present
+Navi Group Dublin, Ireland
+Ireland’s cloud-based pharmacy dispensing platform built on Microsoft Azure.
+• Architected and delivered a domain-driven, event-driven microservice system (12+ services) over NATS
+message bus on Kubernetes.
+• Optimised PostgreSQL full-text search across 10M+ records, cutting average query time from 8s to 0.6s.
+• Designed and built a reporting service covering 20+ report types — became one of the core product
+features.
+• Worked across the full stack (ASP.NET Core, Vue 3, PostgreSQL, NATS, Docker, Kubernetes) in a team
+of 10, collaborating closely with QA on test coverage.
+Full Stack Developer (.NET + Angular) Sep 2020 – Feb 2022
+MYRTEX Moscow, Russia
+No-code SaaS platform for government grant competitions and corporate portals, used by 400K+ users.
+• Developed and maintained microservices handling the competition lifecycle — submission, expert
+evaluation, result publication — serving 1,000+ concurrent grant programmes.
+• Extended the no-code page builder (Konstructors.Portals) with 3 new customisation components, enabling
+clients to launch branded portals without developer involvement.
+• Collaborated with design and QA teams in 2-week sprints; platform scaled to 100K+ submitted projects
+during tenure.
+Back End Developer (.NET) Sep 2017 – Sep 2020
+IT-Trends Tiraspol, Moldova
+Full-cycle backend development for insurance, government, and enterprise clients.
+• Optimised a legacy enterprise system (.NET Framework, MSSQL) — rewrote N+1 ORM queries, added
+composite indexes and output caching, cutting page load time from 6s to 1.2s.
+• Built from scratch a tariff calculation engine for an insurance platform (.NET Core) with real-time ASAS
+integration; contributed to a 2.5x increase in online policy sales.
+• Designed and implemented an SSO system (OpenID Connect) unifying authentication across 4 government
+portals.
+EDUCATION
+Bachelor’s degree in Software Engineering, Shevchenko Transnistria State University 2013 – 2017
+----------------
+
+OK: all expectations met

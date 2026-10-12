@@ -1,6 +1,7 @@
 using CvAccelerator.Core.Cv;
 using CvAccelerator.Core.Jobs;
 using CvAccelerator.Core.Pipeline;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 
@@ -193,14 +194,71 @@ public sealed class PipelineRunnerTests
         secondExecuted.ShouldBeFalse();
     }
 
+    /// <summary>Regression (part 8, E12): Ctrl+C during a step was logged as Error with a full stack trace.</summary>
+    [Fact]
+    public async Task RunAsync_Cancelled_LogsWarningWithoutException()
+    {
+        using var cts = new CancellationTokenSource();
+        var logger = new RecordingLogger();
+        var runner = CreateRunner(
+            [
+                new FakeStep("adapt", writes: [ArtifactKeys.Pdf], onExecute: (_, ct) =>
+                {
+                    cts.Cancel();
+                    ct.ThrowIfCancellationRequested();
+                }),
+            ],
+            ["adapt"],
+            logger: logger);
+
+        await runner.RunAsync(CreateContext(), cts.Token);
+
+        var entry = logger.Entries.ShouldHaveSingleItem();
+        entry.Level.ShouldBe(LogLevel.Warning);
+        entry.Exception.ShouldBeNull();
+        entry.Message.ShouldStartWith("Step adapt cancelled");
+    }
+
+    [Fact]
+    public async Task RunAsync_StepFailure_LogsErrorWithException()
+    {
+        var logger = new RecordingLogger();
+        var runner = CreateRunner(
+            [new FakeStep("adapt", writes: [ArtifactKeys.Pdf], onExecute: (_, _) => throw new InvalidOperationException("boom"))],
+            ["adapt"],
+            logger: logger);
+
+        await runner.RunAsync(CreateContext(), TestContext.Current.CancellationToken);
+
+        var entry = logger.Entries.ShouldHaveSingleItem();
+        entry.Level.ShouldBe(LogLevel.Error);
+        entry.Exception.ShouldBeOfType<InvalidOperationException>();
+    }
+
     private static PipelineRunner CreateRunner(
         IEnumerable<IPipelineStep> steps,
         List<string> stepNames,
-        List<string>? requiredArtifacts = null) =>
+        List<string>? requiredArtifacts = null,
+        ILogger<PipelineRunner>? logger = null) =>
         new(
             steps,
             Options.Create(new PipelineOptions { Steps = stepNames, RequiredArtifacts = requiredArtifacts ?? ["pdf"] }),
-            NullLogger<PipelineRunner>.Instance);
+            logger ?? NullLogger<PipelineRunner>.Instance);
+
+    private sealed record LogEntry(LogLevel Level, string Message, Exception? Exception);
+
+    /// <summary>Records every log entry of the runner.</summary>
+    private sealed class RecordingLogger : ILogger<PipelineRunner>
+    {
+        public List<LogEntry> Entries { get; } = [];
+
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter) =>
+            Entries.Add(new LogEntry(logLevel, formatter(state, exception), exception));
+    }
 
     private static PipelineContext CreateContext(IProgress<StepProgress>? progress = null)
     {

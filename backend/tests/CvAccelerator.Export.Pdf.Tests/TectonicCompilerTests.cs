@@ -90,6 +90,22 @@ public sealed class TectonicCompilerTests : IDisposable
         ex.Message.ShouldBe("Ошибка компиляции LaTeX: fresh failure");
     }
 
+    /// <summary>Regression (part 8): an empty cache with OnlyCached gave a bare "failed to open input file" error.</summary>
+    [Fact]
+    public async Task OnlyCached_WithoutLog_HintsToWarmUpCache()
+    {
+        var assets = CreateAssets();
+        var runner = new FakeProcessRunner(_ =>
+            new ProcessResult(1, "", "error: failed to open input file \"tectonic-format-latex.tex\"\n", TimeSpan.Zero));
+
+        var ex = await Should.ThrowAsync<LatexCompilationException>(() =>
+            CreateCompiler(runner, new TectonicOptions { OnlyCached = true })
+                .CompileAsync(new LatexDocument("x", assets, LayoutOptions.Default), _root, TestContext.Current.CancellationToken));
+
+        ex.Message.ShouldStartWith(TectonicCompiler.OnlyCachedHint);
+        ex.Message.ShouldEndWith("Ошибка компиляции LaTeX: failed to open input file \"tectonic-format-latex.tex\"");
+    }
+
     [Fact]
     public async Task ProcessStartFailure_TectonicNotFound()
     {

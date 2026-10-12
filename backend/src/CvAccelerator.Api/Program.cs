@@ -3,6 +3,7 @@ using CvAccelerator.Adaptation;
 using CvAccelerator.Api.Endpoints;
 using CvAccelerator.Api.Errors;
 using CvAccelerator.Api.Health;
+using CvAccelerator.Api.Logging;
 using CvAccelerator.Core;
 using CvAccelerator.Export.Pdf;
 using CvAccelerator.Infrastructure;
@@ -54,7 +55,7 @@ builder.Services.AddHealthChecks()
 var app = builder.Build();
 
 // Request logging goes first so it records the final status code produced by the exception handler.
-app.UseSerilogRequestLogging();
+app.UseSerilogRequestLogging(options => options.GetLevel = RequestLogLevel.Get);
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 

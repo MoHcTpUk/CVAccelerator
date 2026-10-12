@@ -16,6 +16,10 @@ public sealed partial class TectonicCompiler : ILatexCompiler
     public const string LogFileName = "cv.log";
     public const string CacheDirectoryVariable = "TECTONIC_CACHE_DIR";
 
+    public const string OnlyCachedHint =
+        "Кэш пакетов Tectonic пуст или неполон, а загрузка запрещена (Latex:Tectonic:OnlyCached): прогрейте кэш — " +
+        "запустите приложение один раз с OnlyCached=false и доступом в сеть.";
+
     private static readonly string[] ExcludedAssetExtensions = [".scriban", ".md"];
     private static readonly UTF8Encoding Utf8NoBom = new(encoderShouldEmitUTF8Identifier: false);
 
@@ -75,8 +79,10 @@ public sealed partial class TectonicCompiler : ILatexCompiler
         {
             var log = File.Exists(logPath) ? await File.ReadAllTextAsync(logPath, ct).ConfigureAwait(false) : null;
             var failure = TectonicLogParser.Parse(log, result.StandardError, document.Source);
-            LogFailed(result.ExitCode, failure.Message);
-            throw new LatexCompilationException(failure.Message, failure.Details);
+            // No cv.log with --only-cached: TeX did not even start because the package cache lacks the format/files.
+            var message = _options.OnlyCached && log is null ? $"{OnlyCachedHint} {failure.Message}" : failure.Message;
+            LogFailed(result.ExitCode, message);
+            throw new LatexCompilationException(message, failure.Details);
         }
 
         if (!File.Exists(pdfPath))

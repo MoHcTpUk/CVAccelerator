@@ -30,7 +30,7 @@ public sealed class OrcaHealthCheckTests : IDisposable
         var result = await Check();
 
         result.Status.ShouldBe(HealthStatus.Unhealthy);
-        result.Description.ShouldBe("Orca не запущена");
+        result.Description.ShouldBe("Orca не запущена: запустите приложение Orca");
     }
 
     [Fact]
@@ -42,7 +42,7 @@ public sealed class OrcaHealthCheckTests : IDisposable
         var result = await Check();
 
         result.Status.ShouldBe(HealthStatus.Unhealthy);
-        result.Description.ShouldBe("orca не найден: '/nope/orca'");
+        result.Description.ShouldBe("orca не найден: '/nope/orca'. Установите Orca или проверьте Orca:ExecutablePath");
     }
 
     [Fact]

@@ -1,0 +1,27 @@
+$ lsof -nP -iTCP:5080 -iTCP:5173 -sTCP:LISTEN | wc -l
+       0
+$ pgrep -fl "CvAccelerator.Api|tectonic|vite"
+(нет процессов)
+$ pgrep -fl "orca orchestration|orca terminal"
+(нет процессов)
+$ ls ~/.cv-accelerator/orca-workspace/jobs/ | wc -l
+       0
+$ ls $TMPDIR/cv-accelerator/jobs | wc -l   # Workspace:Root по умолчанию
+       0
+$ orca terminal list --worktree path:~/.cv-accelerator/orca-workspace --json → totalCount
+0
+$ orca orchestration worker-list --run <RUN> для всех Run приложения из логов (по terminalState)
+run_01d6d6ef50fa ['released']
+run_21bdfe429f22 ['released']
+run_363390574aa9 ['released']
+run_4e28176bbda0 ['released']
+run_6bb3ddd9f4f2 ['released']
+run_8196a75a8c5c ['released']
+run_93349ee49ba2 ['released']
+run_a0c27a6c92af ['released']
+run_a5076fc70584 ['released']
+run_a5428a880386 ['released']
+run_a9c20572a435 ['released']
+run_b1a62995e4c7 ['released']
+run_dd0602c6cc4f ['released']
+run_e642438ab7f4 ['released']

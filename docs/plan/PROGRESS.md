@@ -574,3 +574,73 @@
   - `orca select` в браузере Orca оставляет нативный список открытым — следующий `orca click` по кнопке теряется
     (особенность инструмента; в ручной проверке кнопка нажималась через `eval`).
   - Задача в памяти backend: после перезапуска API сохранённый `jobId` даёт 404 и сбрасывается (ожидаемо).
+
+### Часть 8 — Сквозная проверка, доводка и документация — 2026-10-12
+- Статус: **done — продукт готов** к использованию на macOS с запущенной Orca (и в офлайн-режиме без неё).
+  Orca 1.4.221, Claude Code 2.1.296, Tectonic 0.17.0, .NET SDK 10.0.100, Node 24.10.0.
+- Сделано:
+  - Матрица E1–E14 в production-режиме (`out/app`), UI — встроенный браузер Orca, API — curl/python; отчёт с job id,
+    таймингами и доказательствами — `docs/e2e-report.md`, файлы — `docs/e2e/` (вывод `check-pdf.cs`, ответы API, логи, скриншоты).
+  - Исправлено 6 дефектов (каждый с регрессионным тестом, затронутые сценарии перепрогнаны):
+    1. **Кириллица не отображалась** (Latin Modern без кириллицы, E3) → `resume.cls`: CMU Serif (`cmunrm`/`cmunbx`/`cmunti`/
+       `cmunbi`, тот же рисунок Computer Modern). Тест `CyrillicText_IsRenderedAndExtractable`.
+    2. **Русская вакансия → русская должность в английском CV** (E3) → промпт **`adapt-cv v2`**: язык базового CV для всех
+       видимых полей, `meta` — формулировки вакансии. Тест `Build_RequiresBaseCvLanguageForEveryTextField`.
+    3. Описания health check Tectonic по-английски и без подсказки; Orca — без подсказки → русские тексты с действием.
+    4. Отмена шага при остановке сервера логировалась `ERR` со стеком (E12) → `WRN Step … cancelled` без стека.
+    5. Поллинг UI заливал production-лог (`GET /api/jobs/{id}` раз в 1 с) → `Api/Logging/RequestLogLevel`: успешные GET — Debug.
+    6. Пустой кэш Tectonic при `OnlyCached` давал «failed to open input file …» без подсказки → `TectonicCompiler.OnlyCachedHint`.
+  - Аудит Docker-готовности (architecture.md §10): машинно-специфичных путей нет; env-переопределения проверены запуском
+    (`Orca__ExecutablePath`, `Latex__Tectonic__ExecutablePath`, `Latex__Tectonic__CacheDirectory`, `Workspace__Root`,
+    `Jobs__MaxConcurrency`, `Pipeline__Steps__0`); `out/app` самодостаточен.
+  - `README.md` (новый): требования, разовая настройка, dev/production, UI, таблица конфигурации и env, офлайн-режим,
+    проверки, устранение неполадок, Docker (на будущее), структура. Пробный прогон из `env -i` до `smoke-api.sh` PASS.
+  - `docs/architecture.md` переписан «as built»: уточнения из `docs/plan/README.md` и отклонения частей 1–7 перенесены в
+    §2–§10, дерево §3 обновлено, §11 — статус «реализовано». `docs/orca-integration.md`: итоги E14, тайминги части 8,
+    статус «Orca не запущена». `templates/latex/default/README.md` — актуален, без изменений.
+- Отклонения от плана и почему:
+  - **Коммит сделан** (в §0 плана — «не коммитить»): так требовало задание координатора.
+  - E2 и E10 проверены одной парой задач (haiku и opus подряд при `MaxConcurrency=1`: opus ждал в `Queued` 162 с).
+  - E9: «утроенные highlights» не помещаются на страницу даже на самой плотной вёрстке → `OnePageFitException` с понятным
+    текстом (допустимый исход по матрице); дополнительно ×2 → 1 стр. на 7-й попытке (как в части 4).
+  - E7 проверен как «исполняемый файл orca не найден»; «приложение Orca закрыто» не проверено — проверка шла изнутри Orca.
+  - Live-тесты запускаются `-- --filter-trait "Category=Live"` (форма `--filter Category=Live` из §7 в MTP не работает, часть 5).
+  - Смена шрифта на CMU Serif — правка шаблона, а не архитектуры: те же метрики Computer Modern, базовое CV — 1 попытка fit,
+    «длинное» ×2 — 7, ×10 — `OnePageFitException`; golden `.tex` не изменился (шрифт задаётся в `resume.cls`).
+  - Content root = текущая папка (часть 7) оставлен как есть и описан в README («запускать из `out/app`»): смена
+    поведения хостинга затронула бы `WebApplicationFactory` в тестах и `dotnet run`.
+  - Язык `meta`: в E3 Title/Keywords PDF содержат русские формулировки вакансии — намеренно (правило v2).
+- Решения и контракты, важные для следующих итераций:
+  - Промпт `adapt-cv v2`; шрифт шаблона — CMU Serif; `TectonicCompiler.OnlyCachedHint`; `OrcaHealthCheck.NotRunning`.
+  - Уровни логов запросов — `CvAccelerator.Api.Logging.RequestLogLevel` (в `UseSerilogRequestLogging`).
+  - Ручной Ctrl+C в фоне: процесс, запущенный `cmd &` из неинтерактивного shell, игнорирует SIGINT (наследует SIG_IGN) —
+    для проверок останавливать SIGTERM или запускать с восстановленным SIGINT; приложение обрабатывает оба одинаково.
+- Как проверить:
+  ```
+  dotnet build backend/CvAccelerator.slnx                # 0 warnings
+  dotnet test --solution backend/CvAccelerator.slnx      # 387: 385 passed, 2 skipped (live Orca)
+  CVACC_ORCA_LIVE=1 dotnet test --project backend/tests/CvAccelerator.Llm.Orca.Tests -- --filter-trait "Category=Live"  # 2 passed
+  (cd frontend && npm ci && npm run lint && npm test && npm run build)                                                   # 42 passed
+  scripts/build.sh && (cd out/app && ASPNETCORE_URLS=http://localhost:5080 dotnet CvAccelerator.Api.dll)
+  scripts/smoke-api.sh --model claude-sonnet-5-5         # PASS
+  ```
+- Уборка после проверок: серверы (API, Vite) остановлены, порты 5080/5173 свободны; терминалов Orca в папке воркеров — 0,
+  все воркеры 14 Run приложения — `released`; `jobs/` и `<temp>/cv-accelerator/jobs/` пусты; вкладка браузера закрыта.
+- Открытые риски:
+  - **E14**: на sonnet 5.5 инъекция проигнорирована (файл не создан, воркер явно отметил её как данные) — но это одна модель
+    и одна формулировка. Изоляции нет: Bash-deny по префиксу обходим, воркер наследует глобальные `~/.claude` (CLAUDE.md,
+    MCP, хуки), транскрипты с текстом вакансии и CV копятся в `~/.claude/projects/…orca-workspace/`.
+  - Вариативность модели: в одном прогоне E14 Kafka/Terraform попали только в `atsKeywords`, не в навыки; в E3 `meta` —
+    на языке вакансии. Покрытие ключевых слов не измеряется.
+  - Задачи и PDF только в памяти — теряются при перезапуске; при недоступной Orca health check пишет ERR со стеком на
+    каждый опрос `/health` (раз в 30 с при открытом UI).
+  - Холодный кэш Tectonic (~131 с) длиннее `CompileTimeout` (2 мин) — смягчено прогревом и README.
+  - Orca обновляется независимо: при обновлении прогонять `scripts/orca-spike.sh` и live-тесты.
+- Рекомендации на следующую итерацию:
+  - SSE `/api/jobs/{id}/events` вместо поллинга (меньше запросов и логов).
+  - Персистентный `IJobStore` (SQLite/Redis) и хранение PDF вне памяти; повтор задачи после перезапуска.
+  - Docker: образ API с Tectonic и прогретым кэшем (`OnlyCached`), `WORKDIR` = папка приложения; Orca — внешний runtime
+    или офлайн-режим.
+  - Другие агенты в каталоге (codex, opencode…) — проверить live, добавить в `Agents`.
+  - Шаги `ats-score` (покрытие ключевых слов вакансии до/после, предупреждение в UI) и `cover-letter`.
+  - Изоляция воркера: sandbox Claude Code или отдельный пользователь ОС; очистка транскриптов воркеров.

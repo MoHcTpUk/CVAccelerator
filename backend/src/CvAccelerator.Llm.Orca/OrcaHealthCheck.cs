@@ -12,6 +12,8 @@ public sealed class OrcaHealthCheck(OrcaCli cli, IOptions<OrcaOptions> options) 
     public const string WorkspaceNotConfigured =
         "Рабочая папка воркеров не настроена: запустите scripts/orca-setup-workspace.sh";
 
+    public const string NotRunning = "Orca не запущена: запустите приложение Orca";
+
     public async Task<HealthCheckResult> CheckHealthAsync(HealthCheckContext context, CancellationToken cancellationToken = default)
     {
         var o = options.Value;
@@ -19,7 +21,7 @@ public sealed class OrcaHealthCheck(OrcaCli cli, IOptions<OrcaOptions> options) 
         {
             var status = await cli.StatusAsync(cancellationToken).ConfigureAwait(false);
             if (!status.Reachable)
-                return HealthCheckResult.Unhealthy("Orca не запущена");
+                return HealthCheckResult.Unhealthy(NotRunning);
 
             var workspace = o.GetWorkspacePath();
             if (!Directory.Exists(workspace))
@@ -33,7 +35,7 @@ public sealed class OrcaHealthCheck(OrcaCli cli, IOptions<OrcaOptions> options) 
         }
         catch (OrcaInvocationException ex) when (ex.InnerException is Core.Processes.ProcessStartException)
         {
-            return HealthCheckResult.Unhealthy($"orca не найден: '{o.ExecutablePath}'", ex);
+            return HealthCheckResult.Unhealthy($"orca не найден: '{o.ExecutablePath}'. Установите Orca или проверьте Orca:ExecutablePath", ex);
         }
         catch (OrcaInvocationException ex) when (ex.ErrorCode == "selector_not_found")
         {

@@ -49,7 +49,11 @@ public sealed partial class PipelineRunner : IPipelineRunner
             {
                 stopwatch.Stop();
                 var error = ToError(step.Name, ex, cancellationToken);
-                LogStepFailed(step.Name, stopwatch.ElapsedMilliseconds, error.Message, ex);
+                // Cancellation (host shutdown) is expected: no stack trace, not an error.
+                if (IsCancellation(ex, cancellationToken))
+                    LogStepCancelled(step.Name, stopwatch.ElapsedMilliseconds);
+                else
+                    LogStepFailed(step.Name, stopwatch.ElapsedMilliseconds, error.Message, ex);
                 context.Progress.Report(
                     new StepProgress(step.Name, StepState.Failed, error.Message, stopwatch.Elapsed));
                 return PipelineResult.Failure(error);
@@ -64,9 +68,12 @@ public sealed partial class PipelineRunner : IPipelineRunner
         return PipelineResult.Success;
     }
 
+    private static bool IsCancellation(Exception ex, CancellationToken cancellationToken) =>
+        ex is OperationCanceledException && cancellationToken.IsCancellationRequested;
+
     private static PipelineError ToError(string stepName, Exception ex, CancellationToken cancellationToken) => ex switch
     {
-        OperationCanceledException when cancellationToken.IsCancellationRequested =>
+        _ when IsCancellation(ex, cancellationToken) =>
             new PipelineError(stepName, "Выполнение отменено", null),
         PipelineException pipelineException =>
             new PipelineError(stepName, pipelineException.Message, pipelineException.Details),
@@ -127,4 +134,7 @@ public sealed partial class PipelineRunner : IPipelineRunner
 
     [LoggerMessage(Level = LogLevel.Error, Message = "Step {Step} failed after {ElapsedMs} ms: {ErrorMessage}")]
     private partial void LogStepFailed(string step, long elapsedMs, string errorMessage, Exception exception);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Step {Step} cancelled after {ElapsedMs} ms")]
+    private partial void LogStepCancelled(string step, long elapsedMs);
 }

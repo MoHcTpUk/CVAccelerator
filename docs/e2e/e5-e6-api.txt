@@ -1,0 +1,9 @@
+$ E5: baseCv строкой с ошибкой
+{"type":"https://tools.ietf.org/html/rfc9110#section-15.5.1","title":"Bad Request","status":400,"detail":"baseCv: Некорректный CV JSON: ',' is an invalid start of a property name. Expected a '\"'. LineNumber: 0 | BytePositionInLine: 24.","traceId":"…"}
+HTTP 400
+$ E5: битое тело запроса
+{"type":"https://tools.ietf.org/html/rfc9110#section-15.5.1","title":"Bad Request","status":400,"detail":"Некорректный JSON в теле запроса: '}' is an invalid start of a value. Path: $.baseCv | LineNumber: 0 | BytePositionInLine: 38.","traceId":"…"}
+HTTP 400
+$ E6: пустая вакансия
+{"type":"https://tools.ietf.org/html/rfc9110#section-15.5.1","title":"Bad Request","status":400,"detail":"Текст вакансии пуст","traceId":"…"}
+HTTP 400

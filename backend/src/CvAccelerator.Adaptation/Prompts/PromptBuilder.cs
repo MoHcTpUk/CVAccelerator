@@ -34,7 +34,7 @@ public sealed partial class PromptBuilder
         Version = ParseVersion(template);
     }
 
-    /// <summary>Version from the first line <c>&lt;!-- prompt: adapt-cv v1 --&gt;</c>, e.g. "adapt-cv v1".</summary>
+    /// <summary>Version from the first line <c>&lt;!-- prompt: adapt-cv v2 --&gt;</c>, e.g. "adapt-cv v2".</summary>
     public string Version { get; }
 
     public AdaptationPrompt Build(AdaptationRequest request)
@@ -66,7 +66,7 @@ public sealed partial class PromptBuilder
         return match.Success
             ? match.Groups["version"].Value
             : throw new InvalidOperationException(
-                "The prompt template must start with a version line like '<!-- prompt: adapt-cv v1 -->'.");
+                "The prompt template must start with a version line like '<!-- prompt: adapt-cv v2 -->'.");
     }
 
     private static string LoadEmbeddedTemplate()
