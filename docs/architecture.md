@@ -31,7 +31,7 @@ LaTeX живёт только в памяти/временной папке за
 ```
 CVAccelerator/
 ├─ backend/
-│  ├─ CvAccelerator.sln
+│  ├─ CvAccelerator.slnx
 │  ├─ src/
 │  │  ├─ CvAccelerator.Api/              # Composition root: Minimal API, DI, конфиг, раздача SPA
 │  │  ├─ CvAccelerator.Core/             # Модель CV, абстракции пайплайна, Job, ошибки

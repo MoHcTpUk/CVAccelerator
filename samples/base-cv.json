@@ -1,0 +1,114 @@
+{
+  "$schema": "https://raw.githubusercontent.com/jsonresume/resume-schema/v1.0.0/schema.json",
+  "basics": {
+    "name": "Shmatkov Oleg",
+    "label": "Senior Software Engineer",
+    "email": "oleg.shmatkoff@gmail.com",
+    "phone": "+37360790996",
+    "summary": "Senior Software Engineer with 8+ years building production systems across the pharmaceutical, insurance, and government sectors. Specialised in .NET, distributed systems, Kubernetes, NATS, and PostgreSQL.",
+    "location": {
+      "city": "Chișinău",
+      "countryCode": "MD",
+      "region": "Moldova"
+    },
+    "profiles": [
+      {
+        "network": "LinkedIn",
+        "username": "shmatkov-oleg-199bab205",
+        "url": "https://www.linkedin.com/in/shmatkov-oleg-199bab205"
+      }
+    ]
+  },
+  "work": [
+    {
+      "name": "Navi Group",
+      "location": "Dublin, Ireland",
+      "description": "Ireland's cloud-based pharmacy dispensing platform built on Microsoft Azure.",
+      "position": ".NET Full-Stack Developer (.NET + Vue)",
+      "startDate": "2022-03",
+      "highlights": [
+        "Architected and delivered a domain-driven microservice system (12+ services) over NATS message bus.",
+        "Optimised PostgreSQL full-text search across 10M+ records, cutting average query time from 8s to 0.6s.",
+        "Designed and built a reporting service covering 20+ report types — became one of the core product features.",
+        "Worked across the full stack (ASP.NET Core, Vue 3, PostgreSQL, NATS, Docker, Kubernetes) in a team of 10, collaborating closely with QA on test coverage."
+      ]
+    },
+    {
+      "name": "MYRTEX",
+      "location": "Moscow, Russia",
+      "description": "No-code SaaS platform for government grant competitions and corporate portals, used by 400K+ users.",
+      "position": "Full Stack Developer (.NET + Angular)",
+      "startDate": "2020-09",
+      "endDate": "2022-02",
+      "highlights": [
+        "Developed and maintained microservices handling the competition lifecycle — application submission, expert evaluation, result publication — serving 1,000+ concurrent grant programmes.",
+        "Extended the no-code page builder (Konstructors.Portals) with 3 new customisation components, enabling clients to launch branded portals without developer involvement.",
+        "Collaborated with design and QA teams in 2-week sprints; platform scaled to 100K+ submitted projects during tenure."
+      ]
+    },
+    {
+      "name": "IT-Trends",
+      "location": "Tiraspol, Moldova",
+      "description": "Full-cycle backend development for insurance, government, and enterprise clients.",
+      "position": "Back End Developer (.NET)",
+      "startDate": "2017-09",
+      "endDate": "2020-09",
+      "highlights": [
+        "Built from scratch a tariff calculation engine for an insurance platform (.NET Core) — implemented complex multi-variable pricing logic with integration to ASAS (Moldovan Automated Insurance Information System) for real-time vehicle and policy data; contributed to a 2.5x increase in online policy sales within 6 months of launch.",
+        "Optimised a legacy enterprise system (Razor Pages, .NET Framework, MSSQL) — rewrote N+1 ORM queries, added composite indexes and output caching, reducing average page load time from 6s to 1.2s.",
+        "Designed and implemented an SSO system (OpenID Connect) unifying authentication across 4 government portals — reduced login friction and eliminated duplicate identity management."
+      ]
+    }
+  ],
+  "education": [
+    {
+      "institution": "Shevchenko Transnistria State University",
+      "area": "Software Engineering",
+      "studyType": "Bachelor's degree",
+      "startDate": "2013",
+      "endDate": "2017"
+    }
+  ],
+  "skills": [
+    {
+      "name": "Technical Skills",
+      "keywords": [
+        "C#",
+        ".NET 10",
+        "ASP.NET Core",
+        "EF Core",
+        "Vue 3",
+        "TypeScript",
+        "PostgreSQL",
+        "NATS",
+        "Kubernetes",
+        "Docker",
+        "Microsoft Azure",
+        "Clean Architecture",
+        "DDD",
+        "Microservices",
+        "CI/CD"
+      ]
+    },
+    {
+      "name": "Soft Skills",
+      "keywords": [
+        "Strong problem-solving and analytical skills",
+        "effective communication and cross-team collaboration",
+        "adaptability in dynamic and fast-paced environments",
+        "taking responsibility for critical features from design to delivery",
+        "ability to mentor and support junior developers"
+      ]
+    }
+  ],
+  "languages": [
+    {
+      "language": "English",
+      "fluency": "B2"
+    },
+    {
+      "language": "Russian",
+      "fluency": "Native"
+    }
+  ]
+}

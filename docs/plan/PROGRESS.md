@@ -81,3 +81,61 @@
   - Bash deny по префиксу обходим (python/`bash -c`); транскрипты воркеров с текстом вакансии копятся в
     `~/.claude/projects/…cv-accelerator-orca-workspace/`; воркер наследует глобальные MCP/хуки пользователя.
   - Случай `user_owned` (`stop_unknown`) воспроизвелся 1 раз, причина не подтверждена (вероятно, клик во вкладку).
+
+### Часть 2 — Backend: каркас решения, Core, Infrastructure — 2026-10-12
+- Статус: **done**.
+- Сделано:
+  - `global.json`, `backend/CvAccelerator.slnx` (src/ + tests/), `Directory.Build.props`, `Directory.Packages.props` (CPM),
+    `.gitignore`. Пустые проекты Adaptation, Llm.Orca, Rendering.Latex, Export.Pdf со ссылками по таблице §3.
+  - Core: модель JSON Resume (`CvAccelerator.Core.Cv`, у всех типов `ExtensionData` с `init`, работает), `CvJson`,
+    пайплайн (`ArtifactKey`/`ArtifactKeys`/`ArtifactBag`, `IPipelineStep`, `PipelineContext`, `PipelineRunner`,
+    `PipelineException`, `PipelineConfigurationException`), задачи (`JobId`, `AdaptationRequest`, `JobSnapshot`,
+    `IJobStore`), `IProcessRunner` + `ProcessSpec`/`ProcessResult`/исключения, `IWorkspaceFactory`, `PathResolver`,
+    `services.AddCvCore(configuration)`.
+  - Infrastructure: `CliWrapProcessRunner`, `FileSystemWorkspaceFactory` + `WorkspaceJanitorService`,
+    `InMemoryJobStore` + `JobStoreCleanupService`, `services.AddInfrastructure(configuration)`.
+  - Api: Serilog, `GET /health` (заглушка), `launchSettings.json` (`http://localhost:5080`), `appsettings.json`.
+  - `samples/base-cv.json` из `cv_template/resume_faangpath.tex`.
+  - Тесты: Core 40, Infrastructure 22, Architecture 9 — всего 71, все зелёные.
+- Отклонения от плана и почему:
+  - **Тесты запускаются через Microsoft.Testing.Platform**: xunit.v3 4.x построен на MTP, а в .NET 10 SDK режим VSTest
+    для MTP-проектов запрещён («Testing with VSTest target is no longer supported»). В `global.json` добавлено
+    `"test": { "runner": "Microsoft.Testing.Platform" }`. Из-за этого команда — `dotnet test --solution backend/CvAccelerator.slnx`
+    (позиционный путь к решению в новом режиме не принимается). `Microsoft.NET.Test.Sdk` и `xunit.runner.visualstudio`
+    оставлены для обнаружения тестов в IDE.
+  - **Core ссылается ещё на `Microsoft.Extensions.Options.ConfigurationExtensions` и `Configuration.Abstractions`**: без
+    первого нельзя привязать `PipelineOptions` к секции в `AddCvCore(IConfiguration)`. Пакет из семейства
+    `Microsoft.Extensions.Options`, явно разрешён в Architecture.Tests.
+  - `PipelineOptions.RequiredArtifacts` по умолчанию `["pdf"]` — через `PostConfigure` в `AddCvCore`; в `appsettings.json`
+    задан явно.
+  - `PathResolver` дополнительно понимает `~` без хвоста и `~\x`.
+- Решения и контракты, важные для следующих частей:
+  - Публичные сигнатуры §4 соблюдены. Дополнительно: `PipelineOptions.SectionName = "Pipeline"`,
+    `PipelineOptions.DefaultRequiredArtifacts`; `PipelineResult.Success` / `PipelineResult.Failure(error)`;
+    конструкторы `ProcessTimeoutException(spec, timeout, partialStdout, partialStderr, inner?)`,
+    `ProcessStartException(spec, inner?)`, `CvJsonException(message, inner?)`;
+    `JobId.ToString()` → формат `N`; `WorkspaceOptions`/`JobsOptions` — в `CvAccelerator.Infrastructure.Workspaces`/`.Jobs`
+    с `SectionName`; `FileSystemWorkspaceFactory.RootDirectory`; `WorkspaceJanitorService.DeleteOrphans()`.
+  - `PipelineRunner`: порядок шагов строится лениво при первом `Validate()`/`RunAsync()`; ошибка конфигурации из
+    `RunAsync` бросается как `PipelineConfigurationException` (не превращается в `PipelineResult`). Пустой
+    `Pipeline:Steps` → `PipelineConfigurationException`. Перед каждым шагом проверяется токен отмены.
+    Лог-скоуп `JobId` на время прогона. При ошибке прогресс `Failed` содержит `Message` ошибки и `Elapsed`.
+  - `JobSnapshot.Apply`: прогресс для неизвестного шага игнорируется (возвращается тот же экземпляр); `Running`/
+    `Succeeded`/`Failed` без `Message` сохраняют прежнее сообщение шага.
+  - `InMemoryJobStore`: `CreateAsync` с существующим id → `InvalidOperationException`; `UpdateAsync`/`SavePdfAsync`
+    для отсутствующей или просроченной задачи → `KeyNotFoundException`; `update` не может менять `Id`.
+    Регистрируется как singleton `InMemoryJobStore` + `IJobStore` (тот же экземпляр).
+  - `TimeProvider.System` регистрируется через `TryAddSingleton` (тесты могут подменить заранее).
+  - `samples/base-cv.json`: строка «Languages» из навыков `.tex` перенесена в `languages[]`; `basics.url` не задан.
+- Версии пакетов: CliWrap 3.10.5; Serilog.AspNetCore 10.0.0; Microsoft.Extensions.* 10.0.0; xunit.v3 4.0.2;
+  xunit.runner.visualstudio 4.0.1; Microsoft.NET.Test.Sdk 18.10.1; Shouldly 4.3.0. SDK 10.0.100.
+- Как проверить:
+  ```
+  dotnet build backend/CvAccelerator.slnx                # 0 warnings, 0 errors
+  dotnet test --solution backend/CvAccelerator.slnx      # 71 passed
+  dotnet run --project backend/src/CvAccelerator.Api &
+  curl -s localhost:5080/health                          # {"status":"Healthy"}, 200
+  ```
+- Известные проблемы / TODO:
+  - `Validate()` при старте не вызывается (шагов ещё нет) — подключит часть 6.
+  - Тесты процессов проверены только на macOS; на Windows пропускаются (`Assert.Skip`).

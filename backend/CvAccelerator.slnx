@@ -1,0 +1,16 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/CvAccelerator.Adaptation/CvAccelerator.Adaptation.csproj" />
+    <Project Path="src/CvAccelerator.Api/CvAccelerator.Api.csproj" />
+    <Project Path="src/CvAccelerator.Core/CvAccelerator.Core.csproj" />
+    <Project Path="src/CvAccelerator.Export.Pdf/CvAccelerator.Export.Pdf.csproj" />
+    <Project Path="src/CvAccelerator.Infrastructure/CvAccelerator.Infrastructure.csproj" />
+    <Project Path="src/CvAccelerator.Llm.Orca/CvAccelerator.Llm.Orca.csproj" />
+    <Project Path="src/CvAccelerator.Rendering.Latex/CvAccelerator.Rendering.Latex.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/CvAccelerator.Architecture.Tests/CvAccelerator.Architecture.Tests.csproj" />
+    <Project Path="tests/CvAccelerator.Core.Tests/CvAccelerator.Core.Tests.csproj" />
+    <Project Path="tests/CvAccelerator.Infrastructure.Tests/CvAccelerator.Infrastructure.Tests.csproj" />
+  </Folder>
+</Solution>

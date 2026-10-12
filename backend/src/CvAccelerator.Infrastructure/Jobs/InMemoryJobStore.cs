@@ -1,0 +1,93 @@
+using System.Collections.Concurrent;
+using CvAccelerator.Core.Jobs;
+using Microsoft.Extensions.Options;
+
+namespace CvAccelerator.Infrastructure.Jobs;
+
+/// <summary>
+/// In-process job store. Finished jobs expire <see cref="JobsOptions.Ttl"/> after <c>FinishedAt</c>;
+/// expired jobs are invisible immediately and removed by <see cref="EvictExpired"/>.
+/// </summary>
+public sealed class InMemoryJobStore(IOptions<JobsOptions> options, TimeProvider timeProvider) : IJobStore
+{
+    private readonly ConcurrentDictionary<JobId, Entry> _entries = new();
+
+    public Task CreateAsync(JobSnapshot snapshot, AdaptationRequest request, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(snapshot);
+        ArgumentNullException.ThrowIfNull(request);
+
+        if (!_entries.TryAdd(snapshot.Id, new Entry(snapshot, request)))
+            throw new InvalidOperationException($"Job {snapshot.Id} already exists.");
+
+        return Task.CompletedTask;
+    }
+
+    public Task<JobSnapshot?> GetAsync(JobId id, CancellationToken ct = default) =>
+        Task.FromResult(TryGetLive(id)?.Snapshot);
+
+    public Task<AdaptationRequest?> GetRequestAsync(JobId id, CancellationToken ct = default) =>
+        Task.FromResult(TryGetLive(id)?.Request);
+
+    public Task<JobSnapshot> UpdateAsync(JobId id, Func<JobSnapshot, JobSnapshot> update, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(update);
+
+        var entry = TryGetLive(id) ?? throw new KeyNotFoundException($"Job {id} not found.");
+        lock (entry)
+        {
+            var updated = update(entry.Snapshot)
+                ?? throw new InvalidOperationException("Job update returned null.");
+            if (updated.Id != id)
+                throw new InvalidOperationException("Job update must not change the job id.");
+
+            entry.Snapshot = updated;
+            return Task.FromResult(updated);
+        }
+    }
+
+    public Task SavePdfAsync(JobId id, byte[] pdf, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(pdf);
+
+        var entry = TryGetLive(id) ?? throw new KeyNotFoundException($"Job {id} not found.");
+        entry.Pdf = pdf;
+        return Task.CompletedTask;
+    }
+
+    public Task<byte[]?> GetPdfAsync(JobId id, CancellationToken ct = default) =>
+        Task.FromResult(TryGetLive(id)?.Pdf);
+
+    /// <summary>Removes finished jobs whose TTL has elapsed. Returns the number of removed jobs.</summary>
+    public int EvictExpired()
+    {
+        var now = timeProvider.GetUtcNow();
+        var evicted = 0;
+
+        foreach (var (id, entry) in _entries)
+        {
+            if (IsExpired(entry.Snapshot, now) && _entries.TryRemove(new KeyValuePair<JobId, Entry>(id, entry)))
+                evicted++;
+        }
+
+        return evicted;
+    }
+
+    private Entry? TryGetLive(JobId id) =>
+        _entries.TryGetValue(id, out var entry) && !IsExpired(entry.Snapshot, timeProvider.GetUtcNow())
+            ? entry
+            : null;
+
+    private bool IsExpired(JobSnapshot snapshot, DateTimeOffset now) =>
+        snapshot.Status is JobStatus.Succeeded or JobStatus.Failed
+        && snapshot.FinishedAt is { } finishedAt
+        && now - finishedAt > options.Value.Ttl;
+
+    private sealed class Entry(JobSnapshot snapshot, AdaptationRequest request)
+    {
+        public volatile JobSnapshot Snapshot = snapshot;
+        public volatile byte[]? Pdf;
+
+        public AdaptationRequest Request { get; } = request;
+    }
+}

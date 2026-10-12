@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\CvAccelerator.Core\CvAccelerator.Core.csproj" />
+    <ProjectReference Include="..\CvAccelerator.Adaptation\CvAccelerator.Adaptation.csproj" />
+  </ItemGroup>
+
+</Project>
