@@ -1,21 +1,27 @@
 import { lazy, Suspense, useState } from 'react'
 import { ApiError } from './api/client'
+import type { JobStepDto } from './api/types'
 import { AdaptButton } from './components/AdaptButton'
 import { AgentSelector } from './components/AgentSelector'
 import { BASE_CV_STORAGE_KEY, BaseCvInput } from './components/BaseCvInput'
 import { DownloadButton } from './components/DownloadButton'
 import { ErrorPanel } from './components/ErrorPanel'
 import { HealthBanner } from './components/HealthBanner'
-import { JobProgress } from './components/JobProgress'
 import { PdfPreview } from './components/PdfPreview'
+import { PipelineTabs, type PipelineTab } from './components/PipelineTabs'
+import { StepPanel } from './components/StepPanel'
 import { VacancyInput } from './components/VacancyInput'
 import { useAgents } from './hooks/useAgents'
 import { useAgentSelection } from './hooks/useAgentSelection'
 import { useCreateJob } from './hooks/useCreateJob'
 import { isNotFound, useJob } from './hooks/useJob'
 import { readStorage, useLocalStorage, writeStorage } from './hooks/useLocalStorage'
+import { useNow } from './hooks/useNow'
 import { usePdfBlob } from './hooks/usePdfBlob'
 import { validateCv } from './lib/cvValidation'
+import { formatDuration } from './lib/format'
+import { focusStep, INPUT_TAB, jobLabels, panelId, plannedSteps, tabId } from './lib/pipeline'
+import { stepLabel } from './lib/stepLabels'
 import './App.css'
 
 // CodeMirror is loaded only when a review is shown.
@@ -64,6 +70,106 @@ export default function App() {
   // A rejected POST is about the latest attempt, so it hides the previous job's failure.
   const jobError = !createJob.error && current?.status === 'Failed' ? current.error : null
   const apiError = asApiError(createJob.error) ?? (jobNotFound ? null : asApiError(job.error)) ?? asApiError(pdf.error)
+  const now = useNow(current?.status === 'Queued' || current?.status === 'Running')
+
+  const conditions = {
+    vacancyText,
+    cvValid: cv.status === 'valid',
+    agentId: selection.agentId,
+    modelId: selection.modelId,
+    submitting: createJob.isPending,
+    jobStatus: current?.status ?? null,
+  }
+  const inputReady = vacancyText.trim() !== '' && cv.status === 'valid' && !!selection.agentId && !!selection.modelId
+
+  const steps = current?.steps ?? plannedSteps(review)
+  const tabs: PipelineTab[] = [
+    {
+      id: INPUT_TAB,
+      label: 'Исходные данные',
+      status: inputReady ? 'Succeeded' : 'Pending',
+      statusLabel: inputReady ? 'Заполнено' : 'Не заполнено',
+      hint: 'Вакансия и CV',
+    },
+    ...steps.map(step => ({
+      id: step.name,
+      label: stepLabel(step.name),
+      status: step.status,
+      hint: formatDuration(step.startedAt, step.finishedAt, now),
+    })),
+  ]
+
+  // The selected tab follows the pipeline: to the first step of a new job, from step to step while the user
+  // watches the current one, and always to a failure or a review that waits for the user.
+  const focus = current ? { job: current.id, step: focusStep(current) } : null
+  const [selectedTab, setSelectedTab] = useState(INPUT_TAB)
+  const [followed, setFollowed] = useState(focus)
+  if (focus?.job !== followed?.job || focus?.step !== followed?.step) {
+    setFollowed(focus)
+    const follow =
+      focus !== null &&
+      (focus.job !== followed?.job ||
+        selectedTab === followed.step ||
+        current?.status === 'Failed' ||
+        current?.status === 'AwaitingReview')
+    if (follow) setSelectedTab(focus.step)
+  }
+  const selected = tabs.some(t => t.id === selectedTab) ? selectedTab : INPUT_TAB
+  const errorTab = jobError && steps.some(s => s.name === jobError.step) ? jobError.step : INPUT_TAB
+
+  const renderInput = () => (
+    <>
+      <div className="panel-header">
+        <h2>Исходные данные</h2>
+      </div>
+      <div className="form">
+        <VacancyInput value={vacancyText} onChange={setVacancyText} />
+        <BaseCvInput value={cvText} onChange={text => setCvText(text)} />
+        <label className="checkbox">
+          <input type="checkbox" checked={review} onChange={e => setReviewSetting(String(e.target.checked))} />
+          Проверить изменения перед генерацией PDF
+        </label>
+        {errorTab === INPUT_TAB && <ErrorPanel jobError={jobError} />}
+      </div>
+    </>
+  )
+
+  const renderStep = (step: JobStepDto) => (
+    <StepPanel step={step} now={now}>
+      {!current ? (
+        <div className="placeholder">Шаг выполнится после запуска адаптации.</div>
+      ) : (
+        <>
+          {step.name === 'adapt' && (
+            <p className="hint">
+              Агент: {current.agentId} · модель: {current.modelId}
+            </p>
+          )}
+          {step.status === 'Pending' && current.status !== 'Failed' && (
+            <div className="placeholder">Шаг начнётся после завершения предыдущих.</div>
+          )}
+          {current.status === 'AwaitingReview' && focusStep(current) === step.name && (
+            <Suspense fallback={<div className="hint">Загрузка редактора…</div>}>
+              <CvReviewPanel job={current} />
+            </Suspense>
+          )}
+          {errorTab === step.name && <ErrorPanel jobError={jobError} />}
+          {step.name === 'export-pdf' && current.status === 'Succeeded' && (
+            <section className="preview-panel" aria-label="Результат PDF">
+              <div className="panel-header">
+                <h3>Предпросмотр</h3>
+                {pdf.blobUrl && <DownloadButton blobUrl={pdf.blobUrl} fileName={current.fileName} />}
+              </div>
+              {pdf.blobUrl ? <PdfPreview blobUrl={pdf.blobUrl} /> : pdf.isLoading && <div className="hint">Загрузка PDF…</div>}
+            </section>
+          )}
+        </>
+      )}
+    </StepPanel>
+  )
+
+  const selectedStep = steps.find(s => s.name === selected)
+  const total = current && formatDuration(current.startedAt ?? current.createdAt, current.finishedAt, now)
 
   return (
     <div className="app">
@@ -72,60 +178,53 @@ export default function App() {
         <span className="hint">Адаптация CV под вакансию → PDF на одну страницу</span>
       </header>
       <HealthBanner />
-      <main className="columns">
-        <section className="column input-column" aria-label="Ввод">
-          <VacancyInput value={vacancyText} onChange={setVacancyText} />
-          <BaseCvInput value={cvText} onChange={text => setCvText(text)} />
-          {agents.error ? (
-            <div className="field-error" role="alert">
-              Не удалось загрузить список агентов: {agents.error.message}
+      <main className="workspace">
+        <PipelineTabs
+          tabs={tabs}
+          selected={selected}
+          onSelect={setSelectedTab}
+          header={
+            <div className="pipeline-summary">
+              {current ? (
+                <>
+                  <span className={`badge status-${current.status.toLowerCase()}`}>{jobLabels[current.status]}</span>
+                  {total && <span className="hint">Общее время: {total}</span>}
+                </>
+              ) : (
+                <span className="hint">
+                  {jobId !== null && !jobNotFound ? 'Загрузка задачи…' : 'Заполните вакансию и CV и нажмите «Адаптировать».'}
+                </span>
+              )}
             </div>
-          ) : (
-            <AgentSelector
-              agents={agents.data ?? []}
-              agentId={selection.agentId}
-              modelId={selection.modelId}
-              onChange={selection.select}
-            />
-          )}
-          <label className="checkbox">
-            <input type="checkbox" checked={review} onChange={e => setReviewSetting(String(e.target.checked))} />
-            Проверить изменения перед генерацией PDF
-          </label>
-          <AdaptButton
-            vacancyText={vacancyText}
-            cvValid={cv.status === 'valid'}
-            agentId={selection.agentId}
-            modelId={selection.modelId}
-            submitting={createJob.isPending}
-            jobStatus={current?.status ?? null}
-            onClick={submit}
-          />
-        </section>
-        <section className="column output-column" aria-label="Результат">
-          {!current && !apiError && (
-            <div className="placeholder">
-              {jobId !== null && !jobNotFound ? 'Загрузка задачи…' : 'Заполните вакансию и CV и нажмите «Адаптировать».'}
-            </div>
-          )}
-          {current && <JobProgress job={current} />}
-          {current?.status === 'AwaitingReview' && (
-            <Suspense fallback={<div className="hint">Загрузка редактора…</div>}>
-              <CvReviewPanel job={current} />
-            </Suspense>
-          )}
-          <ErrorPanel jobError={jobError} apiError={apiError} />
-          {current?.status === 'Succeeded' && (
-            <section className="panel preview-panel" aria-label="Результат PDF">
-              <div className="panel-header">
-                <h2>Предпросмотр</h2>
-                {pdf.blobUrl && <DownloadButton blobUrl={pdf.blobUrl} fileName={current.fileName} />}
-              </div>
-              {pdf.blobUrl ? <PdfPreview blobUrl={pdf.blobUrl} /> : pdf.isLoading && <div className="hint">Загрузка PDF…</div>}
-            </section>
-          )}
+          }
+        />
+        <section
+          className="panel step-panel"
+          role="tabpanel"
+          id={panelId(selected)}
+          aria-labelledby={tabId(selected)}
+          tabIndex={0}
+        >
+          <ErrorPanel apiError={apiError} />
+          {selectedStep ? renderStep(selectedStep) : renderInput()}
         </section>
       </main>
+      {/* Agent, model and the start button stay in reach on every tab. */}
+      <footer className="app-footer" aria-label="Запуск">
+        {agents.error ? (
+          <div className="field-error" role="alert">
+            Не удалось загрузить список агентов: {agents.error.message}
+          </div>
+        ) : (
+          <AgentSelector
+            agents={agents.data ?? []}
+            agentId={selection.agentId}
+            modelId={selection.modelId}
+            onChange={selection.select}
+          />
+        )}
+        <AdaptButton {...conditions} onClick={submit} />
+      </footer>
     </div>
   )
 }

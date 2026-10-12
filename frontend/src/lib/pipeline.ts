@@ -1,0 +1,47 @@
+import type { JobDto, JobStatus, JobStepDto, StepStatus } from '../api/types'
+
+/** The first tab: vacancy, base CV, agent — everything the pipeline starts from. */
+export const INPUT_TAB = 'input'
+
+export const tabId = (id: string) => `tab-${id}`
+export const panelId = (id: string) => `panel-${id}`
+
+export const stepIcons: Record<StepStatus, { icon: string; label: string }> = {
+  Pending: { icon: '○', label: 'Ожидание' },
+  Running: { icon: '◐', label: 'Выполняется' },
+  Succeeded: { icon: '✓', label: 'Готово' },
+  Failed: { icon: '✕', label: 'Ошибка' },
+}
+
+export const jobLabels: Record<JobStatus, string> = {
+  Queued: 'В очереди',
+  Running: 'Выполняется',
+  AwaitingReview: 'Ожидает проверки',
+  Succeeded: 'Готово',
+  Failed: 'Ошибка',
+}
+
+/** Steps shown before any job exists; the real list comes from the server with the job. */
+export function plannedSteps(review: boolean): JobStepDto[] {
+  return ['adapt', ...(review ? ['review'] : []), 'render-latex', 'export-pdf'].map(name => ({
+    name,
+    status: 'Pending',
+    startedAt: null,
+    finishedAt: null,
+    message: null,
+  }))
+}
+
+/** The step the job is "at": the failed one, the running one, or the last one once it is done. */
+export function focusStep(job: JobDto): string {
+  const names = job.steps.map(s => s.name)
+  const last = names.at(-1) ?? INPUT_TAB
+  if (job.status === 'Failed') {
+    const failed = job.error?.step ?? job.steps.find(s => s.status === 'Failed')?.name
+    // A job-level failure (e.g. a full queue) belongs to no step.
+    return failed && names.includes(failed) ? failed : INPUT_TAB
+  }
+  if (job.status === 'Succeeded') return last
+  if (job.currentStep && names.includes(job.currentStep)) return job.currentStep
+  return job.steps.find(s => s.status !== 'Succeeded')?.name ?? last
+}

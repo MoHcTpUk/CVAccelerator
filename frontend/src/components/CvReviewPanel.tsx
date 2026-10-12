@@ -16,7 +16,7 @@ export default function CvReviewPanel({ job }: { job: JobDto }) {
   const review = useReview(job)
 
   return (
-    <section className="panel review-panel" aria-label="Проверка изменений">
+    <section className="review-panel" aria-label="Проверка изменений">
       {review.data ? (
         <ReviewEditor key={job.id} jobId={job.id} review={review.data} />
       ) : review.error ? (
@@ -59,8 +59,7 @@ function ReviewEditor({ jobId, review }: { jobId: string; review: JobReviewDto }
 
   return (
     <>
-      <div className="panel-header">
-        <h2>Проверка изменений</h2>
+      <div className="review-toolbar">
         <span className="diff-stats" aria-label={`Добавлено строк: ${stats.added}, удалено строк: ${stats.removed}`}>
           <span className="diff-added">+{stats.added}</span> <span className="diff-removed">−{stats.removed}</span>
         </span>

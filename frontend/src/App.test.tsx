@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
@@ -54,6 +54,7 @@ async function fillForm() {
 }
 
 const adaptButton = () => screen.getByRole('button', { name: /Адаптировать/ })
+const tab = (name: RegExp) => screen.getByRole('tab', { name })
 
 describe('App', () => {
   const createObjectURL = vi.fn(() => 'blob:mock-pdf')
@@ -88,9 +89,17 @@ describe('App', () => {
     })
     expect(sessionStorage.getItem('cvacc.jobId')).toBe('job1')
 
+    // The selected tab follows the running step.
     expect(await screen.findByText('Агент запущен', {}, { timeout: 4000 })).toBeInTheDocument()
+    expect(tab(/Адаптация под вакансию/)).toHaveAttribute('aria-selected', 'true')
+    // The start controls live in the footer, outside the tabs.
     expect(adaptButton()).toBeDisabled()
+    await userEvent.click(tab(/Исходные данные/))
 
+    // Once the user left the current step, the tab stays where it is.
+    await waitFor(() => expect(within(tab(/Сборка PDF/)).getByRole('img', { name: 'Готово' })).toBeInTheDocument(), { timeout: 5000 })
+    expect(tab(/Исходные данные/)).toHaveAttribute('aria-selected', 'true')
+    await userEvent.click(tab(/Сборка PDF/))
     const iframe = await screen.findByTitle('Предпросмотр PDF', {}, { timeout: 5000 })
     expect(iframe).toHaveAttribute('src', 'blob:mock-pdf')
     expect(createObjectURL).toHaveBeenCalledOnce()
@@ -203,6 +212,7 @@ describe('App', () => {
     const panel = await screen.findByRole('alert', { name: 'Ошибка' }, { timeout: 5000 })
     expect(panel).toHaveTextContent('Адаптация под вакансию')
     expect(panel).toHaveTextContent('Orca не запущена')
+    expect(tab(/Адаптация под вакансию/)).toHaveAttribute('aria-selected', 'true')
     expect(adaptButton()).toBeEnabled()
   })
 
