@@ -17,6 +17,7 @@ public static class JobsEndpoints
     public const string JobInProgressDetail = "Задача ещё выполняется";
     public const string StepArtifactNotFoundDetail = "Результат шага недоступен";
     public const string NotAwaitingReviewDetail = "Задача не ожидает проверки";
+    public const string JobFinishedDetail = "Задача уже завершена";
     public const string ApprovedMessage = "Подтверждено";
     public const string ApprovedWithEditsMessage = "Подтверждено с правками";
 
@@ -37,6 +38,7 @@ public static class JobsEndpoints
         jobs.MapGet("/{id}/steps/{step}/artifact", GetStepArtifactAsync);
         jobs.MapGet("/{id}/review", GetReviewAsync);
         jobs.MapPost("/{id}/approve", ApproveAsync);
+        jobs.MapPost("/{id}/cancel", CancelAsync);
         return api;
     }
 
@@ -234,6 +236,32 @@ public static class JobsEndpoints
                 CancellationToken.None).ConfigureAwait(false);
             return TypedResults.Problem(statusCode: StatusCodes.Status503ServiceUnavailable, detail: QueueFullDetail);
         }
+
+        return TypedResults.Accepted(JobPath(jobId), new CreateJobResponse(jobId.ToString()));
+    }
+
+    private static async Task<IResult> CancelAsync(
+        string id,
+        IJobStore store,
+        IJobCanceller canceller,
+        TimeProvider timeProvider,
+        CancellationToken ct)
+    {
+        var job = JobId.TryParse(id, out var jobId) ? await store.GetAsync(jobId, ct).ConfigureAwait(false) : null;
+        if (job is null)
+            return NotFound();
+
+        // A queued or paused job is cancelled here (the processor skips it when dequeued); a running one is stopped by
+        // the processor, which then marks it cancelled.
+        job = await store.UpdateAsync(
+            jobId,
+            s => s.Status is JobStatus.Queued or JobStatus.AwaitingReview ? s.Cancel(timeProvider.GetUtcNow()) : s,
+            CancellationToken.None).ConfigureAwait(false);
+
+        if (job.Status == JobStatus.Running)
+            canceller.Cancel(jobId);
+        else if (job.Status != JobStatus.Cancelled)
+            return TypedResults.Problem(statusCode: StatusCodes.Status409Conflict, detail: JobFinishedDetail);
 
         return TypedResults.Accepted(JobPath(jobId), new CreateJobResponse(jobId.ToString()));
     }

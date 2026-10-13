@@ -4,6 +4,7 @@ import type { JobStepDto } from './api/types'
 import { AdaptButton } from './components/AdaptButton'
 import { AgentSelector } from './components/AgentSelector'
 import { BASE_CV_STORAGE_KEY, BaseCvInput } from './components/BaseCvInput'
+import { CancelButton } from './components/CancelButton'
 import { ErrorPanel } from './components/ErrorPanel'
 import { HealthBanner } from './components/HealthBanner'
 import { PdfPreview } from './components/PdfPreview'
@@ -12,6 +13,7 @@ import { StepPanel } from './components/StepPanel'
 import { VacancyInput } from './components/VacancyInput'
 import { useAgents } from './hooks/useAgents'
 import { useAgentSelection } from './hooks/useAgentSelection'
+import { useCancelJob } from './hooks/useCancelJob'
 import { useCreateJob } from './hooks/useCreateJob'
 import { isNotFound, useJob } from './hooks/useJob'
 import { readStorage, useLocalStorage, writeStorage } from './hooks/useLocalStorage'
@@ -52,6 +54,7 @@ export default function App() {
   }
 
   const createJob = useCreateJob()
+  const cancelJob = useCancelJob()
   // A saved job that no longer exists (expired after Jobs:Ttl) is forgotten and not shown.
   const job = useJob(jobId, () => writeStorage('sessionStorage', JOB_ID_STORAGE_KEY, null))
   const jobNotFound = isNotFound(job.error)
@@ -59,6 +62,7 @@ export default function App() {
 
   const submit = () => {
     if (cv.status !== 'valid' || !selection.agentId || !selection.modelId) return
+    cancelJob.reset()
     createJob.mutate(
       { vacancyText, baseCv: cv.cv, agentId: selection.agentId, modelId: selection.modelId, review },
       { onSuccess: response => setJobId(response.jobId) },
@@ -68,7 +72,13 @@ export default function App() {
   const current = jobId !== null && !jobNotFound ? job.data : undefined
   // A rejected POST is about the latest attempt, so it hides the previous job's failure.
   const jobError = !createJob.error && current?.status === 'Failed' ? current.error : null
-  const apiError = asApiError(createJob.error) ?? (jobNotFound ? null : asApiError(job.error)) ?? asApiError(pdf.error)
+  const apiError =
+    asApiError(createJob.error) ??
+    asApiError(cancelJob.error) ??
+    (jobNotFound ? null : asApiError(job.error)) ??
+    asApiError(pdf.error)
+  // A running job stops at its processor, so it stays Running for a moment after the request is accepted.
+  const cancelling = cancelJob.isPending || (cancelJob.isSuccess && cancelJob.variables === current?.id)
   const now = useNow(current?.status === 'Queued' || current?.status === 'Running')
 
   const conditions = {
@@ -144,7 +154,7 @@ export default function App() {
               Агент: {current.agentId} · модель: {current.modelId}
             </p>
           )}
-          {step.status === 'Pending' && current.status !== 'Failed' && (
+          {step.status === 'Pending' && current.status !== 'Failed' && current.status !== 'Cancelled' && (
             <div className="placeholder">Шаг начнётся после завершения предыдущих.</div>
           )}
           {current.status === 'AwaitingReview' && focusStep(current) === step.name && (
@@ -173,7 +183,6 @@ export default function App() {
     <div className="app">
       <header className="app-header">
         <h1>CV Accelerator</h1>
-        <span className="hint">Адаптация CV под вакансию → PDF на одну страницу</span>
       </header>
       <HealthBanner />
       <main className="workspace">
@@ -207,7 +216,7 @@ export default function App() {
           {selectedStep ? renderStep(selectedStep) : renderInput()}
         </section>
       </main>
-      {/* Agent, model and the start button stay in reach on every tab. */}
+      {/* Agent, model and the start and cancel buttons stay in reach on every tab. */}
       <footer className="app-footer" aria-label="Запуск">
         {agents.error ? (
           <div className="field-error" role="alert">
@@ -221,7 +230,14 @@ export default function App() {
             onChange={selection.select}
           />
         )}
-        <AdaptButton {...conditions} onClick={submit} />
+        <div className="footer-actions">
+          <CancelButton
+            jobStatus={current?.status ?? null}
+            cancelling={cancelling}
+            onClick={() => current && cancelJob.mutate(current.id)}
+          />
+          <AdaptButton {...conditions} onClick={submit} />
+        </div>
       </footer>
     </div>
   )

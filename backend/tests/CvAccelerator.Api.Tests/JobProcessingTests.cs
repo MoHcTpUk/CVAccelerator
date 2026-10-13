@@ -152,6 +152,78 @@ public sealed class JobProcessingTests
     }
 
     [Fact]
+    public async Task Cancel_RunningJob_StopsPipeline_QueuedJobIsSkipped()
+    {
+        var llm = new FakeLlmClient(_ => TestData.BaseCvJson, waitForSignal: true);
+        await using var factory = new ApiFactory(llm);
+        using var client = factory.CreateClient();
+
+        var first = await client.CreateJobAsync();
+        await llm.WaitEnteredAsync(Ct);
+        var second = await client.CreateJobAsync();
+
+        (await client.PostAsync($"/api/jobs/{second}/cancel", null, Ct)).StatusCode.ShouldBe(HttpStatusCode.Accepted);
+        var queued = await client.GetJobAsync(second);
+        queued.Status.ShouldBe(JobStatus.Cancelled);
+        queued.FinishedAt.ShouldNotBeNull();
+        queued.Steps.ShouldAllBe(s => s.Status == JobStepStatus.Pending);
+
+        (await client.PostAsync($"/api/jobs/{first}/cancel", null, Ct)).StatusCode.ShouldBe(HttpStatusCode.Accepted);
+        var job = await client.WaitFinishedAsync(first);
+        job.Status.ShouldBe(JobStatus.Cancelled);
+        job.CurrentStep.ShouldBeNull();
+        job.Steps[0].Status.ShouldBe(JobStepStatus.Failed);
+        job.Steps[0].Message.ShouldBe(JobSnapshot.CancelledMessage);
+        job.Steps.Skip(1).ShouldAllBe(s => s.Status == JobStepStatus.Pending);
+
+        // The cancelled queued job never reaches the LLM.
+        await Task.Delay(300, Ct);
+        llm.Calls.ShouldBe(1);
+        (await client.GetJobAsync(second)).Status.ShouldBe(JobStatus.Cancelled);
+
+        var again = await client.PostAsync($"/api/jobs/{first}/cancel", null, Ct);
+        again.StatusCode.ShouldBe(HttpStatusCode.Accepted);
+    }
+
+    [Fact]
+    public async Task Cancel_AwaitingReview_EndsJob_FinishedJobIs409()
+    {
+        await using var factory = new ApiFactory(new FakeLlmClient(_ => TestData.CvFor("Northwind Health")));
+        using var client = factory.CreateClient();
+
+        var id = await client.CreateJobAsync(TestData.Body(review: true));
+        var awaiting = await client.WaitForAsync(id, j => j.Status != JobStatus.Queued && j.Status != JobStatus.Running);
+        awaiting.Status.ShouldBe(JobStatus.AwaitingReview, awaiting.Error?.Message);
+
+        (await client.PostAsync($"/api/jobs/{id}/cancel", null, Ct)).StatusCode.ShouldBe(HttpStatusCode.Accepted);
+        var job = await client.GetJobAsync(id);
+        job.Status.ShouldBe(JobStatus.Cancelled);
+        job.ReviewUrl.ShouldBeNull();
+        job.Steps.Single(s => s.Name == "review").Status.ShouldBe(JobStepStatus.Failed);
+
+        var approve = await client.PostAsJsonAsync(
+            $"/api/jobs/{id}/approve", new JsonObject { ["cv"] = TestData.CvFor("Fabrikam") }, Ct);
+        approve.StatusCode.ShouldBe(HttpStatusCode.Conflict);
+    }
+
+    [Fact]
+    public async Task Cancel_FinishedJob_Is409_UnknownJob_Is404()
+    {
+        await using var factory = new ApiFactory(new FakeLlmClient(_ => "{not json"));
+        using var client = factory.CreateClient();
+
+        var id = await client.CreateJobAsync();
+        (await client.WaitFinishedAsync(id)).Status.ShouldBe(JobStatus.Failed);
+
+        var finished = await client.PostAsync($"/api/jobs/{id}/cancel", null, Ct);
+        finished.StatusCode.ShouldBe(HttpStatusCode.Conflict);
+        (await finished.ReadProblemAsync()).Detail.ShouldBe(JobsEndpoints.JobFinishedDetail);
+        (await client.GetJobAsync(id)).Status.ShouldBe(JobStatus.Failed);
+
+        (await client.PostAsync($"/api/jobs/{JobId.New()}/cancel", null, Ct)).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+    }
+
+    [Fact]
     public async Task FullQueue_Returns503()
     {
         var llm = new FakeLlmClient(_ => TestData.BaseCvJson, waitForSignal: true);

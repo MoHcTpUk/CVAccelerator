@@ -30,6 +30,8 @@ public static class InfrastructureServiceCollectionExtensions
         services.TryAddSingleton<IJobStore>(sp => sp.GetRequiredService<InMemoryJobStore>());
         services.TryAddSingleton<IJobQueue, ChannelJobQueue>();
         services.TryAddSingleton<PdfFileNameBuilder>();
+        services.TryAddSingleton<RunningJobs>();
+        services.TryAddSingleton<IJobCanceller>(sp => sp.GetRequiredService<RunningJobs>());
 
         services.AddHostedService<WorkspaceJanitorService>();
         services.AddHostedService<JobStoreCleanupService>();

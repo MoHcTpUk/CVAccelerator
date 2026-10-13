@@ -1,4 +1,4 @@
-export type JobStatus = 'Queued' | 'Running' | 'AwaitingReview' | 'Succeeded' | 'Failed';
+export type JobStatus = 'Queued' | 'Running' | 'AwaitingReview' | 'Succeeded' | 'Failed' | 'Cancelled';
 export type StepStatus = 'Pending' | 'Running' | 'Succeeded' | 'Failed';
 export interface AgentDto { id: string; displayName: string; models: string[] }
 export interface CreateJobRequest { vacancyText: string; baseCv: unknown; agentId: string; modelId: string; review?: boolean }

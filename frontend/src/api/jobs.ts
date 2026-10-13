@@ -21,3 +21,8 @@ export function getReview(reviewUrl: string, signal?: AbortSignal): Promise<JobR
 export function approveJob(jobId: string, cv: unknown): Promise<CreateJobResponse> {
   return postJson<CreateJobResponse>(`/api/jobs/${encodeURIComponent(jobId)}/approve`, { cv })
 }
+
+/** Stops a queued, running or paused job; it ends Cancelled. */
+export function cancelJob(jobId: string): Promise<CreateJobResponse> {
+  return postJson<CreateJobResponse>(`/api/jobs/${encodeURIComponent(jobId)}/cancel`, {})
+}

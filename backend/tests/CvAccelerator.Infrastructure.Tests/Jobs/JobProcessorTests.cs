@@ -162,6 +162,7 @@ public sealed class JobProcessorTests
         workspaces,
         runner,
         new PdfFileNameBuilder(TimeProvider.System),
+        new RunningJobs(),
         Options.Create(new JobsOptions()),
         TimeProvider.System,
         NullLogger<JobProcessor>.Instance);

@@ -115,6 +115,10 @@ public sealed class PipelineContext
   ставит задачу в очередь; `JobProcessor` видит `PausedAtStep`, кладёт подтверждённое CV в `adapted-cv` и запускает
   пайплайн с `ResumeAfterStep` (новая рабочая папка, `StartedAt` не меняется). Брошенное ревью истекает через
   `Jobs:Ttl` от `ReviewRequestedAt`.
+- Отмена (`POST /cancel`): задачу в `Queued` или `AwaitingReview` эндпоинт сразу переводит в `Cancelled`
+  (`JobSnapshot.Cancel`; `JobProcessor` пропускает отменённую задачу, взятую из очереди). Для `Running` —
+  `IJobCanceller` (`RunningJobs`) отменяет токен задачи; пайплайн прерывается, процессор помечает задачу `Cancelled`.
+  Выполнявшийся шаг становится `Failed` с сообщением «Выполнение отменено».
 - Будущие шаги добавляются без правки существующих: `ats-score`, `cover-letter`, `translate`, `export-docx` и т.д.
 
 ## 5. Подсистема 1 — Адаптация CV (LLM)
@@ -254,9 +258,10 @@ Modern эталона, плюс кириллица; Latin Modern кирилли�
 | ----- | ----------------------- | -------------------------------------------------------------------------- |
 | GET   | `/api/agents`           | Каталог агентов и моделей                                                  |
 | POST  | `/api/jobs`             | Тело: `{ vacancyText, baseCv (объект или строка с JSON), agentId, modelId, review? (по умолчанию false) }` → `202 { jobId }` + `Location` |
-| GET   | `/api/jobs/{id}`        | `JobDto`: `status` (`Queued/Running/AwaitingReview/Succeeded/Failed`), `currentStep`, `steps[]` (статус, время, последнее сообщение, `artifactUrl`/`artifactFileName` — результат шага после успеха), `error{step, message, details}`, `pdfUrl`, `fileName`, `reviewUrl` (только в `AwaitingReview`) |
+| GET   | `/api/jobs/{id}`        | `JobDto`: `status` (`Queued/Running/AwaitingReview/Succeeded/Failed/Cancelled`), `currentStep`, `steps[]` (статус, время, последнее сообщение, `artifactUrl`/`artifactFileName` — результат шага после успеха), `error{step, message, details}`, `pdfUrl`, `fileName`, `reviewUrl` (только в `AwaitingReview`) |
 | GET   | `/api/jobs/{id}/review` | `{ baseCv, proposedCv }` — строки, сериализованные одинаково (`CvJson.Serialize`), чтобы построчный diff показывал только смысловые изменения; `409` вне `AwaitingReview` |
 | POST  | `/api/jobs/{id}/approve`| Тело: `{ cv (объект или строка с JSON) }` → `202`; задача снова в очереди и продолжает с `render-latex`. `400` — некорректное CV (задача ждёт дальше), `409` — задача не ожидает проверки, `503` — очередь полна (задача остаётся в `AwaitingReview`) |
+| POST  | `/api/jobs/{id}/cancel` | → `202`; задача в `Queued`/`AwaitingReview` сразу `Cancelled`, `Running` — останавливается и вскоре становится `Cancelled` (повтор — тоже `202`). `409` — задача уже завершена (`Succeeded`/`Failed`) |
 | GET   | `/api/jobs/{id}/events` | SSE — **не реализовано в этой итерации** (поллинг `GET /api/jobs/{id}`)   |
 | GET   | `/api/jobs/{id}/pdf`    | `application/pdf` (inline; `?download=1` → attachment), имя `cv-<company>-<date>.pdf` |
 | GET   | `/api/jobs/{id}/steps/{step}/artifact` | Результат шага (attachment): `adapt`/`review` — CV `.json`, `render-latex` — `.tex`, `export-pdf` — `.pdf`; имя `cv-<company>-<date>.<ext>`. `404`, пока шаг не сохранил результат (не выполнен, упал или скрыт) |
@@ -299,6 +304,7 @@ Modern эталона, плюс кириллица; Latin Modern кирилли�
 - `AgentSelector` + `useAgentSelection` — агент → модели (из `GET /api/agents`), выбор в `localStorage`.
 - Галочка «Проверить изменения перед генерацией PDF» (по умолчанию вкл., `localStorage`) → `review` в POST.
 - `AdaptButton` — POST `/api/jobs`; неактивна при пустой вакансии, невалидном CV и во время обработки.
+- `CancelButton` («Отмена», рядом с «Адаптировать») — `POST /cancel`; активна в `Queued`/`Running`/`AwaitingReview`.
 - `CvReviewPanel` (lazy-чанк с CodeMirror) — при `AwaitingReview`: diff базового и предложенного CV в стиле Git
   (`@codemirror/merge`): «Построчно» (unified, кнопки принять/откатить фрагмент) или «Рядом» (split, база read-only,
   стрелка отката), подсветка изменённых слов, счётчик `+N −M`, переход между изменениями. Правая сторона

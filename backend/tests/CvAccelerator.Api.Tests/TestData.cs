@@ -62,7 +62,7 @@ internal static class TestData
 
     /// <summary>Polls until the job reaches a terminal status (60 s timeout).</summary>
     public static async Task<JobDto> WaitFinishedAsync(this HttpClient client, string id) =>
-        await client.WaitForAsync(id, j => j.Status is JobStatus.Succeeded or JobStatus.Failed);
+        await client.WaitForAsync(id, j => j.Status is JobStatus.Succeeded or JobStatus.Failed or JobStatus.Cancelled);
 
     public static async Task<JobDto> WaitForAsync(this HttpClient client, string id, Func<JobDto, bool> condition)
     {

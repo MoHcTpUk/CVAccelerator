@@ -232,6 +232,41 @@ describe('App', () => {
     expect(adaptButton()).toBeEnabled()
   })
 
+  it('cancels the running job', async () => {
+    const cancelled = makeJob({
+      status: 'Cancelled',
+      finishedAt: '2026-10-12T10:00:05Z',
+      steps: [
+        { name: 'adapt', status: 'Failed', startedAt: '2026-10-12T10:00:01Z', finishedAt: '2026-10-12T10:00:05Z', message: 'Выполнение отменено', artifactUrl: null, artifactFileName: null },
+      ],
+    })
+    let cancelRequested = false
+    const fetchMock = mockFetch((method, url) => {
+      if (url === '/health') return jsonResponse(healthy)
+      if (url === '/api/agents') return jsonResponse(agents)
+      if (method === 'POST' && url === '/api/jobs') return jsonResponse({ jobId: 'job1' }, 202)
+      if (method === 'GET' && url === '/api/jobs/job1') return jsonResponse(cancelRequested ? cancelled : running)
+      if (method === 'POST' && url === '/api/jobs/job1/cancel') {
+        cancelRequested = true
+        return jsonResponse({ jobId: 'job1' }, 202)
+      }
+      throw new Error(`Unexpected request ${method} ${url}`)
+    })
+    renderWithClient(<App />)
+
+    const cancelButton = () => screen.getByRole('button', { name: /Отмена/ })
+    await fillForm()
+    expect(cancelButton()).toBeDisabled()
+    await userEvent.click(adaptButton())
+    expect(await screen.findByText('Агент запущен', {}, { timeout: 4000 })).toBeInTheDocument()
+
+    await userEvent.click(cancelButton())
+    expect(callsTo(fetchMock, 'POST', '/api/jobs/job1/cancel')).toHaveLength(1)
+    expect(await screen.findByText('Отменено', { selector: '.badge' }, { timeout: 4000 })).toBeInTheDocument()
+    expect(cancelButton()).toBeDisabled()
+    expect(adaptButton()).toBeEnabled()
+  })
+
   it('resumes polling of the job saved in sessionStorage after a reload', async () => {
     sessionStorage.setItem('cvacc.jobId', 'job1')
     const fetchMock = serveBackend([running, succeeded])

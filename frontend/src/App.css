@@ -11,6 +11,8 @@
   --running: #d29922;
   --error: #f85149;
   --error-bg: #2d1517;
+  --danger: #da3633;
+  --danger-hover: #f85149;
   --warn-bg: #2b2111;
   --warn-border: #9e6a03;
 
@@ -199,8 +201,17 @@ h3 {
   max-width: 640px;
 }
 
-.app-footer > .button {
+.footer-actions {
+  display: flex;
+  gap: 8px;
   margin-left: auto;
+}
+
+.footer-actions .button {
+  padding: 8px 18px;
+}
+
+.footer-actions .button.primary {
   min-width: 180px;
 }
 
@@ -235,8 +246,12 @@ h3 {
     padding: 10px 16px;
   }
 
-  .app-footer > .button {
+  .footer-actions {
     flex: 1 1 100%;
+  }
+
+  .footer-actions .button.primary {
+    flex: 1;
   }
 
   .app-footer {
@@ -373,6 +388,15 @@ textarea[aria-invalid='true'] {
   background: var(--accent-hover);
 }
 
+.button.danger {
+  background: var(--danger);
+  color: #fff;
+}
+
+.button.danger:hover:not(:disabled) {
+  background: var(--danger-hover);
+}
+
 .button.secondary {
   background: var(--surface);
   color: var(--text);
@@ -435,6 +459,10 @@ textarea[aria-invalid='true'] {
 
 .status-failed {
   color: var(--error);
+}
+
+.status-cancelled {
+  color: var(--muted);
 }
 
 .step-icon {

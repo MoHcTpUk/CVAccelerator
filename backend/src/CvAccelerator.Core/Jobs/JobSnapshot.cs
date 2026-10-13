@@ -11,6 +11,9 @@ public enum JobStatus
     AwaitingReview,
     Succeeded,
     Failed,
+
+    /// <summary>Stopped by the user (<see cref="JobSnapshot.Cancel"/>).</summary>
+    Cancelled,
 }
 
 public enum JobStepStatus
@@ -35,6 +38,8 @@ public sealed record JobStepSnapshot(
 /// <summary>Immutable job state. Job status transitions are made by the job processor, not by <see cref="Apply"/>.</summary>
 public sealed record JobSnapshot
 {
+    public const string CancelledMessage = "Выполнение отменено";
+
     public required JobId Id { get; init; }
     public required JobStatus Status { get; init; }
     public required DateTimeOffset CreatedAt { get; init; }
@@ -72,6 +77,18 @@ public sealed record JobSnapshot
             Steps = [.. stepNames.Select(name => new JobStepSnapshot(name, JobStepStatus.Pending, null, null, null))],
         };
     }
+
+    /// <summary>Marks the job cancelled; a step that was running (or waiting for review) is marked failed.</summary>
+    public JobSnapshot Cancel(DateTimeOffset now) => this with
+    {
+        Status = JobStatus.Cancelled,
+        FinishedAt = now,
+        CurrentStep = null,
+        ReviewRequestedAt = null,
+        Steps = [.. Steps.Select(s => s.Status == JobStepStatus.Running
+            ? s with { Status = JobStepStatus.Failed, FinishedAt = now, Message = CancelledMessage }
+            : s)],
+    };
 
     /// <summary>Applies step progress. Pure function; progress for an unknown step is ignored.</summary>
     public JobSnapshot Apply(StepProgress progress, DateTimeOffset now)

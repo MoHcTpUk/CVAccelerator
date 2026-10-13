@@ -13,6 +13,8 @@ namespace CvAccelerator.Infrastructure.Jobs;
 /// Runs queued jobs through the pipeline, at most <see cref="JobsOptions.MaxConcurrency"/> at a time.
 /// No retries: a failed job stays <see cref="JobStatus.Failed"/>. Never lets an exception stop the host.
 /// A job paused for review is enqueued again after approval and resumes after the paused step.
+/// A job cancelled by the user (<see cref="RunningJobs"/>) ends <see cref="JobStatus.Cancelled"/>; one cancelled while
+/// queued is skipped.
 /// </summary>
 public sealed partial class JobProcessor(
     IJobQueue queue,
@@ -20,6 +22,7 @@ public sealed partial class JobProcessor(
     IWorkspaceFactory workspaceFactory,
     IPipelineRunner pipelineRunner,
     PdfFileNameBuilder fileNameBuilder,
+    RunningJobs runningJobs,
     IOptions<JobsOptions> options,
     TimeProvider timeProvider,
     ILogger<JobProcessor> logger) : BackgroundService
@@ -49,10 +52,14 @@ public sealed partial class JobProcessor(
     internal async ValueTask ProcessAsync(JobId id, CancellationToken ct)
     {
         using var scope = logger.BeginScope(new Dictionary<string, object> { ["JobId"] = id.ToString() });
+        // Registered before the job is marked running, so a cancel request that sees it running reaches the pipeline.
+        using var running = runningJobs.Start(id, ct);
+        var jobCt = running.Token;
+        bool CancelledByUser() => jobCt.IsCancellationRequested && !ct.IsCancellationRequested;
 
         try
         {
-            var request = await store.GetRequestAsync(id, ct).ConfigureAwait(false);
+            var request = await store.GetRequestAsync(id, jobCt).ConfigureAwait(false);
             if (request is null)
             {
                 LogJobMissing(id);
@@ -61,11 +68,18 @@ public sealed partial class JobProcessor(
 
             var snapshot = await store.UpdateAsync(
                 id,
-                s => s with { Status = JobStatus.Running, StartedAt = s.StartedAt ?? timeProvider.GetUtcNow() },
-                ct).ConfigureAwait(false);
+                s => s.Status == JobStatus.Queued
+                    ? s with { Status = JobStatus.Running, StartedAt = s.StartedAt ?? timeProvider.GetUtcNow() }
+                    : s,
+                jobCt).ConfigureAwait(false);
+            if (snapshot.Status != JobStatus.Running)
+            {
+                LogJobSkipped(snapshot.Status);
+                return;
+            }
 
             var resumeAfter = snapshot.PausedAtStep;
-            var approvedCv = resumeAfter is null ? null : await store.GetApprovedCvAsync(id, ct).ConfigureAwait(false);
+            var approvedCv = resumeAfter is null ? null : await store.GetApprovedCvAsync(id, jobCt).ConfigureAwait(false);
             if (resumeAfter is not null && approvedCv is null)
                 throw new InvalidOperationException($"Job resumes after '{resumeAfter}' but has no approved CV.");
 
@@ -74,7 +88,7 @@ public sealed partial class JobProcessor(
             else
                 LogJobResumed(resumeAfter);
 
-            await using var workspace = await workspaceFactory.CreateAsync(id, ct).ConfigureAwait(false);
+            await using var workspace = await workspaceFactory.CreateAsync(id, jobCt).ConfigureAwait(false);
 
             var context = new PipelineContext
             {
@@ -92,14 +106,20 @@ public sealed partial class JobProcessor(
                 await SaveStepArtifactAsync(id, resumeAfter!, [ArtifactKeys.AdaptedCv], context.Artifacts).ConfigureAwait(false);
             }
 
-            var result = await pipelineRunner.RunAsync(context, ct).ConfigureAwait(false);
+            var result = await pipelineRunner.RunAsync(context, jobCt).ConfigureAwait(false);
 
             if (result.Succeeded)
-                await CompleteAsync(id, context, ct).ConfigureAwait(false);
+                await CompleteAsync(id, context, jobCt).ConfigureAwait(false);
             else if (result.PausedAtStep is { } pausedAt)
-                await PauseAsync(id, pausedAt, context, ct).ConfigureAwait(false);
+                await PauseAsync(id, pausedAt, context, jobCt).ConfigureAwait(false);
+            else if (CancelledByUser())
+                await CancelAsync(id).ConfigureAwait(false);
             else
                 await FailAsync(id, result.Error!).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (CancelledByUser())
+        {
+            await CancelAsync(id).ConfigureAwait(false);
         }
         catch (Exception ex)
         {
@@ -172,6 +192,20 @@ public sealed partial class JobProcessor(
         }
     }
 
+    /// <summary>Marks the job cancelled by the user. Uses no cancellation token: the job's token is already cancelled.</summary>
+    private async Task CancelAsync(JobId id)
+    {
+        try
+        {
+            await store.UpdateAsync(id, s => s.Cancel(timeProvider.GetUtcNow()), CancellationToken.None).ConfigureAwait(false);
+            LogJobCancelled();
+        }
+        catch (Exception ex)
+        {
+            LogStoreUpdateFailed(ex);
+        }
+    }
+
     /// <summary>
     /// Saves the last of <paramref name="writes"/> that has a file format as the step's downloadable result.
     /// Never throws: a missing download must not fail the job.
@@ -226,6 +260,12 @@ public sealed partial class JobProcessor(
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Job started: agent {AgentId}, model {ModelId}")]
     private partial void LogJobStarted(string agentId, string modelId);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Job is {Status}, not queued; skipped")]
+    private partial void LogJobSkipped(JobStatus status);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Job cancelled by the user")]
+    private partial void LogJobCancelled();
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Job resumed after step {Step}")]
     private partial void LogJobResumed(string step);

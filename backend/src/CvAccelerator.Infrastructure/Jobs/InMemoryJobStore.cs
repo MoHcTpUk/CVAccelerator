@@ -116,7 +116,7 @@ public sealed class InMemoryJobStore(IOptions<JobsOptions> options, TimeProvider
     {
         var since = snapshot.Status switch
         {
-            JobStatus.Succeeded or JobStatus.Failed => snapshot.FinishedAt,
+            JobStatus.Succeeded or JobStatus.Failed or JobStatus.Cancelled => snapshot.FinishedAt,
             JobStatus.AwaitingReview => snapshot.ReviewRequestedAt,
             _ => null,
         };

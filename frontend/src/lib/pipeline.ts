@@ -19,6 +19,7 @@ export const jobLabels: Record<JobStatus, string> = {
   AwaitingReview: 'Ожидает проверки',
   Succeeded: 'Готово',
   Failed: 'Ошибка',
+  Cancelled: 'Отменено',
 }
 
 /** Steps shown before any job exists; the real list comes from the server with the job. */
@@ -34,7 +35,7 @@ export function plannedSteps(review: boolean): JobStepDto[] {
   }))
 }
 
-/** The step the job is "at": the failed one, the running one, or the last one once it is done. */
+/** The step the job is "at": the failed (or cancelled) one, the running one, or the last one once it is done. */
 export function focusStep(job: JobDto): string {
   const names = job.steps.map(s => s.name)
   const last = names.at(-1) ?? INPUT_TAB
@@ -43,6 +44,7 @@ export function focusStep(job: JobDto): string {
     // A job-level failure (e.g. a full queue) belongs to no step.
     return failed && names.includes(failed) ? failed : INPUT_TAB
   }
+  if (job.status === 'Cancelled') return job.steps.find(s => s.status === 'Failed')?.name ?? INPUT_TAB
   if (job.status === 'Succeeded') return last
   if (job.currentStep && names.includes(job.currentStep)) return job.currentStep
   return job.steps.find(s => s.status !== 'Succeeded')?.name ?? last
