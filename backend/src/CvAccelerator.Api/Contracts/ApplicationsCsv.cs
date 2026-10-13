@@ -1,0 +1,50 @@
+using System.Globalization;
+using System.Text;
+using CvAccelerator.Core.Applications;
+
+namespace CvAccelerator.Api.Contracts;
+
+/// <summary>
+/// The history as comma-separated values (RFC 4180): a header row, CRLF line endings, and fields with a comma, quote or
+/// line break quoted with doubled quotes. Dates are in the given time zone, e.g. «2026-10-12 13:05».
+/// </summary>
+public static class ApplicationsCsv
+{
+    private static readonly string[] Headers =
+        ["Дата подачи", "CV адаптировано", "Компания", "Вакансия", "Агент", "Модель", "PDF", "Текст вакансии"];
+
+    public static string Write(IEnumerable<ApplicationRecord> records, TimeZoneInfo timeZone)
+    {
+        var csv = new StringBuilder();
+        AppendRow(csv, Headers);
+        foreach (var r in records)
+        {
+            AppendRow(csv, [
+                FormatDate(r.SubmittedAt, timeZone),
+                FormatDate(r.AdaptedAt, timeZone),
+                r.CompanyName,
+                r.VacancyUrl,
+                r.AgentId,
+                r.ModelId,
+                r.PdfFileName,
+                r.VacancyText,
+            ]);
+        }
+
+        return csv.ToString();
+    }
+
+    private static string FormatDate(DateTimeOffset value, TimeZoneInfo timeZone) =>
+        TimeZoneInfo.ConvertTime(value, timeZone).ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
+
+    private static void AppendRow(StringBuilder csv, IEnumerable<string?> fields)
+    {
+        csv.AppendJoin(',', fields.Select(Escape)).Append("\r\n");
+    }
+
+    private static string Escape(string? value)
+    {
+        value ??= "";
+        return value.AsSpan().IndexOfAny(",\"\r\n") < 0 ? value : $"\"{value.Replace("\"", "\"\"", StringComparison.Ordinal)}\"";
+    }
+}

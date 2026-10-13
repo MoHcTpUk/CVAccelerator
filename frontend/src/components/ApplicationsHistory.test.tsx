@@ -86,10 +86,20 @@ describe('ApplicationsHistory', () => {
     expect(callsTo(fetchMock, 'DELETE', '/api/applications/2')).toHaveLength(1)
   })
 
+  it('links the CSV export to the backend endpoint', async () => {
+    mockFetch(() => jsonResponse(items))
+    renderWithClient(<ApplicationsHistory />)
+
+    const link = await screen.findByRole('link', { name: 'Экспорт в CSV' })
+    expect(link).toHaveAttribute('href', '/api/applications/export')
+    expect(link).toHaveAttribute('download')
+  })
+
   it('shows a hint when the history is empty', async () => {
     mockFetch(() => jsonResponse([]))
     renderWithClient(<ApplicationsHistory />)
 
     expect(await screen.findByText(/Подач пока нет/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Экспорт в CSV' })).toBeDisabled()
   })
 })

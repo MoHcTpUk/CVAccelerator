@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { applicationsExportUrl } from '../api/applications'
 import { asApiError } from '../api/client'
 import type { ApplicationDto } from '../api/types'
 import { useApplication, useApplications, useDeleteApplication } from '../hooks/useApplications'
@@ -27,6 +28,15 @@ export function ApplicationsHistory() {
         <span className="hint">
           {query.trim() === '' ? `Всего: ${all.length}` : `Найдено: ${shown.length} из ${all.length}`}
         </span>
+        {all.length > 0 ? (
+          <a className="button secondary" href={applicationsExportUrl} download>
+            Экспорт в CSV
+          </a>
+        ) : (
+          <button type="button" className="button secondary" disabled>
+            Экспорт в CSV
+          </button>
+        )}
       </div>
       <ErrorPanel apiError={asApiError(applications.error) ?? asApiError(remove.error)} />
       <div className="field history-search">

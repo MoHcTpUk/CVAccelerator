@@ -6,6 +6,9 @@ export function createApplication(jobId: string): Promise<CreateApplicationRespo
   return postJson<CreateApplicationResponse>('/api/applications', { jobId })
 }
 
+/** The whole history as a CSV file (comma-separated), served as an attachment. */
+export const applicationsExportUrl = '/api/applications/export'
+
 export function listApplications(signal?: AbortSignal): Promise<ApplicationDto[]> {
   return getJson<ApplicationDto[]>('/api/applications', signal)
 }

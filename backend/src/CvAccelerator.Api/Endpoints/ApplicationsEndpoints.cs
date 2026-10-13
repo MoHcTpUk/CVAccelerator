@@ -21,11 +21,14 @@ public static class ApplicationsEndpoints
 
     public static string CvPath(long id) => $"/api/applications/{id}/cv";
 
+    public const string ExportPath = "/api/applications/export";
+
     public static RouteGroupBuilder MapApplicationsEndpoints(this RouteGroupBuilder api)
     {
         var applications = api.MapGroup("/applications");
         applications.MapPost("/", CreateAsync);
         applications.MapGet("/", ListAsync);
+        applications.MapGet("/export", ExportAsync);
         applications.MapGet("/{id:long}", GetAsync);
         applications.MapGet("/{id:long}/pdf", GetPdfAsync);
         applications.MapGet("/{id:long}/cv", GetCvAsync);
@@ -89,6 +92,18 @@ public static class ApplicationsEndpoints
     {
         var records = await applications.ListAsync(ct).ConfigureAwait(false);
         return TypedResults.Ok(records.Select(r => ApplicationDto.From(r)).ToList());
+    }
+
+    /// <summary>The whole history as a CSV attachment, UTF-8 with a BOM so that Excel reads Cyrillic correctly.</summary>
+    private static async Task<IResult> ExportAsync(IApplicationStore applications, TimeProvider timeProvider, CancellationToken ct)
+    {
+        var records = await applications.ListAsync(ct).ConfigureAwait(false);
+        var csv = ApplicationsCsv.Write(records, timeProvider.LocalTimeZone);
+        var date = TimeZoneInfo.ConvertTime(timeProvider.GetUtcNow(), timeProvider.LocalTimeZone);
+        var disposition = new ContentDispositionHeaderValue("attachment");
+        disposition.SetHttpFileName($"applications-{date:yyyy-MM-dd}.csv");
+        return new FileWithDispositionResult(
+            [.. Encoding.UTF8.GetPreamble(), .. Encoding.UTF8.GetBytes(csv)], "text/csv; charset=utf-8", disposition.ToString());
     }
 
     private static async Task<IResult> GetAsync(long id, IApplicationStore applications, CancellationToken ct)

@@ -98,6 +98,9 @@ Content-Type: application/json
 ### Application history, newest first
 GET {{baseUrl}}/api/applications
 
+### The whole history as CSV (comma-separated, UTF-8 with BOM)
+GET {{baseUrl}}/api/applications/export
+
 ### One application with its vacancy text
 GET {{baseUrl}}/api/applications/{{application.response.body.id}}
 

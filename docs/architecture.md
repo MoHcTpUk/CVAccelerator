@@ -272,6 +272,7 @@ Modern эталона, плюс кириллица; Latin Modern кирилли�
 | GET   | `/api/jobs/{id}/steps/{step}/artifact` | Результат шага (attachment): `adapt`/`review` — CV `.json`, `render-latex` — `.tex`, `export-pdf` — `.pdf`; имя `cv-<company>-<date>.<ext>`. `404`, пока шаг не сохранил результат (не выполнен, упал или скрыт) |
 | POST  | `/api/applications`     | «Отправлено»: тело `{ jobId }` → `201 { id }` + `Location`. `404` — задачи нет (истёк TTL), `409` — задача не `Succeeded` или уже отправлена. В `JobDto` после этого `applicationId` |
 | GET   | `/api/applications`     | История подач, новые сверху: `ApplicationDto` (`companyName`, `vacancyUrl`, `agentId`, `modelId`, `adaptedAt`, `submittedAt`, `pdfFileName`, `pdfUrl`, `cvUrl`) |
+| GET   | `/api/applications/export` | Вся история в CSV (attachment `applications-YYYY-MM-DD.csv`): разделитель — запятая, RFC 4180, UTF-8 с BOM, даты в локальном часовом поясе сервера; колонки — даты подачи и адаптации, компания, ссылка, агент, модель, PDF, текст вакансии |
 | GET   | `/api/applications/{id}`| То же + `vacancyText` |
 | GET   | `/api/applications/{id}/pdf` | PDF подачи (inline; `?download=1` → attachment) |
 | GET   | `/api/applications/{id}/cv`  | Итоговое CV (JSON, attachment) |
