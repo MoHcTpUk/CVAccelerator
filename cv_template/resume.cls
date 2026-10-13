@@ -24,8 +24,8 @@
 %   - Unicode OTF font, real space glyphs, no hyphenation: the text layer
 %     extracts as whole words in reading order;
 %   - plain-text separators (|) instead of math symbols;
-%   - standard section names are chosen in the document (Summary, Skills,
-%     Work Experience, Education).
+%   - standard section names are chosen in the document (Summary, Work Experience,
+%     Skills, Education).
 %
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 

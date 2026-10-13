@@ -83,7 +83,7 @@ public sealed class ScribanLatexRendererTests
         var source = CreateRenderer().Render(cv, LayoutOptions.Default).Source;
 
         string[] sections =
-            ["Summary", "Skills", "Work Experience", "Projects", "Education", "Certifications", "Awards", "Publications", "Volunteer Experience"];
+            ["Summary", "Work Experience", "Projects", "Skills", "Education", "Certifications", "Awards", "Publications", "Volunteer Experience"];
         var positions = sections.Select(s => source.IndexOf($@"\begin{{rSection}}{{{s}}}", StringComparison.Ordinal)).ToList();
         positions.ShouldAllBe(p => p >= 0);
         positions.ShouldBeInOrder();
