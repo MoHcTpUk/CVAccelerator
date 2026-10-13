@@ -16,6 +16,9 @@
 //   --out       output directory (default: out/render/<cv file name>); gets cv.tex, the template assets and cv.pdf
 //   --no-fit    compile the initial layout once, even if it takes more than one page
 // Exit code: 0 — PDF written, 1 — render, compile or fit error, 2 — usage error.
+//
+// Templates are read from disk on every run. The build cache of `dotnet run file.cs` does not track sources of the
+// referenced backend projects: after changing backend C# code run once with `dotnet run --no-cache scripts/render-cv.cs`.
 
 using CvAccelerator.Core.Cv;
 using CvAccelerator.Core.Pipeline;

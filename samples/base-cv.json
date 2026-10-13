@@ -5,7 +5,7 @@
     "label": "Senior Software Engineer",
     "email": "oleg.shmatkoff@gmail.com",
     "phone": "+373 60 790 996",
-    "summary": "Senior Software Engineer and Full Stack .NET Developer with 8+ years building production systems for the pharmaceutical, insurance, and government sectors. Specialized in C#, ASP.NET Core, microservices (NATS), PostgreSQL, Docker, Kubernetes, and Microsoft Azure, plus Vue.js, Angular, and TypeScript.",
+    "summary": "Senior Software Engineer and Full Stack .NET Developer with 8+ years building production systems for the pharmaceutical, insurance, and government sectors. Specialized in C#, ASP.NET Core, microservices, PostgreSQL, Kubernetes, Azure, Vue.js, Angular, and AI-assisted development with Claude Code.",
     "location": {
       "city": "Chisinau",
       "countryCode": "MD",
@@ -28,9 +28,10 @@
       "startDate": "2022-03",
       "highlights": [
         "Architected and delivered a domain-driven microservice system (12+ services) over the NATS message bus.",
+        "Integrated AI-assisted development with Claude Code into workflows, doubling feature delivery speed.",
         "Optimized PostgreSQL full-text search across 10M+ records, cutting average query time from 8s to 0.6s.",
         "Designed and built a reporting service with 20+ report types that became a core product feature.",
-        "Worked across the full stack (C#, ASP.NET Core, Vue 3, TypeScript, PostgreSQL, NATS, Docker, Kubernetes, Azure) in a team of 10, collaborating closely with QA on test coverage."
+        "Worked across the full stack (ASP.NET Core, Vue 3, TypeScript, PostgreSQL, Kubernetes) in a team of 10."
       ]
     },
     {
@@ -87,6 +88,16 @@
       ]
     },
     {
+      "name": "AI & Tools",
+      "keywords": [
+        "Claude Code",
+        "AI-Assisted Development",
+        "Generative AI",
+        "LLM",
+        "Prompt Engineering"
+      ]
+    },
+    {
       "name": "Databases",
       "keywords": [
         "PostgreSQL",
@@ -110,21 +121,14 @@
       ]
     },
     {
-      "name": "Cloud & DevOps",
+      "name": "Cloud, DevOps & Process",
       "keywords": [
         "Microsoft Azure",
         "Docker",
         "Kubernetes",
-        "CI/CD"
-      ]
-    },
-    {
-      "name": "Practices",
-      "keywords": [
+        "CI/CD",
         "Agile",
-        "Scrum",
-        "Mentoring",
-        "Cross-Team Collaboration"
+        "Scrum"
       ]
     }
   ],

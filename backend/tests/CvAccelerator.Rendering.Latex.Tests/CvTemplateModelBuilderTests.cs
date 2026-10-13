@@ -86,7 +86,7 @@ public sealed class CvTemplateModelBuilderTests
         var model = _builder.Build(TestCv.LoadBaseCv(), LayoutOptions.Default);
 
         model.Skills.Select(s => s.Name).ShouldBe(
-            [@"Languages \& Frameworks", "Databases", "Architecture", @"Cloud \& DevOps", "Practices", "Spoken Languages"]);
+            [@"Languages \& Frameworks", @"AI \& Tools", "Databases", "Architecture", @"Cloud, DevOps \& Process", "Spoken Languages"]);
         model.Skills[^1].Keywords.ShouldBe("English (B2, Upper-Intermediate), Russian (Native)");
         model.Skills[0].Keywords.ShouldStartWith(@"C\#, .NET 10, .NET Core");
     }
@@ -173,7 +173,7 @@ public sealed class CvTemplateModelBuilderTests
 
         result.Length.ShouldBe(CvTemplateModelBuilder.MaxPdfKeywords);
         result[..3].ShouldBe(["Docker", new string('y', 40), "K1"]);
-        result[^1].ShouldBe("K28");
+        result[^1].ShouldBe("K38");
     }
 
     [Fact]
@@ -185,8 +185,9 @@ public sealed class CvTemplateModelBuilderTests
         pdf.Author.ShouldBe("Oleg Shmatkov");
         pdf.Subject.ShouldBe("Curriculum Vitae");
         var keywords = pdf.Keywords.Split(", ");
-        keywords.Length.ShouldBe(CvTemplateModelBuilder.MaxPdfKeywords);
+        keywords.Length.ShouldBe(35);
         keywords[..3].ShouldBe([@"C\#", ".NET 10", ".NET Core"]);
+        keywords.ShouldContain("Claude Code");
         keywords[^1].ShouldBe("Scrum");
     }
 

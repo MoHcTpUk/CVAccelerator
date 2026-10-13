@@ -11,7 +11,7 @@ namespace CvAccelerator.Rendering.Latex;
 public sealed class CvTemplateModelBuilder
 {
     public const int MaxAddressLines = 3;
-    public const int MaxPdfKeywords = 30;
+    public const int MaxPdfKeywords = 40;
     public const int MaxSkillKeywordLength = 40;
 
     public const string LanguagesSkillName = "Spoken Languages";

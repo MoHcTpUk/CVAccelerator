@@ -137,6 +137,8 @@ dotnet run scripts/render-cv.cs -- my-cv.json --template default --out out/my --
 
 `--no-fit` компилирует начальную вёрстку один раз, даже если она длиннее страницы. Рядом с `cv.pdf` остаются `cv.tex`
 и `resume.cls` — их можно править и пересобирать вручную (`tectonic -X compile cv.tex`).
+Шаблоны читаются с диска при каждом запуске, а изменения C#-кода бэкенда кэш `dotnet run` не замечает — после них
+запустите один раз с `dotnet run --no-cache scripts/render-cv.cs`.
 
 ## Проверки
 
