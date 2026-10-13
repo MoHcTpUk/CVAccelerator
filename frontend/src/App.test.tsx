@@ -303,6 +303,64 @@ describe('App', () => {
     expect(callsTo(fetchMock, 'GET', '/api/jobs/gone')).toHaveLength(1)
   })
 
+  it('sends company and link, then records the ready CV with «Отправлено»', async () => {
+    let job = makeJob({ ...succeeded, companyName: 'Northwind Health', vacancyUrl: 'https://northwind.example/jobs/42' })
+    const fetchMock = mockFetch((method, url) => {
+      if (url === '/health') return jsonResponse(healthy)
+      if (url === '/api/agents') return jsonResponse(agents)
+      if (method === 'POST' && url === '/api/jobs') return jsonResponse({ jobId: 'job1' }, 202)
+      if (method === 'GET' && url === '/api/jobs/job1') return jsonResponse(job)
+      if (method === 'GET' && url === '/api/jobs/job1/pdf') return new Response(new Blob(['%PDF-1.7']), { headers: { 'content-type': 'application/pdf' } })
+      if (method === 'POST' && url === '/api/applications') {
+        job = { ...job, applicationId: 7 }
+        return jsonResponse({ id: 7 }, 201)
+      }
+      throw new Error(`Unexpected request ${method} ${url}`)
+    })
+    renderWithClient(<App />)
+
+    await fillForm()
+    await userEvent.type(screen.getByLabelText('Компания'), ' Northwind Health ')
+    await userEvent.type(screen.getByLabelText('Ссылка на вакансию'), 'northwind.example')
+    expect(screen.getByText('Ссылка должна начинаться с http:// или https://')).toBeInTheDocument()
+    expect(adaptButton()).toBeDisabled()
+    await userEvent.clear(screen.getByLabelText('Ссылка на вакансию'))
+    await userEvent.type(screen.getByLabelText('Ссылка на вакансию'), 'https://northwind.example/jobs/42')
+    const sent = screen.getByRole('button', { name: 'Отправлено' })
+    expect(sent).toBeDisabled()
+    await userEvent.click(adaptButton())
+
+    const [, init] = callsTo(fetchMock, 'POST', '/api/jobs')[0]
+    expect(JSON.parse(init!.body as string)).toMatchObject({
+      companyName: 'Northwind Health',
+      vacancyUrl: 'https://northwind.example/jobs/42',
+    })
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Отправлено' })).toBeEnabled())
+    await userEvent.click(screen.getByRole('button', { name: 'Отправлено' }))
+
+    expect(await screen.findByRole('button', { name: 'Отправлено ✓' })).toBeDisabled()
+    const [, post] = callsTo(fetchMock, 'POST', '/api/applications')[0]
+    expect(JSON.parse(post!.body as string)).toEqual({ jobId: 'job1' })
+  })
+
+  it('switches to the history and back', async () => {
+    mockFetch((method, url) => {
+      if (url === '/health') return jsonResponse(healthy)
+      if (url === '/api/agents') return jsonResponse(agents)
+      if (method === 'GET' && url === '/api/applications') return jsonResponse([])
+      throw new Error(`Unexpected request ${method} ${url}`)
+    })
+    renderWithClient(<App />)
+
+    await userEvent.click(screen.getByRole('button', { name: 'История' }))
+    expect(await screen.findByRole('heading', { name: 'История подач' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Адаптировать/ })).not.toBeInTheDocument()
+    expect(localStorage.getItem('cvacc.view')).toBe('history')
+
+    await userEvent.click(screen.getByRole('button', { name: 'Адаптация' }))
+    expect(adaptButton()).toBeInTheDocument()
+  })
+
   it('restores the last valid CV from localStorage', async () => {
     localStorage.setItem('cvacc.baseCv', validCvText)
     serveBackend([])

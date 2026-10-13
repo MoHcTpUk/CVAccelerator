@@ -50,6 +50,8 @@ public sealed record JobSnapshot
     public DateTimeOffset? FinishedAt { get; init; }
     public required string AgentId { get; init; }
     public required string ModelId { get; init; }
+    public string? CompanyName { get; init; }
+    public string? VacancyUrl { get; init; }
     public required IReadOnlyList<JobStepSnapshot> Steps { get; init; }
     public string? CurrentStep { get; init; }
     public PipelineError? Error { get; init; }
@@ -60,6 +62,9 @@ public sealed record JobSnapshot
 
     /// <summary>When the job entered <see cref="JobStatus.AwaitingReview"/>; abandoned reviews expire from here.</summary>
     public DateTimeOffset? ReviewRequestedAt { get; init; }
+
+    /// <summary>Set once the result is recorded in the application history (<see cref="Applications.IApplicationStore"/>).</summary>
+    public long? ApplicationId { get; init; }
 
     public static JobSnapshot CreateQueued(
         JobId id,
@@ -77,6 +82,8 @@ public sealed record JobSnapshot
             CreatedAt = now,
             AgentId = request.AgentId,
             ModelId = request.ModelId,
+            CompanyName = request.CompanyName,
+            VacancyUrl = request.VacancyUrl,
             Steps = [.. stepNames.Select(name => new JobStepSnapshot(name, JobStepStatus.Pending, null, null, null))],
         };
     }

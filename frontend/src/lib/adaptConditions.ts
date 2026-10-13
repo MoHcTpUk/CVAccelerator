@@ -2,6 +2,8 @@ import type { JobStatus } from '../api/types'
 
 export interface AdaptConditions {
   vacancyText: string
+  /** The optional vacancy link is empty or a valid http(s) URL. */
+  vacancyUrlValid: boolean
   cvValid: boolean
   agentId: string | null
   modelId: string | null
@@ -13,6 +15,7 @@ export interface AdaptConditions {
 export function canAdapt(c: AdaptConditions): boolean {
   return (
     c.vacancyText.trim() !== '' &&
+    c.vacancyUrlValid &&
     c.cvValid &&
     !!c.agentId &&
     !!c.modelId &&

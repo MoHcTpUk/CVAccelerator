@@ -20,6 +20,7 @@ public static class JobsEndpoints
     public const string JobFinishedDetail = "Задача уже завершена";
     public const string ApprovedMessage = "Подтверждено";
     public const string ApprovedWithEditsMessage = "Подтверждено с правками";
+    public const int MaxCompanyNameLength = 200;
 
     public static string JobPath(JobId id) => $"/api/jobs/{id}";
 
@@ -64,10 +65,12 @@ public static class JobsEndpoints
         }
 
         var baseCv = ParseCv(body.BaseCv, "baseCv");
+        var companyName = ParseCompanyName(body.CompanyName);
+        var vacancyUrl = ParseVacancyUrl(body.VacancyUrl);
 
         var id = JobId.New();
         var review = body.Review ?? false;
-        var request = new AdaptationRequest(body.VacancyText, baseCv, agentId, modelId, review);
+        var request = new AdaptationRequest(body.VacancyText, baseCv, agentId, modelId, review, companyName, vacancyUrl);
         // Without a review the "review" step passes instantly: it is not shown.
         var stepNames = review
             ? pipeline.StepNames
@@ -90,6 +93,28 @@ public static class JobsEndpoints
         }
 
         return TypedResults.Accepted(JobPath(id), new CreateJobResponse(id.ToString()));
+    }
+
+    private static string? ParseCompanyName(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+            return null;
+
+        value = value.Trim();
+        return value.Length <= MaxCompanyNameLength
+            ? value
+            : throw new BadRequestException($"companyName: не длиннее {MaxCompanyNameLength} символов");
+    }
+
+    private static string? ParseVacancyUrl(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+            return null;
+
+        value = value.Trim();
+        return Uri.TryCreate(value, UriKind.Absolute, out var uri) && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps)
+            ? value
+            : throw new BadRequestException("vacancyUrl: ожидается ссылка http:// или https://");
     }
 
     private static CvDocument ParseCv(JsonElement? element, string field)
@@ -273,14 +298,4 @@ public static class JobsEndpoints
 
     private static IResult NotFound() =>
         TypedResults.Problem(statusCode: StatusCodes.Status404NotFound, detail: JobNotFoundDetail);
-
-    /// <summary>File with an explicit Content-Disposition (inline or attachment, with <c>filename*</c> for Unicode).</summary>
-    private sealed class FileWithDispositionResult(byte[] content, string contentType, string contentDisposition) : IResult
-    {
-        public Task ExecuteAsync(HttpContext httpContext)
-        {
-            httpContext.Response.Headers.ContentDisposition = contentDisposition;
-            return TypedResults.File(content, contentType).ExecuteAsync(httpContext);
-        }
-    }
 }

@@ -79,6 +79,16 @@ public sealed class InMemoryJobStore(IOptions<JobsOptions> options, TimeProvider
     public Task<CvDocument?> GetApprovedCvAsync(JobId id, CancellationToken ct = default) =>
         Task.FromResult(TryGetLive(id)?.ApprovedCv);
 
+    public Task SaveResultCvAsync(JobId id, CvDocument cv, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(cv);
+        GetLive(id).ResultCv = cv;
+        return Task.CompletedTask;
+    }
+
+    public Task<CvDocument?> GetResultCvAsync(JobId id, CancellationToken ct = default) =>
+        Task.FromResult(TryGetLive(id)?.ResultCv);
+
     public Task SaveStepArtifactAsync(JobId id, string step, StepArtifact artifact, CancellationToken ct = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(step);
@@ -129,6 +139,7 @@ public sealed class InMemoryJobStore(IOptions<JobsOptions> options, TimeProvider
         public volatile byte[]? Pdf;
         public volatile CvDocument? ProposedCv;
         public volatile CvDocument? ApprovedCv;
+        public volatile CvDocument? ResultCv;
 
         public AdaptationRequest Request { get; } = request;
 

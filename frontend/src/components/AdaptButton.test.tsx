@@ -6,6 +6,7 @@ import { AdaptButton } from './AdaptButton'
 
 const ready: AdaptConditions = {
   vacancyText: 'Senior .NET Engineer',
+  vacancyUrlValid: true,
   cvValid: true,
   agentId: 'claude',
   modelId: 'claude-haiku-4-5',
@@ -28,6 +29,7 @@ describe('AdaptButton', () => {
   it.each<[string, Partial<AdaptConditions>]>([
     ['empty vacancy', { vacancyText: '' }],
     ['whitespace vacancy', { vacancyText: '   \n' }],
+    ['invalid vacancy link', { vacancyUrlValid: false }],
     ['invalid CV', { cvValid: false }],
     ['no agent', { agentId: null }],
     ['no model', { modelId: null }],

@@ -15,6 +15,12 @@ export class ApiError extends Error {
   }
 }
 
+/** Normalizes a query/mutation error for `ErrorPanel`; `null` when there is none. */
+export function asApiError(error: unknown): ApiError | null {
+  if (!error) return null
+  return error instanceof ApiError ? error : new ApiError(0, null, String(error))
+}
+
 /**
  * Sends a request and returns the response if its status is 2xx or listed in `acceptStatuses`.
  * Aborts (from TanStack Query cancellation) are rethrown as is.
@@ -58,4 +64,8 @@ export async function postJson<T>(path: string, body: unknown): Promise<T> {
 export async function getBlob(path: string, signal?: AbortSignal): Promise<Blob> {
   const response = await send(path, { signal })
   return response.blob()
+}
+
+export async function deleteResource(path: string): Promise<void> {
+  await send(path, { method: 'DELETE', headers: { Accept: 'application/json' } })
 }

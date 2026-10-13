@@ -138,6 +138,8 @@ public sealed partial class JobProcessor(
         var fileName = fileNameBuilder.Build(cv);
 
         await store.SavePdfAsync(id, pdf, ct).ConfigureAwait(false);
+        if (cv is not null)
+            await store.SaveResultCvAsync(id, cv, ct).ConfigureAwait(false);
         var snapshot = await store.UpdateAsync(
             id,
             s => s with

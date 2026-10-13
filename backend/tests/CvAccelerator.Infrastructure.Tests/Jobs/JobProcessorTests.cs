@@ -36,6 +36,7 @@ public sealed class JobProcessorTests
     public async Task Success_StoresPdfAndFileName_ProgressAppliedInOrder()
     {
         var id = await CreateJobAsync();
+        var adapted = new CvDocument { Meta = new CvMeta { TargetCompany = "Contoso" } };
         var runner = new FakeRunner(ctx =>
         {
             foreach (var step in new[] { "a", "b" })
@@ -44,7 +45,7 @@ public sealed class JobProcessorTests
                 ctx.Progress.Report(new StepProgress(step, StepState.Succeeded));
             }
 
-            ctx.Artifacts.Set(ArtifactKeys.AdaptedCv, new CvDocument { Meta = new CvMeta { TargetCompany = "Contoso" } });
+            ctx.Artifacts.Set(ArtifactKeys.AdaptedCv, adapted);
             ctx.Artifacts.Set(ArtifactKeys.Pdf, [1, 2, 3]);
             return PipelineResult.Success;
         });
@@ -58,6 +59,7 @@ public sealed class JobProcessorTests
         job.CurrentStep.ShouldBeNull();
         job.Steps.ShouldAllBe(s => s.Status == JobStepStatus.Succeeded);
         (await _store.GetPdfAsync(id, Ct)).ShouldBe([1, 2, 3]);
+        (await _store.GetResultCvAsync(id, Ct)).ShouldBeSameAs(adapted);
         Directory.EnumerateFileSystemEntries(root.Path).ShouldBeEmpty();
     }
 
@@ -125,6 +127,7 @@ public sealed class JobProcessorTests
         job.Status.ShouldBe(JobStatus.Succeeded);
         job.StartedAt.ShouldBe(startedAt);
         job.PdfFileName!.ShouldStartWith("cv-northwind-");
+        (await _store.GetResultCvAsync(id, Ct)).ShouldBeSameAs(approved);
     }
 
     [Fact]

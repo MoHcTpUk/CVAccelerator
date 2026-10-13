@@ -1,8 +1,9 @@
 import { lazy, Suspense, useState } from 'react'
-import { ApiError } from './api/client'
+import { asApiError } from './api/client'
 import type { JobStepDto } from './api/types'
 import { AdaptButton } from './components/AdaptButton'
 import { AgentSelector } from './components/AgentSelector'
+import { ApplicationsHistory } from './components/ApplicationsHistory'
 import { BASE_CV_STORAGE_KEY, BaseCvInput } from './components/BaseCvInput'
 import { CancelButton } from './components/CancelButton'
 import { ErrorPanel } from './components/ErrorPanel'
@@ -10,9 +11,12 @@ import { HealthBanner } from './components/HealthBanner'
 import { PdfPreview } from './components/PdfPreview'
 import { PipelineTabs, type PipelineTab } from './components/PipelineTabs'
 import { StepPanel } from './components/StepPanel'
+import { SubmittedButton } from './components/SubmittedButton'
 import { VacancyInput } from './components/VacancyInput'
+import { VacancyMetaInput } from './components/VacancyMetaInput'
 import { useAgents } from './hooks/useAgents'
 import { useAgentSelection } from './hooks/useAgentSelection'
+import { useSubmitApplication } from './hooks/useApplications'
 import { useCancelJob } from './hooks/useCancelJob'
 import { useCreateJob } from './hooks/useCreateJob'
 import { isNotFound, useJob } from './hooks/useJob'
@@ -21,6 +25,7 @@ import { useNow } from './hooks/useNow'
 import { usePdfBlob } from './hooks/usePdfBlob'
 import { validateCv } from './lib/cvValidation'
 import { formatDuration } from './lib/format'
+import { isValidVacancyUrl } from './lib/vacancyUrl'
 import { focusStep, INPUT_TAB, jobLabels, panelId, plannedSteps, tabId } from './lib/pipeline'
 import { stepLabel } from './lib/stepLabels'
 import './App.css'
@@ -30,14 +35,15 @@ const CvReviewPanel = lazy(() => import('./components/CvReviewPanel'))
 
 const JOB_ID_STORAGE_KEY = 'cvacc.jobId'
 const REVIEW_STORAGE_KEY = 'cvacc.review'
-
-function asApiError(error: unknown): ApiError | null {
-  if (!error) return null
-  return error instanceof ApiError ? error : new ApiError(0, null, String(error))
-}
+const VIEW_STORAGE_KEY = 'cvacc.view'
 
 export default function App() {
+  const [view, setView] = useLocalStorage(VIEW_STORAGE_KEY)
+  const showHistory = view === 'history'
   const [vacancyText, setVacancyText] = useState('')
+  const [companyName, setCompanyName] = useState('')
+  const [vacancyUrl, setVacancyUrl] = useState('')
+  const vacancyUrlValid = isValidVacancyUrl(vacancyUrl)
   const [cvText, setCvText] = useState(() => readStorage('localStorage', BASE_CV_STORAGE_KEY) ?? '')
   const cv = validateCv(cvText)
 
@@ -55,16 +61,27 @@ export default function App() {
 
   const createJob = useCreateJob()
   const cancelJob = useCancelJob()
+  const submitApplication = useSubmitApplication()
   // A saved job that no longer exists (expired after Jobs:Ttl) is forgotten and not shown.
   const job = useJob(jobId, () => writeStorage('sessionStorage', JOB_ID_STORAGE_KEY, null))
   const jobNotFound = isNotFound(job.error)
   const pdf = usePdfBlob(job.data)
 
   const submit = () => {
-    if (cv.status !== 'valid' || !selection.agentId || !selection.modelId) return
+    if (cv.status !== 'valid' || !selection.agentId || !selection.modelId || !vacancyUrlValid) return
     cancelJob.reset()
+    submitApplication.reset()
     createJob.mutate(
-      { vacancyText, baseCv: cv.cv, agentId: selection.agentId, modelId: selection.modelId, review },
+      {
+        vacancyText,
+        baseCv: cv.cv,
+        agentId: selection.agentId,
+        modelId: selection.modelId,
+        review,
+        // Empty fields are left out: they are optional.
+        ...(companyName.trim() && { companyName: companyName.trim() }),
+        ...(vacancyUrl.trim() && { vacancyUrl: vacancyUrl.trim() }),
+      },
       { onSuccess: response => setJobId(response.jobId) },
     )
   }
@@ -75,6 +92,7 @@ export default function App() {
   const apiError =
     asApiError(createJob.error) ??
     asApiError(cancelJob.error) ??
+    asApiError(submitApplication.error) ??
     (jobNotFound ? null : asApiError(job.error)) ??
     asApiError(pdf.error)
   // A running job stops at its processor, so it stays Running for a moment after the request is accepted.
@@ -83,13 +101,15 @@ export default function App() {
 
   const conditions = {
     vacancyText,
+    vacancyUrlValid,
     cvValid: cv.status === 'valid',
     agentId: selection.agentId,
     modelId: selection.modelId,
     submitting: createJob.isPending,
     jobStatus: current?.status ?? null,
   }
-  const inputReady = vacancyText.trim() !== '' && cv.status === 'valid' && !!selection.agentId && !!selection.modelId
+  const inputReady =
+    vacancyText.trim() !== '' && vacancyUrlValid && cv.status === 'valid' && !!selection.agentId && !!selection.modelId
 
   const steps = current?.steps ?? plannedSteps(review)
   const tabs: PipelineTab[] = [
@@ -132,6 +152,12 @@ export default function App() {
         <h2>Исходные данные</h2>
       </div>
       <div className="form">
+        <VacancyMetaInput
+          companyName={companyName}
+          vacancyUrl={vacancyUrl}
+          onCompanyNameChange={setCompanyName}
+          onVacancyUrlChange={setVacancyUrl}
+        />
         <VacancyInput value={vacancyText} onChange={setVacancyText} />
         <BaseCvInput value={cvText} onChange={text => setCvText(text)} />
         <label className="checkbox">
@@ -152,6 +178,7 @@ export default function App() {
           {step.name === 'adapt' && (
             <p className="hint">
               Агент: {current.agentId} · модель: {current.modelId}
+              {current.companyName && <> · компания: {current.companyName}</>}
             </p>
           )}
           {step.status === 'Pending' && current.status !== 'Failed' && current.status !== 'Cancelled' && (
@@ -183,56 +210,78 @@ export default function App() {
     <div className="app">
       <header className="app-header">
         <h1>CV Accelerator</h1>
+        <nav className="view-switch" aria-label="Раздел">
+          <button type="button" aria-pressed={!showHistory} onClick={() => setView(null)}>
+            Адаптация
+          </button>
+          <button type="button" aria-pressed={showHistory} onClick={() => setView('history')}>
+            История
+          </button>
+        </nav>
       </header>
       <HealthBanner />
-      <main className="workspace">
-        <PipelineTabs
-          tabs={tabs}
-          selected={selected}
-          onSelect={setSelectedTab}
-          header={
-            <div className="pipeline-summary">
-              {current && (
-                <span className={`badge status-${current.status.toLowerCase()}`}>{jobLabels[current.status]}</span>
-              )}
-              <span className="hint">Общее время: {total || '—'}</span>
+      {showHistory ? (
+        <main className="history">
+          <ApplicationsHistory />
+        </main>
+      ) : (
+        <>
+          <main className="workspace">
+            <PipelineTabs
+              tabs={tabs}
+              selected={selected}
+              onSelect={setSelectedTab}
+              header={
+                <div className="pipeline-summary">
+                  {current && (
+                    <span className={`badge status-${current.status.toLowerCase()}`}>{jobLabels[current.status]}</span>
+                  )}
+                  <span className="hint">Общее время: {total || '—'}</span>
+                </div>
+              }
+            />
+            <section
+              className="panel step-panel"
+              role="tabpanel"
+              id={panelId(selected)}
+              aria-labelledby={tabId(selected)}
+              tabIndex={0}
+            >
+              <ErrorPanel apiError={apiError} />
+              {selectedStep ? renderStep(selectedStep) : renderInput()}
+            </section>
+          </main>
+          {/* Agent, model and the start and cancel buttons stay in reach on every tab. */}
+          <footer className="app-footer" aria-label="Запуск">
+            {agents.error ? (
+              <div className="field-error" role="alert">
+                Не удалось загрузить список агентов: {agents.error.message}
+              </div>
+            ) : (
+              <AgentSelector
+                agents={agents.data ?? []}
+                agentId={selection.agentId}
+                modelId={selection.modelId}
+                onChange={selection.select}
+              />
+            )}
+            <div className="footer-actions">
+              <CancelButton
+                jobStatus={current?.status ?? null}
+                cancelling={cancelling}
+                onClick={() => current && cancelJob.mutate(current.id)}
+              />
+              <SubmittedButton
+                jobStatus={current?.status ?? null}
+                applicationId={current?.applicationId ?? null}
+                submitting={submitApplication.isPending}
+                onClick={() => current && submitApplication.mutate(current.id)}
+              />
+              <AdaptButton {...conditions} onClick={submit} />
             </div>
-          }
-        />
-        <section
-          className="panel step-panel"
-          role="tabpanel"
-          id={panelId(selected)}
-          aria-labelledby={tabId(selected)}
-          tabIndex={0}
-        >
-          <ErrorPanel apiError={apiError} />
-          {selectedStep ? renderStep(selectedStep) : renderInput()}
-        </section>
-      </main>
-      {/* Agent, model and the start and cancel buttons stay in reach on every tab. */}
-      <footer className="app-footer" aria-label="Запуск">
-        {agents.error ? (
-          <div className="field-error" role="alert">
-            Не удалось загрузить список агентов: {agents.error.message}
-          </div>
-        ) : (
-          <AgentSelector
-            agents={agents.data ?? []}
-            agentId={selection.agentId}
-            modelId={selection.modelId}
-            onChange={selection.select}
-          />
-        )}
-        <div className="footer-actions">
-          <CancelButton
-            jobStatus={current?.status ?? null}
-            cancelling={cancelling}
-            onClick={() => current && cancelJob.mutate(current.id)}
-          />
-          <AdaptButton {...conditions} onClick={submit} />
-        </div>
-      </footer>
+          </footer>
+        </>
+      )}
     </div>
   )
 }

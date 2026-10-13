@@ -49,7 +49,7 @@ CVAccelerator/
 │  │  ├─ CvAccelerator.Llm.Orca/         # OrcaLlmClient, OrcaCli, OrcaHealthCheck
 │  │  ├─ CvAccelerator.Rendering.Latex/  # Шаг render-latex: Scriban, LatexEscaper, CvTemplateModelBuilder
 │  │  ├─ CvAccelerator.Export.Pdf/       # Шаг export-pdf: TectonicCompiler, OnePageFitter, стратегии, health, warm-up
-│  │  └─ CvAccelerator.Infrastructure/   # CliWrapProcessRunner, рабочие папки, InMemoryJobStore, очередь, JobProcessor
+│  │  └─ CvAccelerator.Infrastructure/   # CliWrapProcessRunner, рабочие папки, InMemoryJobStore, очередь, JobProcessor, SqliteApplicationStore
 │  └─ tests/                             # xUnit v3 + Shouldly, фейки вручную: по проекту на подсистему,
 │                                        #   Architecture.Tests (правила зависимостей), Api.Tests (WebApplicationFactory)
 ├─ frontend/                             # Vite + React 19 + TypeScript, TanStack Query, Vitest, oxlint
@@ -262,7 +262,7 @@ Modern эталона, плюс кириллица; Latin Modern кирилли�
 | Метод | Путь                    | Назначение                                                                 |
 | ----- | ----------------------- | -------------------------------------------------------------------------- |
 | GET   | `/api/agents`           | Каталог агентов и моделей                                                  |
-| POST  | `/api/jobs`             | Тело: `{ vacancyText, baseCv (объект или строка с JSON), agentId, modelId, review? (по умолчанию false) }` → `202 { jobId }` + `Location` |
+| POST  | `/api/jobs`             | Тело: `{ vacancyText, baseCv (объект или строка с JSON), agentId, modelId, review? (по умолчанию false), companyName?, vacancyUrl? }` → `202 { jobId }` + `Location`. `companyName` ≤ 200 символов, `vacancyUrl` — абсолютный http(s); пустые — `null` |
 | GET   | `/api/jobs/{id}`        | `JobDto`: `status` (`Queued/Running/AwaitingReview/Succeeded/Failed/Cancelled`), `currentStep`, `steps[]` (статус, время, последнее сообщение, `artifactUrl`/`artifactFileName` — результат шага после успеха, `summary` — отчёт шага о сделанном), `error{step, message, details}`, `pdfUrl`, `fileName`, `reviewUrl` (только в `AwaitingReview`) |
 | GET   | `/api/jobs/{id}/review` | `{ baseCv, proposedCv }` — строки, сериализованные одинаково (`CvJson.Serialize`), чтобы построчный diff показывал только смысловые изменения; `409` вне `AwaitingReview` |
 | POST  | `/api/jobs/{id}/approve`| Тело: `{ cv (объект или строка с JSON) }` → `202`; задача снова в очереди и продолжает с `render-latex`. `400` — некорректное CV (задача ждёт дальше), `409` — задача не ожидает проверки, `503` — очередь полна (задача остаётся в `AwaitingReview`) |
@@ -270,12 +270,23 @@ Modern эталона, плюс кириллица; Latin Modern кирилли�
 | GET   | `/api/jobs/{id}/events` | SSE — **не реализовано в этой итерации** (поллинг `GET /api/jobs/{id}`)   |
 | GET   | `/api/jobs/{id}/pdf`    | `application/pdf` (inline; `?download=1` → attachment), имя `cv-<company>-<date>.pdf` |
 | GET   | `/api/jobs/{id}/steps/{step}/artifact` | Результат шага (attachment): `adapt`/`review` — CV `.json`, `render-latex` — `.tex`, `export-pdf` — `.pdf`; имя `cv-<company>-<date>.<ext>`. `404`, пока шаг не сохранил результат (не выполнен, упал или скрыт) |
+| POST  | `/api/applications`     | «Отправлено»: тело `{ jobId }` → `201 { id }` + `Location`. `404` — задачи нет (истёк TTL), `409` — задача не `Succeeded` или уже отправлена. В `JobDto` после этого `applicationId` |
+| GET   | `/api/applications`     | История подач, новые сверху: `ApplicationDto` (`companyName`, `vacancyUrl`, `agentId`, `modelId`, `adaptedAt`, `submittedAt`, `pdfFileName`, `pdfUrl`, `cvUrl`) |
+| GET   | `/api/applications/{id}`| То же + `vacancyText` |
+| GET   | `/api/applications/{id}/pdf` | PDF подачи (inline; `?download=1` → attachment) |
+| GET   | `/api/applications/{id}/cv`  | Итоговое CV (JSON, attachment) |
+| DELETE| `/api/applications/{id}`| `204` / `404` |
 | GET   | `/health`               | `{ status, checks: [{ name: orca/tectonic, status, description, durationMs }] }`; 503 при Unhealthy |
 
 - Задачи: `IJobQueue` (`ChannelJobQueue`, bounded `Channel<JobId>`, `Jobs:QueueCapacity`) + `JobProcessor :
   BackgroundService` (`Parallel.ForEachAsync`, `Jobs:MaxConcurrency`, по умолчанию 1), `IJobStore`
   (`InMemoryJobStore`, TTL `Jobs:Ttl` 2 ч + `JobStoreCleanupService`; позже Redis/БД без изменения API). Задача и
   PDF живут только в памяти: перезапуск процесса их теряет.
+- История подач — `IApplicationStore` (`SqliteApplicationStore`: `Microsoft.Data.Sqlite` + Dapper, файл
+  `Applications:DatabasePath`, WAL). Одна таблица `applications` (`job_id` UNIQUE — одна подача на задачу; компания и
+  ссылка — NULL, если не указаны; даты — ISO 8601 UTC текстом). Схема создаётся при старте
+  (`ApplicationsDatabaseInitializer`), версия — `PRAGMA user_version` (сейчас 1). Итоговое CV задачи сохраняется
+  в `IJobStore.SaveResultCvAsync` при успехе, чтобы попасть в историю.
 - Временные папки задач — `IWorkspaceFactory` (`Workspace:Root`, по умолчанию `<temp>/cv-accelerator/jobs`),
   удаляются после задачи; осиротевшие старше `OrphanMaxAge` чистит `WorkspaceJanitorService` при старте.
 - Входные данные отдельно не валидируются: если `baseCv` не десериализуется — `400 ProblemDetails` с текстом ошибки

@@ -1,6 +1,8 @@
+using CvAccelerator.Core.Applications;
 using CvAccelerator.Core.Jobs;
 using CvAccelerator.Core.Processes;
 using CvAccelerator.Core.Workspaces;
+using CvAccelerator.Infrastructure.Applications;
 using CvAccelerator.Infrastructure.Jobs;
 using CvAccelerator.Infrastructure.Processes;
 using CvAccelerator.Infrastructure.Workspaces;
@@ -23,6 +25,8 @@ public static class InfrastructureServiceCollectionExtensions
             .Validate(o => o.QueueCapacity >= 1, "Jobs:QueueCapacity must be at least 1.")
             .ValidateOnStart();
 
+        services.Configure<ApplicationsOptions>(configuration.GetSection(ApplicationsOptions.SectionName));
+
         services.TryAddSingleton(TimeProvider.System);
         services.TryAddSingleton<IProcessRunner, CliWrapProcessRunner>();
         services.TryAddSingleton<IWorkspaceFactory, FileSystemWorkspaceFactory>();
@@ -33,6 +37,9 @@ public static class InfrastructureServiceCollectionExtensions
         services.TryAddSingleton<RunningJobs>();
         services.TryAddSingleton<IJobCanceller>(sp => sp.GetRequiredService<RunningJobs>());
 
+        services.TryAddSingleton<IApplicationStore, SqliteApplicationStore>();
+
+        services.AddHostedService<ApplicationsDatabaseInitializer>();
         services.AddHostedService<WorkspaceJanitorService>();
         services.AddHostedService<JobStoreCleanupService>();
 

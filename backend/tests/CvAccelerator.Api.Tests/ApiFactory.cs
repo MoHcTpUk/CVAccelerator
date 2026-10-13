@@ -2,6 +2,7 @@ using CvAccelerator.Adaptation.Llm;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
+using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
@@ -9,13 +10,14 @@ using Microsoft.Extensions.Diagnostics.HealthChecks;
 namespace CvAccelerator.Api.Tests;
 
 /// <summary>
-/// Test host: a temporary workspace root, no Tectonic warm-up, fake health checks and, optionally, a fake LLM.
+/// Test host: a temporary workspace root and application database, no Tectonic warm-up, fake health checks and, optionally, a fake LLM.
 /// Pipeline defaults to the configured "adapt, render-latex, export-pdf"; <see cref="LlmFree"/> swaps the first step.
 /// </summary>
 public sealed class ApiFactory : WebApplicationFactory<Program>
 {
     private readonly Dictionary<string, string?> _settings;
     private readonly DirectoryInfo _workspaceRoot = Directory.CreateTempSubdirectory("cvacc-api-tests-");
+    private readonly DirectoryInfo _dataRoot = Directory.CreateTempSubdirectory("cvacc-api-data-");
 
     public ApiFactory(ILlmClient? llm = null, IDictionary<string, string?>? settings = null)
     {
@@ -23,6 +25,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
         _settings = new Dictionary<string, string?>
         {
             ["Workspace:Root"] = _workspaceRoot.FullName,
+            ["Applications:DatabasePath"] = Path.Combine(_dataRoot.FullName, "applications.db"),
             ["Latex:Tectonic:WarmUpOnStartup"] = "false",
             ["Serilog:MinimumLevel:Default"] = "Warning",
         };
@@ -69,12 +72,16 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
     public override async ValueTask DisposeAsync()
     {
         await base.DisposeAsync();
-        try
+        SqliteConnection.ClearAllPools();
+        foreach (var directory in new[] { _workspaceRoot, _dataRoot })
         {
-            _workspaceRoot.Delete(recursive: true);
-        }
-        catch (IOException)
-        {
+            try
+            {
+                directory.Delete(recursive: true);
+            }
+            catch (IOException)
+            {
+            }
         }
     }
 

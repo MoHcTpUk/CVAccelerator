@@ -1,7 +1,11 @@
 export type JobStatus = 'Queued' | 'Running' | 'AwaitingReview' | 'Succeeded' | 'Failed' | 'Cancelled';
 export type StepStatus = 'Pending' | 'Running' | 'Succeeded' | 'Failed';
 export interface AgentDto { id: string; displayName: string; models: string[] }
-export interface CreateJobRequest { vacancyText: string; baseCv: unknown; agentId: string; modelId: string; review?: boolean }
+export interface CreateJobRequest {
+  vacancyText: string; baseCv: unknown; agentId: string; modelId: string; review?: boolean;
+  /** Optional; recorded in the application history. */
+  companyName?: string; vacancyUrl?: string;
+}
 export interface CreateJobResponse { jobId: string }
 export interface JobStepDto {
   name: string; status: StepStatus; startedAt: string | null; finishedAt: string | null; message: string | null;
@@ -13,11 +17,21 @@ export interface JobStepDto {
 export interface JobErrorDto { step: string; message: string; details: string | null }
 export interface JobDto {
   id: string; status: JobStatus; agentId: string; modelId: string;
+  companyName: string | null; vacancyUrl: string | null;
   createdAt: string; startedAt: string | null; finishedAt: string | null;
   currentStep: string | null; steps: JobStepDto[]; error: JobErrorDto | null;
   pdfUrl: string | null; fileName: string | null; reviewUrl: string | null;
+  /** Set once the CV is marked as sent («Отправлено») and recorded in the history. */
+  applicationId: number | null;
 }
 /** Base and proposed CV, serialized identically by the server so a line diff shows only real changes. */
 export interface JobReviewDto { baseCv: string; proposedCv: string }
 export interface ProblemDetails { type?: string; title?: string; status?: number; detail?: string; traceId?: string }
 export interface HealthDto { status: string; checks: { name: string; status: string; description?: string; durationMs?: number }[] }
+export interface CreateApplicationResponse { id: number }
+/** A sent CV in the history. `vacancyText` is set only when a single application is requested. */
+export interface ApplicationDto {
+  id: number; jobId: string; companyName: string | null; vacancyUrl: string | null;
+  agentId: string; modelId: string; adaptedAt: string; submittedAt: string;
+  pdfFileName: string; pdfUrl: string; cvUrl: string; vacancyText: string | null;
+}

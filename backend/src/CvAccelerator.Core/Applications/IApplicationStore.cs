@@ -1,0 +1,32 @@
+namespace CvAccelerator.Core.Applications;
+
+/// <summary>Durable history of sent CVs. Any number of applications per company or vacancy; one per job.</summary>
+public interface IApplicationStore
+{
+    /// <summary>Creates the storage if it does not exist yet.</summary>
+    Task InitializeAsync(CancellationToken ct = default);
+
+    /// <returns>Id of the new application.</returns>
+    /// <exception cref="DuplicateApplicationException">The job is already recorded.</exception>
+    Task<long> AddAsync(NewApplication application, CancellationToken ct = default);
+
+    /// <summary>All applications, the most recently submitted first.</summary>
+    Task<IReadOnlyList<ApplicationRecord>> ListAsync(CancellationToken ct = default);
+
+    Task<ApplicationRecord?> GetAsync(long id, CancellationToken ct = default);
+
+    Task<long?> FindByJobAsync(string jobId, CancellationToken ct = default);
+
+    Task<byte[]?> GetPdfAsync(long id, CancellationToken ct = default);
+
+    Task<string?> GetCvJsonAsync(long id, CancellationToken ct = default);
+
+    /// <returns>False if there is no such application.</returns>
+    Task<bool> DeleteAsync(long id, CancellationToken ct = default);
+}
+
+public sealed class DuplicateApplicationException(string jobId, Exception? innerException = null)
+    : Exception($"Job {jobId} is already recorded as an application.", innerException)
+{
+    public string JobId { get; } = jobId;
+}

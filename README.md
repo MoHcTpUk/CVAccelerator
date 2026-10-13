@@ -11,7 +11,8 @@ React UI ──HTTP──▶ ASP.NET Core API ──▶ очередь зада�
                                                            └─ export-pdf    LaTeX → PDF (Tectonic, подгонка под 1 стр. A4)
 ```
 
-UI и API в production — один процесс (`out/app`). Задачи хранятся в памяти, прогресс UI получает поллингом.
+UI и API в production — один процесс (`out/app`). Задачи хранятся в памяти, прогресс UI получает поллингом;
+история отправленных CV — в SQLite (`~/.cv-accelerator/applications.db`).
 Подробности — [docs/architecture.md](docs/architecture.md).
 
 ## Требования
@@ -64,7 +65,7 @@ cd out/app && ASPNETCORE_URLS=http://localhost:5080 dotnet CvAccelerator.Api.dll
 
 ## Как пользоваться
 
-1. Вставьте текст вакансии.
+1. Вставьте текст вакансии. Необязательно: укажите компанию и ссылку на вакансию — они попадут в историю подач.
 2. Загрузите базовое CV (`.json` в формате [JSON Resume](https://jsonresume.org/schema), пример —
    [`samples/base-cv.json`](samples/base-cv.json)) или вставьте JSON. Ошибка разбора показывается сразу, CV
    запоминается в браузере.
@@ -77,6 +78,10 @@ cd out/app && ASPNETCORE_URLS=http://localhost:5080 dotnet CvAccelerator.Api.dll
    переживают перезагрузку страницы; брошенное ревью удаляется через `Jobs:Ttl`.
 5. Результат — предпросмотр PDF и кнопка «Скачать PDF» (`cv-<компания>-<дата>.pdf`). При ошибке — шаг, сообщение
    и раскрываемые подробности.
+6. Отправили CV работодателю — нажмите в футере «Отправлено»: компания, ссылка, текст вакансии, агент и модель,
+   итоговое CV (JSON), PDF, дата адаптации и дата подачи сохраняются в БД. Кнопка доступна, пока задача жива
+   (`Jobs:Ttl`). Раздел «История» в шапке — все подачи (новые сверху), поиск по компании, PDF, JSON, текст вакансии,
+   удаление. Подач в одну компанию и на одну вакансию может быть сколько угодно.
 
 Сквозной сценарий занимает 30–60 с на `claude-sonnet-5-5`/`claude-opus-5-5` и 2–3 мин на
 `claude-haiku-4-5-20251001` (почти всё — работа модели). Пример вакансии — [`samples/vacancy-example.txt`](samples/vacancy-example.txt).
@@ -94,6 +99,7 @@ cd out/app && ASPNETCORE_URLS=http://localhost:5080 dotnet CvAccelerator.Api.dll
 | `Jobs` | `MaxConcurrency` | `1` | одновременно выполняемые задачи (Orca проверена на 2) |
 | | `QueueCapacity` | `100` | очередь; сверх — `503` |
 | | `Ttl` / `CleanupInterval` | `02:00:00` / `00:05:00` | сколько живёт завершённая задача и PDF (и задача, ожидающая проверки) |
+| `Applications` | `DatabasePath` | `~/.cv-accelerator/applications.db` | SQLite-файл истории подач (создаётся при старте) |
 | `Workspace` | `Root` | `""` → `<temp>/cv-accelerator/jobs` | временные папки задач |
 | | `KeepWorkDirs` | `false` | не удалять папки задач (отладка: промпт, ответ модели, `cv.tex`) |
 | | `OrphanMaxAge` | `1.00:00:00` | при старте удаляются более старые папки |
@@ -114,7 +120,7 @@ cd out/app && ASPNETCORE_URLS=http://localhost:5080 dotnet CvAccelerator.Api.dll
 | `Serilog` | `MinimumLevel` | `Information` (`Debug` в Development) | успешные `GET` (поллинг) пишутся на уровне Debug |
 
 Часто нужные переменные: `ASPNETCORE_URLS`, `Orca__ExecutablePath`, `Latex__Tectonic__ExecutablePath`,
-`Latex__Tectonic__CacheDirectory`, `Workspace__Root`, `Jobs__MaxConcurrency`, `Pipeline__Steps__0`.
+`Latex__Tectonic__CacheDirectory`, `Workspace__Root`, `Jobs__MaxConcurrency`, `Pipeline__Steps__0`, `Applications__DatabasePath`.
 
 ### Офлайн-режим (без LLM)
 

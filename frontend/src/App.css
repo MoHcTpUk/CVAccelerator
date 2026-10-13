@@ -13,6 +13,8 @@
   --error-bg: #2d1517;
   --danger: #da3633;
   --danger-hover: #f85149;
+  --success: #238636;
+  --success-hover: #2ea043;
   --warn-bg: #2b2111;
   --warn-border: #9e6a03;
 
@@ -310,7 +312,10 @@ label {
 }
 
 textarea,
-select {
+select,
+input[type='text'],
+input[type='url'],
+input[type='search'] {
   font: inherit;
   color: inherit;
   background: var(--surface);
@@ -325,12 +330,14 @@ textarea {
 }
 
 textarea:focus,
-select:focus {
+select:focus,
+input:focus {
   outline: 2px solid var(--accent);
   outline-offset: -1px;
 }
 
-textarea[aria-invalid='true'] {
+textarea[aria-invalid='true'],
+input[aria-invalid='true'] {
   border-color: var(--error);
 }
 
@@ -395,6 +402,15 @@ textarea[aria-invalid='true'] {
 
 .button.danger:hover:not(:disabled) {
   background: var(--danger-hover);
+}
+
+.button.success {
+  background: var(--success);
+  color: #fff;
+}
+
+.button.success:hover:not(:disabled) {
+  background: var(--success-hover);
 }
 
 .button.secondary {
@@ -719,4 +735,105 @@ textarea[aria-invalid='true'] {
 
 .review-actions .button.primary {
   margin-left: auto;
+}
+
+.view-switch {
+  display: flex;
+  margin-left: auto;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.view-switch button {
+  font: inherit;
+  color: var(--muted);
+  background: transparent;
+  border: none;
+  padding: 4px 14px;
+  cursor: pointer;
+}
+
+.view-switch button + button {
+  border-left: 1px solid var(--border);
+}
+
+.view-switch button[aria-pressed='true'] {
+  color: var(--text);
+  background: var(--surface);
+}
+
+.view-switch button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+/* The history scrolls inside the page, like the step content. */
+.history {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+.history-search {
+  max-width: 360px;
+  margin-bottom: 12px;
+}
+
+.history-table-wrap {
+  overflow-x: auto;
+}
+
+.history-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.history-table th,
+.history-table td {
+  text-align: left;
+  vertical-align: top;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--border);
+}
+
+.history-table th {
+  color: var(--muted);
+  font-weight: 600;
+  font-size: 0.9em;
+  white-space: nowrap;
+}
+
+.history-table a:not(.button) {
+  color: var(--accent-text);
+}
+
+.history-url {
+  max-width: 320px;
+  overflow-wrap: anywhere;
+}
+
+.history-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.history-details td {
+  background: var(--bg);
+}
+
+.history-vacancy {
+  margin: 0;
+  max-height: 320px;
+  overflow: auto;
+  white-space: pre-wrap;
+  font: inherit;
+}
+
+@media (max-width: 799px) {
+  .history {
+    overflow: visible;
+  }
 }

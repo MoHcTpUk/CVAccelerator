@@ -46,6 +46,8 @@ export function makeJob(overrides: Partial<JobDto> = {}): JobDto {
     status: 'Queued',
     agentId: 'claude',
     modelId: 'claude-haiku-4-5',
+    companyName: null,
+    vacancyUrl: null,
     createdAt: '2026-10-12T10:00:00Z',
     startedAt: null,
     finishedAt: null,
@@ -59,6 +61,7 @@ export function makeJob(overrides: Partial<JobDto> = {}): JobDto {
     pdfUrl: null,
     fileName: null,
     reviewUrl: null,
+    applicationId: null,
     ...overrides,
   }
 }

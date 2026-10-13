@@ -32,7 +32,9 @@ internal static class TestData
         string vacancy = Vacancy,
         string agent = Agent,
         string model = Model,
-        bool? review = null)
+        bool? review = null,
+        string? company = null,
+        string? url = null)
     {
         var body = new JsonObject
         {
@@ -43,6 +45,10 @@ internal static class TestData
         };
         if (review is not null)
             body["review"] = review;
+        if (company is not null)
+            body["companyName"] = company;
+        if (url is not null)
+            body["vacancyUrl"] = url;
         return body;
     }
 

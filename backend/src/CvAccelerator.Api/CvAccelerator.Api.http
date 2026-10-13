@@ -71,3 +71,41 @@ Content-Type: application/json
 {
   "cv": < ../../../samples/base-cv.json
 }
+
+### Create a job with the optional company and vacancy link (they go to the application history)
+# @name companyJob
+POST {{baseUrl}}/api/jobs
+Content-Type: application/json
+
+{
+  "vacancyText": "Northwind Health is hiring a Senior .NET Engineer.",
+  "baseCv": < ../../../samples/base-cv.json,
+  "agentId": "claude-code",
+  "modelId": "claude-sonnet-5-5",
+  "companyName": "Northwind Health",
+  "vacancyUrl": "https://northwind.example/jobs/42"
+}
+
+### «Отправлено»: record the succeeded job in the history (409 if not succeeded or already recorded)
+# @name application
+POST {{baseUrl}}/api/applications
+Content-Type: application/json
+
+{
+  "jobId": "{{companyJob.response.body.jobId}}"
+}
+
+### Application history, newest first
+GET {{baseUrl}}/api/applications
+
+### One application with its vacancy text
+GET {{baseUrl}}/api/applications/{{application.response.body.id}}
+
+### Its PDF and final CV
+GET {{baseUrl}}/api/applications/{{application.response.body.id}}/pdf?download=1
+
+###
+GET {{baseUrl}}/api/applications/{{application.response.body.id}}/cv
+
+### Delete it
+DELETE {{baseUrl}}/api/applications/{{application.response.body.id}}

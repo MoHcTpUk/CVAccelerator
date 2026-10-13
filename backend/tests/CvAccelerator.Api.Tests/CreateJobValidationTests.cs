@@ -101,6 +101,39 @@ public sealed class CreateJobValidationTests : IAsyncLifetime
         problem.Detail.ShouldBe("Текст вакансии пуст");
     }
 
+    [Theory]
+    [InlineData("contoso.example/jobs/1")]
+    [InlineData("ftp://contoso.example/jobs/1")]
+    [InlineData("not a url")]
+    public async Task InvalidVacancyUrl_Returns400(string url)
+    {
+        var problem = await PostExpecting400(TestData.Body(url: url));
+
+        problem.Detail.ShouldStartWith("vacancyUrl: ");
+    }
+
+    [Fact]
+    public async Task TooLongCompanyName_Returns400()
+    {
+        var problem = await PostExpecting400(TestData.Body(company: new string('a', 201)));
+
+        problem.Detail.ShouldStartWith("companyName: ");
+    }
+
+    [Theory]
+    [InlineData(null, null, null, null)]
+    [InlineData("", "  ", null, null)]
+    [InlineData(" Contoso ", " https://contoso.example/jobs/1 ", "Contoso", "https://contoso.example/jobs/1")]
+    public async Task CompanyAndUrl_AreOptionalAndTrimmed(string? company, string? url, string? expectedCompany, string? expectedUrl)
+    {
+        var id = await _client.CreateJobAsync(TestData.Body(company: company, url: url));
+
+        var job = await _client.GetJobAsync(id);
+        job.CompanyName.ShouldBe(expectedCompany);
+        job.VacancyUrl.ShouldBe(expectedUrl);
+        job.ApplicationId.ShouldBeNull();
+    }
+
     [Fact]
     public async Task MalformedBody_Returns400WithParserMessage()
     {
