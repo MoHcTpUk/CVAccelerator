@@ -3,6 +3,7 @@ import type { JobStepDto } from '../api/types'
 import { formatDuration } from '../lib/format'
 import { stepIcons } from '../lib/pipeline'
 import { stepLabel } from '../lib/stepLabels'
+import { StepSummary } from './StepSummary'
 
 interface Props {
   step: JobStepDto
@@ -21,8 +22,8 @@ function downloadLabel(fileName: string) {
 }
 
 /**
- * Header of a step tab: name, status, duration, the step's result for download and the latest progress message,
- * then the step's own content.
+ * Header of a step tab: name, status, duration, the step's result for download, the latest progress message and the
+ * step's report of what it did, then the step's own content.
  */
 export function StepPanel({ step, now, children }: Props) {
   const duration = formatDuration(step.startedAt, step.finishedAt, now)
@@ -40,6 +41,7 @@ export function StepPanel({ step, now, children }: Props) {
         )}
       </div>
       {step.message && <p className="step-message">{step.message}</p>}
+      {step.summary && <StepSummary text={step.summary} />}
       {children}
     </>
   )

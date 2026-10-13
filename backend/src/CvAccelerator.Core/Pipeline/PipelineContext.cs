@@ -54,4 +54,10 @@ public enum StepState
     Failed,
 }
 
-public sealed record StepProgress(string Step, StepState State, string? Message = null, TimeSpan? Elapsed = null);
+/// <param name="Summary">The step's report of what it did (e.g. the LLM agent's summary); kept until the step restarts.</param>
+public sealed record StepProgress(
+    string Step,
+    StepState State,
+    string? Message = null,
+    TimeSpan? Elapsed = null,
+    string? Summary = null);

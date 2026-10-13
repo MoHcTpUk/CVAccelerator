@@ -45,14 +45,14 @@ internal static class TestData
     };
 }
 
-internal sealed class FakeLlmClient(Func<LlmRequest, string> answer) : ILlmClient
+internal sealed class FakeLlmClient(Func<LlmRequest, string> answer, string? summary = null) : ILlmClient
 {
     public List<LlmRequest> Requests { get; } = [];
 
-    public Task<string> CompleteAsync(LlmRequest request, CancellationToken ct)
+    public Task<LlmResponse> CompleteAsync(LlmRequest request, CancellationToken ct)
     {
         Requests.Add(request);
-        return Task.FromResult(answer(request));
+        return Task.FromResult(new LlmResponse(answer(request), summary));
     }
 }
 

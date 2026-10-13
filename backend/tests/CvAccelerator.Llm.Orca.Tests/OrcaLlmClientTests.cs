@@ -15,7 +15,7 @@ public sealed class OrcaLlmClientTests : IDisposable
     {
         var result = await _h.RunAsync();
 
-        result.ShouldBe(OrcaHarness.AdaptedJson);
+        result.Content.ShouldBe(OrcaHarness.AdaptedJson);
         _h.Orca.Commands.ShouldBe(
         [
             "status",
@@ -34,6 +34,35 @@ public sealed class OrcaLlmClientTests : IDisposable
         Directory.EnumerateFileSystemEntries(_h.JobsDirectory).ShouldBeEmpty();
         _h.Logger.Warnings.ShouldBeEmpty();
         _h.Progress.Values.ShouldBe(["Агент запущен"]);
+    }
+
+    [Fact]
+    public async Task Success_ReturnsSummaryFile()
+    {
+        _h.WorkerSummary = "1. **Summary rewritten** — .NET focus\n";
+
+        var result = await _h.RunAsync();
+
+        result.Summary.ShouldBe("1. **Summary rewritten** — .NET focus");
+    }
+
+    [Fact]
+    public async Task Success_WithoutSummaryFile_FallsBackToWorkerDoneBody()
+    {
+        var result = await _h.RunAsync();
+
+        result.Summary.ShouldNotBeNull().ShouldStartWith("Read input.json");
+    }
+
+    [Fact]
+    public async Task Spec_AllowsOnlyOutputAndSummaryFiles()
+    {
+        await _h.RunAsync();
+
+        var spec = FakeOrca.Arg(_h.Orca.CallsOf("orchestration worker-start")[0], "--spec").ShouldNotBeNull();
+        spec.ShouldContain("The only files you may write are ");
+        spec.ShouldContain($"adapted-cv.json and the report ");
+        spec.ShouldContain($"summary.md; do not create or modify any other files.");
     }
 
     [Fact]
@@ -260,7 +289,7 @@ public sealed class OrcaLlmClientTests : IDisposable
             .On("orchestration worker-show", Fixtures.ForOurDispatch("worker-show-working.json"))
             .On("orchestration worker-show", Fixtures.ForOurDispatch("worker-show-turn-ended-no-worker-done.json"));
 
-        (await _h.RunAsync()).ShouldBe(OrcaHarness.AdaptedJson);
+        (await _h.RunAsync()).Content.ShouldBe(OrcaHarness.AdaptedJson);
     }
 
     [Fact]
@@ -346,7 +375,7 @@ public sealed class OrcaLlmClientTests : IDisposable
                 : _h.WorkerDone()));
         });
 
-        (await _h.RunAsync()).ShouldBe(OrcaHarness.AdaptedJson);
+        (await _h.RunAsync()).Content.ShouldBe(OrcaHarness.AdaptedJson);
 
         var checks = _h.Orca.CallsOf("orchestration check");
         checks.Count.ShouldBe(3);
@@ -518,7 +547,7 @@ public sealed class OrcaLlmClientTests : IDisposable
             .On("orchestration worker-release", Fixtures.ForOurDispatch("worker-release-error-stop-unknown.json"), exitCode: 1);
         _h.Orca.Clear("terminal close").On("terminal close", "", exitCode: 1);
 
-        (await _h.RunAsync()).ShouldBe(OrcaHarness.AdaptedJson);
+        (await _h.RunAsync()).Content.ShouldBe(OrcaHarness.AdaptedJson);
 
         _h.Logger.Warnings.Count(w => w.StartsWith("Orca cleanup step", StringComparison.Ordinal)).ShouldBe(2);
         Directory.EnumerateFileSystemEntries(_h.JobsDirectory).ShouldBeEmpty();

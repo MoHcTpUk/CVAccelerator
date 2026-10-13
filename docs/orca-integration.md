@@ -104,6 +104,11 @@ Read <JOB>/instructions.md and do exactly what it says. The only file you may wr
 When finished, send worker_done exactly once: --outcome succeeded if the instructions were carried out, otherwise --outcome failed with the reason in --subject.
 ```
 
+Если в `LlmRequest` задан `SummaryFileName` (адаптация CV: `summary.md`), вторая фраза разрешает два файла:
+`The only files you may write are <JOB>/<OutputFileName> and the report <JOB>/<SummaryFileName>; …`. Содержимое отчёта
+возвращается как `LlmResponse.Summary`; если файла нет — берётся тело `worker_done` (`body`), где воркер и так пишет
+краткий итог.
+
 **Преамбула Orca** (фикстура `worker-preamble.txt`) уже содержит handle координатора, Task/Dispatch id и готовые
 команды `worker_done`, `heartbeat` (раз в 5 мин), `ask`, `escalation`, `check`, а также правило «после
 `worker_done` остановиться». Наш spec попадает в её конец, в блок `=== TASK ===`. Дублировать эти команды в spec

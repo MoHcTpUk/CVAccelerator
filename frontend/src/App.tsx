@@ -192,16 +192,10 @@ export default function App() {
           onSelect={setSelectedTab}
           header={
             <div className="pipeline-summary">
-              {current ? (
-                <>
-                  <span className={`badge status-${current.status.toLowerCase()}`}>{jobLabels[current.status]}</span>
-                  {total && <span className="hint">Общее время: {total}</span>}
-                </>
-              ) : (
-                <span className="hint">
-                  {jobId !== null && !jobNotFound ? 'Загрузка задачи…' : 'Заполните вакансию и CV и нажмите «Адаптировать».'}
-                </span>
+              {current && (
+                <span className={`badge status-${current.status.toLowerCase()}`}>{jobLabels[current.status]}</span>
               )}
+              <span className="hint">Общее время: {total || '—'}</span>
             </div>
           }
         />

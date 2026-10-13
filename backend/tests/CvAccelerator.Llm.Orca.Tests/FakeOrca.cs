@@ -92,7 +92,7 @@ internal sealed partial class FakeOrca : IProcessRunner
         return index >= 0 && index + 1 < spec.Arguments.Count ? spec.Arguments[index + 1] : null;
     }
 
-    [GeneratedRegex("The only file you may write is (.+?); do not")]
+    [GeneratedRegex("The only files? you may write (?:is|are) (.+?)(?: and the report .+?)?; do not")]
     private static partial Regex OutputPath();
 }
 

@@ -10,6 +10,7 @@ public sealed record AdaptationPrompt(
     string Text,
     IReadOnlyList<LlmAttachment> Attachments,
     string OutputFileName,
+    string SummaryFileName,
     string Version);
 
 /// <summary>Builds the "adapt-cv" prompt from the embedded template <c>Prompts/adapt-cv.md</c>.</summary>
@@ -19,6 +20,7 @@ public sealed partial class PromptBuilder
     public const string VacancyFileName = "vacancy.txt";
     public const string BaseCvFileName = "base-cv.json";
     public const string OutputFileName = "adapted-cv.json";
+    public const string SummaryFileName = "summary.md";
 
     private readonly string _template;
 
@@ -44,7 +46,8 @@ public sealed partial class PromptBuilder
         var text = _template
             .Replace("{{VACANCY_FILE}}", VacancyFileName, StringComparison.Ordinal)
             .Replace("{{BASE_CV_FILE}}", BaseCvFileName, StringComparison.Ordinal)
-            .Replace("{{OUTPUT_FILE}}", OutputFileName, StringComparison.Ordinal);
+            .Replace("{{OUTPUT_FILE}}", OutputFileName, StringComparison.Ordinal)
+            .Replace("{{SUMMARY_FILE}}", SummaryFileName, StringComparison.Ordinal);
 
         LlmAttachment[] attachments =
         [
@@ -52,7 +55,7 @@ public sealed partial class PromptBuilder
             new(BaseCvFileName, CvJson.Serialize(request.BaseCv)),
         ];
 
-        return new AdaptationPrompt(text, attachments, OutputFileName, Version);
+        return new AdaptationPrompt(text, attachments, OutputFileName, SummaryFileName, Version);
     }
 
     private static string ParseVersion(string template)

@@ -33,6 +33,9 @@ public sealed record JobStepSnapshot(
 {
     /// <summary>Set once the step's result is saved (<see cref="IJobStore.SaveStepArtifactAsync"/>).</summary>
     public string? ArtifactFileName { get; init; }
+
+    /// <summary>The step's report of what it did (<see cref="StepProgress.Summary"/>).</summary>
+    public string? Summary { get; init; }
 }
 
 /// <summary>Immutable job state. Job status transitions are made by the job processor, not by <see cref="Apply"/>.</summary>
@@ -117,6 +120,7 @@ public sealed record JobSnapshot
                 StartedAt = now,
                 FinishedAt = null,
                 Message = progress.Message,
+                Summary = null,
             },
             StepState.Running => step with { Message = progress.Message ?? step.Message },
             StepState.Succeeded => step with
@@ -133,6 +137,9 @@ public sealed record JobSnapshot
             },
             _ => throw new ArgumentOutOfRangeException(nameof(progress), progress.State, "Unknown step state."),
         };
+
+        if (progress.Summary is not null)
+            updated = updated with { Summary = progress.Summary };
 
         var steps = Steps.ToArray();
         steps[index] = updated;

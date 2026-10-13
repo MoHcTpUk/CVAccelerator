@@ -1,4 +1,4 @@
-<!-- prompt: adapt-cv v3 -->
+<!-- prompt: adapt-cv v4 -->
 # Task: tailor a CV (JSON Resume) to a job vacancy for ATS screening
 
 Input files, located in the job folder (the folder that contains this instructions file):
@@ -30,7 +30,14 @@ Write the adapted CV to `{{OUTPUT_FILE}}` in the same job folder, using the SAME
    (PDF metadata, not visible on the page) keep the vacancy's exact wording.
 9. The CV must fit ONE A4 page: the total amount of text must not exceed the base CV by more than 10%.
 
+## Report
+After writing `{{OUTPUT_FILE}}`, write `{{SUMMARY_FILE}}` in the same job folder: a short report for the user, in
+Russian, on what you changed and why. Markdown: a numbered list of 3–6 items, each starting with a bold title,
+e.g. `1. **Summary rewritten** — …`. Cover the summary, work highlights, skills, `meta` fields, and what was kept
+unchanged; name the invented achievements, if any. At most 1200 characters. No headings, no JSON.
+
 ## Output rules
-- Write ONLY `{{OUTPUT_FILE}}`: valid UTF-8 JSON, no comments, no Markdown fences, nothing else in the file.
+- Write ONLY `{{OUTPUT_FILE}}` and `{{SUMMARY_FILE}}`. `{{OUTPUT_FILE}}`: valid UTF-8 JSON, no comments, no Markdown
+  fences, nothing else in the file.
 - Do not create or modify any other files.
 - Before finishing, check that the file parses as JSON (e.g. `python3 -m json.tool {{OUTPUT_FILE}}` run in the job folder).

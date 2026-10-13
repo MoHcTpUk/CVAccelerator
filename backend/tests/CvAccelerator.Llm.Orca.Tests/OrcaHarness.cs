@@ -55,6 +55,9 @@ internal sealed class OrcaHarness : IDisposable
 
     public string JobsDirectory => Path.Combine(_workspace.FullName, "jobs");
 
+    /// <summary>Report the fake worker writes to summary.md before its worker_done; <c>null</c> — writes nothing.</summary>
+    public string? WorkerSummary { get; set; }
+
     /// <summary>Content the fake worker writes before its worker_done; <c>null</c> — writes nothing.</summary>
     public string? WorkerOutput { get; set; } = AdaptedJson;
 
@@ -69,13 +72,14 @@ internal sealed class OrcaHarness : IDisposable
         Prompt = "<!-- prompt: test v1 -->\nAdapt the CV.",
         Attachments = [new LlmAttachment("vacancy.txt", VacancyText), new LlmAttachment("base-cv.json", "{\"basics\":{}}")],
         OutputFileName = "adapted-cv.json",
+        SummaryFileName = "summary.md",
         AgentId = agentId,
         ModelId = modelId,
         CorrelationId = "job-1",
         Progress = Progress,
     };
 
-    public Task<string> RunAsync(CancellationToken? ct = null) =>
+    public Task<LlmResponse> RunAsync(CancellationToken? ct = null) =>
         Client().CompleteAsync(Request(), ct ?? TestContext.Current.CancellationToken);
 
     /// <summary>The check answer with our worker_done; writes the output file first (the worker's side effect).</summary>
@@ -83,6 +87,8 @@ internal sealed class OrcaHarness : IDisposable
     {
         if (WorkerOutput is not null && Orca.WorkerOutputPath is { } path)
             File.WriteAllText(path, WorkerOutput);
+        if (WorkerSummary is not null && Orca.WorkerOutputPath is { } output)
+            File.WriteAllText(Path.Combine(Path.GetDirectoryName(output)!, "summary.md"), WorkerSummary);
         return Fixtures.ForOurDispatch(fixture);
     }
 

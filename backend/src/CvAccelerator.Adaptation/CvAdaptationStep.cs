@@ -53,24 +53,29 @@ public sealed partial class CvAdaptationStep(
         context.Progress.Report(new StepProgress(
             StepName, StepState.Running, $"Агент {displayName} ({request.ModelId}) адаптирует CV…"));
 
-        var answer = await llmClient.CompleteAsync(
+        var response = await llmClient.CompleteAsync(
             new LlmRequest
             {
                 Prompt = prompt.Text,
                 Attachments = prompt.Attachments,
                 OutputFileName = prompt.OutputFileName,
+                SummaryFileName = prompt.SummaryFileName,
                 AgentId = request.AgentId,
                 ModelId = request.ModelId,
                 CorrelationId = context.JobId.ToString(),
                 Progress = new StepMessageProgress(context.Progress),
             },
             cancellationToken).ConfigureAwait(false);
+        var answer = response.Content;
 
         await WriteAsync(directory, RawOutputFileName, answer, cancellationToken).ConfigureAwait(false);
 
         var cv = Parse(answer);
         LogAdapted(answer.Length, cv.Work?.Count ?? 0, cv.Meta?.AtsKeywords?.Count ?? 0);
         context.Artifacts.Set(ArtifactKeys.AdaptedCv, cv);
+
+        if (response.Summary is { } summary)
+            context.Progress.Report(new StepProgress(StepName, StepState.Running, Summary: summary));
     }
 
     /// <summary>Strips a BOM, surrounding whitespace and one enclosing Markdown fence, then parses the CV.</summary>

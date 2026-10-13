@@ -10,6 +10,7 @@ const healthy = { status: 'Healthy', checks: [{ name: 'orca', status: 'Healthy',
 const artifact = (step: string, extension: string) => ({
   artifactUrl: `/api/jobs/job1/steps/${step}/artifact`,
   artifactFileName: `cv-northwind-health-2026-10-12.${extension}`,
+  summary: null,
 })
 
 const running = makeJob({
@@ -17,9 +18,9 @@ const running = makeJob({
   startedAt: '2026-10-12T10:00:01Z',
   currentStep: 'adapt',
   steps: [
-    { name: 'adapt', status: 'Running', startedAt: '2026-10-12T10:00:01Z', finishedAt: null, message: 'Агент запущен', artifactUrl: null, artifactFileName: null },
-    { name: 'render-latex', status: 'Pending', startedAt: null, finishedAt: null, message: null, artifactUrl: null, artifactFileName: null },
-    { name: 'export-pdf', status: 'Pending', startedAt: null, finishedAt: null, message: null, artifactUrl: null, artifactFileName: null },
+    { name: 'adapt', status: 'Running', startedAt: '2026-10-12T10:00:01Z', finishedAt: null, message: 'Агент запущен', artifactUrl: null, artifactFileName: null, summary: null },
+    { name: 'render-latex', status: 'Pending', startedAt: null, finishedAt: null, message: null, artifactUrl: null, artifactFileName: null, summary: null },
+    { name: 'export-pdf', status: 'Pending', startedAt: null, finishedAt: null, message: null, artifactUrl: null, artifactFileName: null, summary: null },
   ],
 })
 
@@ -28,7 +29,7 @@ const succeeded = makeJob({
   startedAt: '2026-10-12T10:00:01Z',
   finishedAt: '2026-10-12T10:02:00Z',
   steps: [
-    { name: 'adapt', status: 'Succeeded', startedAt: '2026-10-12T10:00:01Z', finishedAt: '2026-10-12T10:01:58Z', message: 'Агент работает: 1 мин', ...artifact('adapt', 'json') },
+    { name: 'adapt', status: 'Succeeded', startedAt: '2026-10-12T10:00:01Z', finishedAt: '2026-10-12T10:01:58Z', message: 'Агент работает: 1 мин', ...artifact('adapt', 'json'), summary: '1. **Summary rewritten** — .NET focus\n2. **Skills reorganized** — Docker first' },
     { name: 'render-latex', status: 'Succeeded', startedAt: '2026-10-12T10:01:58Z', finishedAt: '2026-10-12T10:01:58.1Z', message: null, ...artifact('render-latex', 'tex') },
     { name: 'export-pdf', status: 'Succeeded', startedAt: '2026-10-12T10:01:58.1Z', finishedAt: '2026-10-12T10:02:00Z', message: 'Готово: 1 стр.', ...artifact('export-pdf', 'pdf') },
   ],
@@ -125,6 +126,13 @@ describe('App', () => {
       'download',
       'cv-northwind-health-2026-10-12.json',
     )
+    // The agent's report of what it changed.
+    const summary = screen.getByRole('region', { name: 'Что сделано' })
+    expect(within(summary).getAllByRole('listitem').map(li => li.textContent)).toEqual([
+      'Summary rewritten — .NET focus',
+      'Skills reorganized — Docker first',
+    ])
+    expect(within(summary).getByText('Summary rewritten').tagName).toBe('STRONG')
     expect(adaptButton()).toBeEnabled()
 
     // Polling stops once the job is finished.
@@ -140,10 +148,10 @@ describe('App', () => {
       currentStep: 'review',
       reviewUrl: '/api/jobs/job1/review',
       steps: [
-        { name: 'adapt', status: 'Succeeded', startedAt: '2026-10-12T10:00:01Z', finishedAt: '2026-10-12T10:00:30Z', message: null, artifactUrl: null, artifactFileName: null },
-        { name: 'review', status: 'Running', startedAt: '2026-10-12T10:00:30Z', finishedAt: null, message: 'Ожидает проверки изменений', artifactUrl: null, artifactFileName: null },
-        { name: 'render-latex', status: 'Pending', startedAt: null, finishedAt: null, message: null, artifactUrl: null, artifactFileName: null },
-        { name: 'export-pdf', status: 'Pending', startedAt: null, finishedAt: null, message: null, artifactUrl: null, artifactFileName: null },
+        { name: 'adapt', status: 'Succeeded', startedAt: '2026-10-12T10:00:01Z', finishedAt: '2026-10-12T10:00:30Z', message: null, artifactUrl: null, artifactFileName: null, summary: null },
+        { name: 'review', status: 'Running', startedAt: '2026-10-12T10:00:30Z', finishedAt: null, message: 'Ожидает проверки изменений', artifactUrl: null, artifactFileName: null, summary: null },
+        { name: 'render-latex', status: 'Pending', startedAt: null, finishedAt: null, message: null, artifactUrl: null, artifactFileName: null, summary: null },
+        { name: 'export-pdf', status: 'Pending', startedAt: null, finishedAt: null, message: null, artifactUrl: null, artifactFileName: null, summary: null },
       ],
     })
     let approved = false
@@ -216,7 +224,7 @@ describe('App', () => {
     const failed = makeJob({
       status: 'Failed',
       finishedAt: '2026-10-12T10:00:05Z',
-      steps: [{ name: 'adapt', status: 'Failed', startedAt: '2026-10-12T10:00:01Z', finishedAt: '2026-10-12T10:00:05Z', message: null, artifactUrl: null, artifactFileName: null }],
+      steps: [{ name: 'adapt', status: 'Failed', startedAt: '2026-10-12T10:00:01Z', finishedAt: '2026-10-12T10:00:05Z', message: null, artifactUrl: null, artifactFileName: null, summary: null }],
       error: { step: 'adapt', message: 'Orca не запущена', details: 'orca status: exit 1' },
     })
     serveBackend([running, failed])
@@ -237,7 +245,7 @@ describe('App', () => {
       status: 'Cancelled',
       finishedAt: '2026-10-12T10:00:05Z',
       steps: [
-        { name: 'adapt', status: 'Failed', startedAt: '2026-10-12T10:00:01Z', finishedAt: '2026-10-12T10:00:05Z', message: 'Выполнение отменено', artifactUrl: null, artifactFileName: null },
+        { name: 'adapt', status: 'Failed', startedAt: '2026-10-12T10:00:01Z', finishedAt: '2026-10-12T10:00:05Z', message: 'Выполнение отменено', artifactUrl: null, artifactFileName: null, summary: null },
       ],
     })
     let cancelRequested = false
@@ -289,7 +297,7 @@ describe('App', () => {
     renderWithClient(<App />)
 
     await waitFor(() => expect(sessionStorage.getItem('cvacc.jobId')).toBeNull())
-    expect(await screen.findByText(/нажмите «Адаптировать»/)).toBeInTheDocument()
+    expect(await screen.findByText('Общее время: —')).toBeInTheDocument()
     expect(screen.queryByRole('alert', { name: 'Ошибка' })).not.toBeInTheDocument()
     await new Promise(resolve => setTimeout(resolve, 1200))
     expect(callsTo(fetchMock, 'GET', '/api/jobs/gone')).toHaveLength(1)

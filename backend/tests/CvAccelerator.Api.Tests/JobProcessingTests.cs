@@ -285,6 +285,20 @@ public sealed class JobProcessingTests
     }
 
     [Fact]
+    public async Task AgentSummary_ShownOnAdaptStep()
+    {
+        var llm = new FakeLlmClient(_ => TestData.CvFor("Northwind Health")) { Summary = "1. **Summary rewritten** — .NET" };
+        await using var factory = new ApiFactory(llm);
+        using var client = factory.CreateClient();
+
+        var id = await client.CreateJobAsync(TestData.Body(review: true));
+        var job = await client.WaitForAsync(id, j => j.Status != JobStatus.Queued && j.Status != JobStatus.Running);
+
+        job.Status.ShouldBe(JobStatus.AwaitingReview, job.Error?.Message);
+        job.Steps.Select(s => s.Summary).ShouldBe(["1. **Summary rewritten** — .NET", null, null, null]);
+    }
+
+    [Fact]
     public async Task StepArtifacts_DownloadableFromEachStep()
     {
         Tectonic.SkipIfMissing();

@@ -11,7 +11,10 @@ public sealed class FakeLlmClient(Func<LlmRequest, string> answer, bool waitForS
 
     public int Calls => Volatile.Read(ref _calls);
 
-    public async Task<string> CompleteAsync(LlmRequest request, CancellationToken ct)
+    /// <summary>The agent's report returned with every answer.</summary>
+    public string? Summary { get; init; }
+
+    public async Task<LlmResponse> CompleteAsync(LlmRequest request, CancellationToken ct)
     {
         Interlocked.Increment(ref _calls);
         _entered.Release();
@@ -19,7 +22,7 @@ public sealed class FakeLlmClient(Func<LlmRequest, string> answer, bool waitForS
         if (waitForSignal)
             await _release.Task.WaitAsync(ct);
 
-        return answer(request);
+        return new LlmResponse(answer(request), Summary);
     }
 
     /// <summary>Waits until the client has been called (once more).</summary>

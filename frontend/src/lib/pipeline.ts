@@ -32,6 +32,7 @@ export function plannedSteps(review: boolean): JobStepDto[] {
     message: null,
     artifactUrl: null,
     artifactFileName: null,
+    summary: null,
   }))
 }
 

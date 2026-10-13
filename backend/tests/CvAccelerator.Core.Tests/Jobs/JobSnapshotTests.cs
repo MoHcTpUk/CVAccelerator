@@ -60,6 +60,21 @@ public sealed class JobSnapshotTests
     }
 
     [Fact]
+    public void Apply_Summary_KeptUntilStepRestarts()
+    {
+        var snapshot = JobSnapshot.CreateQueued(JobId.New(), Request, ["adapt"], T0)
+            .Apply(new StepProgress("adapt", StepState.Started), T0)
+            .Apply(new StepProgress("adapt", StepState.Running, "working"), T0)
+            .Apply(new StepProgress("adapt", StepState.Running, Summary: "done: X"), T0)
+            .Apply(new StepProgress("adapt", StepState.Succeeded), T0);
+
+        snapshot.Steps[0].Summary.ShouldBe("done: X");
+        snapshot.Steps[0].Message.ShouldBe("working");
+
+        snapshot.Apply(new StepProgress("adapt", StepState.Started), T0).Steps[0].Summary.ShouldBeNull();
+    }
+
+    [Fact]
     public void Apply_DoesNotChangeJobStatusOrMutateOriginal()
     {
         var snapshot = JobSnapshot.CreateQueued(JobId.New(), Request, ["adapt"], T0);

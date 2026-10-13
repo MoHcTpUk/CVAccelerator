@@ -55,7 +55,7 @@ public sealed class CvAdaptationStepTests : IDisposable
         request.OutputFileName.ShouldBe("adapted-cv.json");
         request.CorrelationId.ShouldBe(context.JobId.ToString());
         request.Timeout.ShouldBeNull();
-        request.Prompt.ShouldStartWith("<!-- prompt: adapt-cv v3 -->");
+        request.Prompt.ShouldStartWith("<!-- prompt: adapt-cv v4 -->");
         request.Attachments.Select(a => a.FileName).ShouldBe(["vacancy.txt", "base-cv.json"]);
         request.Attachments[0].Content.ShouldBe(TestData.Vacancy);
         request.Prompt.ShouldNotContain(TestData.Vacancy);
@@ -69,7 +69,7 @@ public sealed class CvAdaptationStepTests : IDisposable
         await CreateStep(new FakeLlmClient(_ => AdaptedJson)).ExecuteAsync(context, TestContext.Current.CancellationToken);
 
         var dir = Path.Combine(_workDir.Directory.FullName, "adapt");
-        File.ReadAllText(Path.Combine(dir, "prompt.md")).ShouldStartWith("<!-- prompt: adapt-cv v3 -->");
+        File.ReadAllText(Path.Combine(dir, "prompt.md")).ShouldStartWith("<!-- prompt: adapt-cv v4 -->");
         File.ReadAllText(Path.Combine(dir, "vacancy.txt")).ShouldBe(TestData.Vacancy);
         File.ReadAllText(Path.Combine(dir, "base-cv.json")).ShouldBe(CvJson.Serialize(TestData.BaseCv));
         File.ReadAllText(Path.Combine(dir, "llm-output.json")).ShouldBe(AdaptedJson);
@@ -93,6 +93,19 @@ public sealed class CvAdaptationStepTests : IDisposable
             new StepProgress("adapt", StepState.Running, "Агент Claude Code (claude-sonnet-5-5) адаптирует CV…"),
             new StepProgress("adapt", StepState.Running, "Агент запущен"),
         ]);
+    }
+
+    [Fact]
+    public async Task Execute_AgentSummary_ReportedAsStepSummary()
+    {
+        var progress = new RecordingProgress<StepProgress>();
+        var context = TestData.Context(_workDir.Directory, progress);
+        var llm = new FakeLlmClient(_ => AdaptedJson, summary: "1. **Summary rewritten**");
+
+        await CreateStep(llm).ExecuteAsync(context, TestContext.Current.CancellationToken);
+
+        llm.Requests.ShouldHaveSingleItem().SummaryFileName.ShouldBe("summary.md");
+        progress.Values[^1].ShouldBe(new StepProgress("adapt", StepState.Running, Summary: "1. **Summary rewritten**"));
     }
 
     [Theory]

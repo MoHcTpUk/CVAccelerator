@@ -27,7 +27,7 @@ public sealed partial class OrcaLlmClient(
 
     private static readonly UTF8Encoding Utf8NoBom = new(encoderShouldEmitUTF8Identifier: false);
 
-    public async Task<string> CompleteAsync(LlmRequest request, CancellationToken ct)
+    public async Task<LlmResponse> CompleteAsync(LlmRequest request, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(request);
 
@@ -46,7 +46,7 @@ public sealed partial class OrcaLlmClient(
         try
         {
             await EnsureRuntimeAsync(ct).ConfigureAwait(false);
-            var outputPath = PrepareExchangeDirectory(o, jobDirectory, request);
+            var (outputPath, summaryPath) = PrepareExchangeDirectory(o, jobDirectory, request);
 
             var selector = o.GetWorktreeSelector();
             session.Coordinator = await cli.CreateTerminalAsync(selector, $"{o.CoordinatorTitle} {correlation}", ct)
@@ -56,7 +56,7 @@ public sealed partial class OrcaLlmClient(
 
             var start = await cli.StartWorkerAsync(
                 new WorkerStartRequest(
-                    BuildSpec(jobDirectory, outputPath),
+                    BuildSpec(jobDirectory, outputPath, summaryPath),
                     selector,
                     agent.OrcaAgentId,
                     request.ModelId,
@@ -93,7 +93,8 @@ public sealed partial class OrcaLlmClient(
                     $"Агент завершил работу, но не создал файл {request.OutputFileName}",
                     $"worker_done: {done.Subject}{Environment.NewLine}{done.Body}");
 
-            return await File.ReadAllTextAsync(outputPath, ct).ConfigureAwait(false);
+            var content = await File.ReadAllTextAsync(outputPath, ct).ConfigureAwait(false);
+            return new LlmResponse(content, await ReadSummaryAsync(summaryPath, done, ct).ConfigureAwait(false));
         }
         finally
         {
@@ -110,8 +111,19 @@ public sealed partial class OrcaLlmClient(
                 "Orca не запущена или недоступна. Запустите приложение Orca и повторите.", status.Details);
     }
 
-    /// <summary>Writes the attachments and instructions.md; returns the output file path.</summary>
-    private static string PrepareExchangeDirectory(OrcaOptions o, string jobDirectory, LlmRequest request)
+    /// <summary>The summary file if the worker wrote one, otherwise the worker_done body (its report anyway).</summary>
+    private static async Task<string?> ReadSummaryAsync(string? summaryPath, OrcaMessage done, CancellationToken ct)
+    {
+        var summary = summaryPath is not null && File.Exists(summaryPath)
+            ? await File.ReadAllTextAsync(summaryPath, ct).ConfigureAwait(false)
+            : null;
+        if (string.IsNullOrWhiteSpace(summary))
+            summary = done.Body;
+        return string.IsNullOrWhiteSpace(summary) ? null : summary.Trim();
+    }
+
+    /// <summary>Writes the attachments and instructions.md; returns the output and summary file paths.</summary>
+    private static (string Output, string? Summary) PrepareExchangeDirectory(OrcaOptions o, string jobDirectory, LlmRequest request)
     {
         var workspace = o.GetWorkspacePath();
         if (!Directory.Exists(workspace))
@@ -125,14 +137,20 @@ public sealed partial class OrcaLlmClient(
 
         var outputPath = Path.Combine(jobDirectory, RequireFileName(request.OutputFileName));
         File.Delete(outputPath);
-        return outputPath;
+        var summaryPath = request.SummaryFileName is { } summary ? Path.Combine(jobDirectory, RequireFileName(summary)) : null;
+        if (summaryPath is not null)
+            File.Delete(summaryPath);
+        return (outputPath, summaryPath);
     }
 
     /// <summary>A short spec: the data stays in files and never reaches argv.</summary>
-    internal static string BuildSpec(string jobDirectory, string outputPath) =>
+    internal static string BuildSpec(string jobDirectory, string outputPath, string? summaryPath = null) =>
         $"CV Accelerator job. Job folder (absolute path): {jobDirectory}\n" +
         $"Read {Path.Combine(jobDirectory, InstructionsFileName)} and do exactly what it says. " +
-        $"The only file you may write is {outputPath}; do not create or modify any other files.\n" +
+        (summaryPath is null
+            ? $"The only file you may write is {outputPath}; do not create or modify any other files.\n"
+            : $"The only files you may write are {outputPath} and the report {summaryPath}; " +
+              "do not create or modify any other files.\n") +
         "When finished, send worker_done exactly once: --outcome succeeded if the instructions were carried out, " +
         "otherwise --outcome failed with the reason in --subject.";
 

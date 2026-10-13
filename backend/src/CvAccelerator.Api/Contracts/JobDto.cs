@@ -11,7 +11,8 @@ public sealed record JobStepDto(
     DateTime? FinishedAt,
     string? Message,
     string? ArtifactUrl,
-    string? ArtifactFileName);
+    string? ArtifactFileName,
+    string? Summary);
 
 public sealed record JobErrorDto(string Step, string Message, string? Details);
 
@@ -53,7 +54,8 @@ public sealed record JobDto(
                 s.FinishedAt?.UtcDateTime,
                 s.Message,
                 s.ArtifactFileName is null ? null : JobsEndpoints.StepArtifactPath(job.Id, s.Name),
-                s.ArtifactFileName))],
+                s.ArtifactFileName,
+                s.Summary))],
             job.Error is { } error ? From(error) : null,
             succeeded ? JobsEndpoints.PdfPath(job.Id) : null,
             succeeded ? job.PdfFileName : null,

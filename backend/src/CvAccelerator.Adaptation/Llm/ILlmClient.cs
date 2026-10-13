@@ -13,6 +13,12 @@ public sealed record LlmRequest
     /// <summary>File the model writes its answer to, e.g. "adapted-cv.json".</summary>
     public required string OutputFileName { get; init; }
 
+    /// <summary>
+    /// Optional file the model writes its report to (Markdown, for the UI), e.g. "summary.md"; becomes
+    /// <see cref="LlmResponse.Summary"/>.
+    /// </summary>
+    public string? SummaryFileName { get; init; }
+
     /// <summary>Agent id from the catalog, e.g. "claude-code".</summary>
     public required string AgentId { get; init; }
 
@@ -28,8 +34,12 @@ public sealed record LlmRequest
     public IProgress<string>? Progress { get; init; }
 }
 
+/// <param name="Content">Content of <see cref="LlmRequest.OutputFileName"/>.</param>
+/// <param name="Summary">The agent's own report of what it did, for the UI; <c>null</c> if it gave none.</param>
+public sealed record LlmResponse(string Content, string? Summary = null);
+
 public interface ILlmClient
 {
-    /// <summary>Runs the request and returns the content of <see cref="LlmRequest.OutputFileName"/>. No retries.</summary>
-    Task<string> CompleteAsync(LlmRequest request, CancellationToken ct);
+    /// <summary>Runs the request and returns the output file and the agent's report. No retries.</summary>
+    Task<LlmResponse> CompleteAsync(LlmRequest request, CancellationToken ct);
 }

@@ -491,6 +491,34 @@ textarea[aria-invalid='true'] {
   overflow-wrap: anywhere;
 }
 
+.step-summary {
+  margin-top: 12px;
+  padding: 12px 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  overflow-wrap: anywhere;
+}
+
+.step-summary h3 {
+  margin: 0 0 8px;
+  font-size: 0.95em;
+}
+
+.step-summary ol,
+.step-summary ul {
+  margin: 0;
+  padding-left: 1.4em;
+}
+
+.step-summary li + li {
+  margin-top: 6px;
+}
+
+.step-summary p {
+  margin: 8px 0 0;
+}
+
 .error-panel {
   background: var(--error-bg);
   border-color: var(--error);

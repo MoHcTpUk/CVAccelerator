@@ -51,9 +51,9 @@ export function makeJob(overrides: Partial<JobDto> = {}): JobDto {
     finishedAt: null,
     currentStep: null,
     steps: [
-      { name: 'adapt', status: 'Pending', startedAt: null, finishedAt: null, message: null, artifactUrl: null, artifactFileName: null },
-      { name: 'render-latex', status: 'Pending', startedAt: null, finishedAt: null, message: null, artifactUrl: null, artifactFileName: null },
-      { name: 'export-pdf', status: 'Pending', startedAt: null, finishedAt: null, message: null, artifactUrl: null, artifactFileName: null },
+      { name: 'adapt', status: 'Pending', startedAt: null, finishedAt: null, message: null, artifactUrl: null, artifactFileName: null, summary: null },
+      { name: 'render-latex', status: 'Pending', startedAt: null, finishedAt: null, message: null, artifactUrl: null, artifactFileName: null, summary: null },
+      { name: 'export-pdf', status: 'Pending', startedAt: null, finishedAt: null, message: null, artifactUrl: null, artifactFileName: null, summary: null },
     ],
     error: null,
     pdfUrl: null,

@@ -7,6 +7,8 @@ export interface JobStepDto {
   name: string; status: StepStatus; startedAt: string | null; finishedAt: string | null; message: string | null;
   /** Set once the step succeeded and saved its result (CV JSON, LaTeX source or PDF). */
   artifactUrl: string | null; artifactFileName: string | null;
+  /** The step's report of what it did (Markdown), e.g. the adaptation agent's summary of changes. */
+  summary: string | null;
 }
 export interface JobErrorDto { step: string; message: string; details: string | null }
 export interface JobDto {

@@ -61,7 +61,7 @@ public sealed class AgentCatalogTests
         using var provider = BuildProvider(ValidAgent());
 
         provider.GetServices<IPipelineStep>().Select(s => s.Name).ShouldBe(["adapt", "copy-base-cv", "review"], ignoreOrder: true);
-        provider.GetRequiredService<PromptBuilder>().Version.ShouldBe("adapt-cv v3");
+        provider.GetRequiredService<PromptBuilder>().Version.ShouldBe("adapt-cv v4");
     }
 
     [Fact]
