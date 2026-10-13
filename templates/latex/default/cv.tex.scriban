@@ -58,7 +58,7 @@
 %	EXPERIENCE
 %----------------------------------------------------------------------------------------
 
-\begin{rSection}{Experience}
+\begin{rSection}{Work Experience}
 {{~ for job in work ~}}
 
 \rJob{ {{~ job.position ~}} }{ {{~ job.dates ~}} }{ {{~ job.company ~}} }{ {{~ job.location ~}} }{ {{~ job.description ~}} }
@@ -103,7 +103,7 @@
 \begin{rSection}{Education}
 {{~ for e in education ~}}
 
-{{ if e.title != "" }}\textbf{ {{~ e.title ~}} }{{ if e.institution != "" }}, {{ end }}{{ end }}{{ e.institution }} \hfill {{ e.dates }}
+\rEntry{ {{~ e.title ~}} }{ {{~ e.institution ~}} }{ {{~ e.dates ~}} }
 {{~ end ~}}
 
 \end{rSection}
@@ -117,7 +117,7 @@
 \begin{rSection}{Certifications}
 {{~ for c in certificates ~}}
 
-\textbf{ {{~ c.name ~}} }{{ if c.issuer != "" }}, {{ c.issuer }}{{ end }} \hfill {{ c.date }}
+\rEntry{ {{~ c.name ~}} }{ {{~ c.issuer ~}} }{ {{~ c.date ~}} }
 {{~ end ~}}
 
 \end{rSection}
@@ -131,7 +131,7 @@
 \begin{rSection}{Awards}
 {{~ for a in awards ~}}
 
-\textbf{ {{~ a.title ~}} }{{ if a.awarder != "" }}, {{ a.awarder }}{{ end }} \hfill {{ a.date }}
+\rEntry{ {{~ a.title ~}} }{ {{~ a.awarder ~}} }{ {{~ a.date ~}} }
 {{~ if a.summary != "" }}\\
 {{ a.summary }}
 {{~ end ~}}
@@ -148,7 +148,7 @@
 \begin{rSection}{Publications}
 {{~ for p in publications ~}}
 
-\textbf{ {{~ p.name ~}} }{{ if p.publisher != "" }}, {{ p.publisher }}{{ end }} \hfill {{ p.date }}
+\rEntry{ {{~ p.name ~}} }{ {{~ p.publisher ~}} }{ {{~ p.date ~}} }
 {{~ end ~}}
 
 \end{rSection}

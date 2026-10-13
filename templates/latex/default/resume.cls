@@ -19,11 +19,13 @@
 % Modified for CV Accelerator: A4 paper, XeTeX + fontspec (CMU Serif from the
 % Tectonic bundle), real spaces in the PDF text layer, no hyphenation, ragged-right
 % text, fractional font size and all layout parameters set from the document
-% (cv.tex.scriban), ATS-friendly skills and job commands.
+% (cv.tex.scriban), ATS-friendly skills and job commands: single column, no tables,
+% plain-text "|" separators, no right-aligned \hfill columns (PDF text extraction splits
+% them into separate blocks and ATS loses the link between a job title and its dates).
 %
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
-\ProvidesClass{resume}[2026/10/12 v2.0 Resume class (CV Accelerator)]
+\ProvidesClass{resume}[2026/10/13 v2.1 Resume class (CV Accelerator)]
 
 \LoadClass[11pt,a4paper]{article}
 
@@ -61,9 +63,11 @@
 \usepackage{hyperref}
 \hypersetup{
     colorlinks=true,
-    linkcolor=blue,
-    filecolor=magenta,
-    urlcolor=blue,
+    linkcolor=black,
+    filecolor=black,
+    urlcolor=black, % Links look like plain text: printed and parsed identically
+    pdflang={en},
+    pdfdisplaydoctitle=true,
 }
 
 \pagestyle{empty} % Suppress page numbers
@@ -104,7 +108,7 @@
 \def\name#1{\def\@name{#1}} % Defines the \name command to set name
 \def\@name{} % Sets \@name to empty by default
 
-\def\addressSep{$\diamond$} % Set default address separator to a diamond
+\def\addressSep{\textbar} % Plain-text separator: ATS reads a | b, never a math glyph
 
 % One, two or three address lines, printed in the order they are given
 \let\@addressone\relax
@@ -125,7 +129,7 @@
 % \printaddress is used to style an address line (given as input)
 \def\printaddress#1{%
   \begingroup
-    \def\\{\addressSep\ }%
+    \def\\{\addressSep}% Spaces around \\ in the source surround the separator
     \centerline{#1}%
   \endgroup
   \par
@@ -135,7 +139,7 @@
 % \printname is used to print the name as a page header
 \def\printname{%
   \begingroup
-    \centerline{\namesize\bfseries\MakeUppercase{\@name}}%
+    \centerline{\namesize\bfseries\@name}%
   \endgroup
   \par
   \nameskip
@@ -186,11 +190,36 @@
 %	WORK EXPERIENCE FORMATTING
 %----------------------------------------------------------------------------------------
 
-% \rJob{job title}{dates}{company}{location}{one-line description (may be empty)}
+% \resume@ifempty{text}{then}{else}: tests the argument without expanding it (safe for \href)
+\newcommand{\resume@ifempty}[3]{\if\relax\detokenize{#1}\relax #2\else #3\fi}
+
+% \rSep: separator between fields on one line
+\newcommand{\rSep}{ \addressSep\ }
+
+% \resume@field{value}{output}: prints output, preceded by \rSep unless it is the first non-empty field
+\newif\ifresume@first
+\newcommand{\resume@field}[2]{%
+  \resume@ifempty{#1}{}{\ifresume@first\resume@firstfalse\else\rSep\fi#2}%
+}
+
+% \rJob{job title}{dates}{company}{location}{one-line description}; any argument may be empty.
+% Prints one left-aligned line "Job Title | Company | Location | Dates" and the description below.
 \newcommand{\rJob}[5]{%
-  \textbf{#1} \hfill #2\\
-  #3 \hfill \textit{#4}%
-  \ifthenelse{\equal{#5}{}}{}{\\ \textit{#5}}%
+  \resume@firsttrue
+  \resume@field{#1}{\textbf{#1}}%
+  \resume@field{#3}{#3}%
+  \resume@field{#4}{#4}%
+  \resume@field{#2}{#2}%
+  \resume@ifempty{#5}{}{\\ \textit{#5}}%
+}
+
+% \rEntry{title}{organization}{dates}; any argument may be empty.
+% Prints a bold title line and "Organization | Dates" below (education, certificates, awards, publications).
+\newcommand{\rEntry}[3]{%
+  \resume@ifempty{#1}{}{\textbf{#1}\resume@ifempty{#2#3}{}{\\}}%
+  \resume@firsttrue
+  \resume@field{#2}{#2}%
+  \resume@field{#3}{#3}%
 }
 
 % Bullet list of achievements for a job

@@ -42,7 +42,7 @@ public sealed class RenderLatexStepTests
         await step.ExecuteAsync(context, TestContext.Current.CancellationToken);
 
         var latex = context.Artifacts.Get(ArtifactKeys.Latex);
-        latex.Source.ShouldContain(@"\name{Shmatkov Oleg}");
+        latex.Source.ShouldContain(@"\name{Oleg Shmatkov}");
         latex.Layout.ShouldBe(LayoutOptions.Default);
     }
 

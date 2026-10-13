@@ -1,6 +1,6 @@
 # LaTeX-шаблон `default`
 
-Шаблон CV на основе `cv_template/resume_faangpath.tex` + `resume.cls`. Рендерится `ScribanLatexRenderer`
+Шаблон CV на основе `cv_template/resume_faangpath.tex` + `resume.cls` (держи их в синхроне: команды класса одинаковые). Рендерится `ScribanLatexRenderer`
 (`CvAccelerator.Rendering.Latex`), компилируется XeTeX (Tectonic).
 
 | Файл | Назначение |
@@ -29,9 +29,9 @@
 | `layout.name_skip`, `address_skip`, `section_skip`, `section_line_skip`, `par_skip`, `bullet_sep`, `job_skip` | длины с единицами: `6pt`, `3pt`, `6pt`, `6pt`, `6.82pt`, `-3pt`, `0pt` |
 | `pdf.title`, `pdf.author`, `pdf.subject`, `pdf.keywords` | метаданные PDF для `\hypersetup` |
 | `name` | имя |
-| `address_lines[]` | до 3 строк для `\address{…}`; элементы уже соединены ` \\ ` (класс рисует ⋄), ссылки — `\href` |
+| `address_lines[]` | до 3 строк для `\address{…}`; строка 1 — город, телефон, email; строка 2 — профили и сайт; элементы уже соединены ` \\ ` (класс рисует `|`), ссылки — `\href` |
 | `summary` | краткое резюме |
-| `skills[]` | `{ name, keywords }`; последняя строка — `Languages`, если есть языки |
+| `skills[]` | `{ name, keywords }`; последняя строка — `Spoken Languages`, если есть языки (не `Languages`: ATS путает с языками программирования) |
 | `work[]` | `{ position, company, location, dates, description, highlights[] }` |
 | `projects[]` | `{ name, dates, context, link, description, highlights[] }`; `link` — `\href{…}{…}` или `""` |
 | `education[]` | `{ title, institution, dates }` |
@@ -48,7 +48,20 @@
 - Длины `\resumenameskip`, `\resumeaddressskip`, `\resumesectionskip`, `\resumesectionlineskip`,
   `\resumeparskip`, `\resumebulletsep`, `\resumejobskip` — задаются `\setlength` в преамбуле.
 - `\name{…}`, `\address{…}` (до трёх, выводятся по порядку), окружение `rSection{Заголовок}`,
-  `\rSkill{категория}{список}`, `\rJob{должность}{даты}{компания}{место}{описание}`, окружение `rBullets`.
+  `\rSkill{категория}{список}`, `\rJob{должность}{даты}{компания}{место}{описание}`,
+  `\rEntry{заголовок}{организация}{даты}`, окружение `rBullets`. В `\rJob` и `\rEntry` любой аргумент может быть пустым.
+
+## Правила ATS
+
+Шаблон рассчитан на то, что ATS извлекает текст из PDF. Не ломай эти свойства:
+
+- одна колонка, без таблиц, картинок, иконок и колонтитулов;
+- никаких правых колонок через `\hfill`: извлечение текста выносит их в отдельный блок, и ATS теряет связь
+  должности с датами. `\rJob` печатает одну строку `Должность | Компания | Место | Даты`, `\rEntry` —
+  жирный заголовок и строку `Организация | Даты`;
+- разделители — текстовый `|`, а не математические символы (`$\diamond$` извлекается как `⋄`);
+- стандартные названия разделов: Summary, Skills, Work Experience, Education;
+- ссылки чёрные и показывают сам URL (`linkedin.com/in/…`), а не слово «LinkedIn».
 
 ## Правила Scriban для LaTeX
 

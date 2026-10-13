@@ -85,9 +85,10 @@ public sealed class CvTemplateModelBuilderTests
     {
         var model = _builder.Build(TestCv.LoadBaseCv(), LayoutOptions.Default);
 
-        model.Skills.Select(s => s.Name).ShouldBe(["Technical Skills", "Soft Skills", "Languages"]);
-        model.Skills[^1].Keywords.ShouldBe("English (B2), Russian (Native)");
-        model.Skills[0].Keywords.ShouldStartWith(@"C\#, .NET 10, ASP.NET Core");
+        model.Skills.Select(s => s.Name).ShouldBe(
+            [@"Languages \& Frameworks", "Databases", "Architecture", @"Cloud \& DevOps", "Practices", "Spoken Languages"]);
+        model.Skills[^1].Keywords.ShouldBe("English (B2, Upper-Intermediate), Russian (Native)");
+        model.Skills[0].Keywords.ShouldStartWith(@"C\#, .NET 10, .NET Core");
     }
 
     [Fact]
@@ -95,7 +96,7 @@ public sealed class CvTemplateModelBuilderTests
     {
         var cv = new CvDocument { Languages = [new CvLanguage { Language = "Romanian" }, new CvLanguage { Fluency = "B1" }] };
 
-        _builder.Build(cv, LayoutOptions.Default).Skills.ShouldBe([new SkillModel("Languages", "Romanian")]);
+        _builder.Build(cv, LayoutOptions.Default).Skills.ShouldBe([new SkillModel("Spoken Languages", "Romanian")]);
     }
 
     [Fact]
@@ -105,8 +106,8 @@ public sealed class CvTemplateModelBuilderTests
 
         model.AddressLines.ShouldBe(
         [
-            @"+37360790996 \\ Chișinău, Moldova",
-            @"oleg.shmatkoff@gmail.com \\ \href{https://www.linkedin.com/in/shmatkov-oleg-199bab205}{linkedin.com/in/shmatkov-oleg-199bab205}",
+            @"Chisinau, Moldova \\ +373 60 790 996 \\ oleg.shmatkoff@gmail.com",
+            @"\href{https://www.linkedin.com/in/shmatkov-oleg-199bab205}{linkedin.com/in/shmatkov-oleg-199bab205}",
         ]);
     }
 
@@ -180,12 +181,13 @@ public sealed class CvTemplateModelBuilderTests
     {
         var pdf = _builder.Build(TestCv.LoadBaseCv(), LayoutOptions.Default).Pdf;
 
-        pdf.Title.ShouldBe("Shmatkov Oleg - Senior Software Engineer CV");
-        pdf.Author.ShouldBe("Shmatkov Oleg");
+        pdf.Title.ShouldBe("Oleg Shmatkov - Senior Software Engineer CV");
+        pdf.Author.ShouldBe("Oleg Shmatkov");
         pdf.Subject.ShouldBe("Curriculum Vitae");
-        pdf.Keywords.ShouldBe(
-            @"C\#, .NET 10, ASP.NET Core, EF Core, Vue 3, TypeScript, PostgreSQL, NATS, Kubernetes, Docker, " +
-            "Microsoft Azure, Clean Architecture, DDD, Microservices, CI/CD");
+        var keywords = pdf.Keywords.Split(", ");
+        keywords.Length.ShouldBe(CvTemplateModelBuilder.MaxPdfKeywords);
+        keywords[..3].ShouldBe([@"C\#", ".NET 10", ".NET Core"]);
+        keywords[^1].ShouldBe("Scrum");
     }
 
     [Theory]
@@ -273,6 +275,6 @@ public sealed class CvTemplateModelBuilderTests
 
         values.ShouldAllBe(v => v == escaped);
         model.Pdf.Title.ShouldBe($"{escaped} - {escaped} CV");
-        model.AddressLines.ShouldBe([$@"{escaped} \\ {escaped}", $@"{escaped} \\ {escaped}: {escaped}"]);
+        model.AddressLines.ShouldBe([$@"{escaped} \\ {escaped} \\ {escaped}", $@"{escaped}: {escaped}"]);
     }
 }

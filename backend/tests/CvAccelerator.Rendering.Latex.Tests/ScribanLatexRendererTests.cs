@@ -83,14 +83,14 @@ public sealed class ScribanLatexRendererTests
         var source = CreateRenderer().Render(cv, LayoutOptions.Default).Source;
 
         string[] sections =
-            ["Summary", "Skills", "Experience", "Projects", "Education", "Certifications", "Awards", "Publications", "Volunteer Experience"];
+            ["Summary", "Skills", "Work Experience", "Projects", "Education", "Certifications", "Awards", "Publications", "Volunteer Experience"];
         var positions = sections.Select(s => source.IndexOf($@"\begin{{rSection}}{{{s}}}", StringComparison.Ordinal)).ToList();
         positions.ShouldAllBe(p => p >= 0);
         positions.ShouldBeInOrder();
         source.ShouldNotContain("Chess");
         source.ShouldNotContain("Bob");
         source.ShouldContain(@"\rJob{Dev}{2020 -- Present}{ACME}{}{}");
-        source.ShouldContain(@"\textbf{CKA} \hfill May 2023");
+        source.ShouldContain(@"\rEntry{CKA}{}{May 2023}");
         source.ShouldContain(@"\item Did X");
     }
 

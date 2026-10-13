@@ -19,9 +19,17 @@
 % Modified for CV Accelerator: A4 paper, font size as class option,
 % layout parameters as macros, ATS-friendly skills and job commands.
 %
+% ATS rules this class follows (compile with XeTeX / Tectonic):
+%   - single column, no tables, no graphics, no icons, no header/footer;
+%   - Unicode OTF font, real space glyphs, no hyphenation: the text layer
+%     extracts as whole words in reading order;
+%   - plain-text separators (|) instead of math symbols;
+%   - standard section names are chosen in the document (Summary, Skills,
+%     Work Experience, Education).
+%
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
-\ProvidesClass{resume}[2026/10/10 v1.0 Resume class]
+\ProvidesClass{resume}[2026/10/13 v1.1 Resume class (ATS)]
 
 % Font size is a class option: \documentclass[10pt]{resume} (default 11pt)
 \def\resume@fontsize{11pt}
@@ -36,12 +44,36 @@
 \usepackage[parfill]{parskip} % Remove paragraph indentation
 \usepackage{ifthen} % Required for ifthenelse statements
 
+%----------------------------------------------------------------------------------------
+%	FONT AND TEXT LAYER (ATS: extractable text with real spaces, no hyphenation)
+%----------------------------------------------------------------------------------------
+
+% CMU Serif (Computer Modern Unicode) by file name from the Tectonic bundle: deterministic,
+% no system fonts, full Unicode mapping (no broken "fi"/"fl" ligatures in extracted text).
+\RequirePackage{fontspec}
+\setmainfont{cmunrm}[Extension=.otf, BoldFont=cmunbx, ItalicFont=cmunti, BoldItalicFont=cmunbi]
+
+\XeTeXinterwordspaceshaping=2 % Emit real space glyphs between words
+\frenchspacing
+
+% No hyphenation: ATS must see whole keywords ("Kubernetes", not "Kuber-netes")
+\hyphenpenalty=10000
+\exhyphenpenalty=10000
+
+% Ragged-right text (no stretched spaces); \\ keeps its "new line" meaning
+\AtBeginDocument{%
+  \raggedright
+  \let\\\@normalcr
+}
+
 \usepackage{hyperref}
 \hypersetup{
     colorlinks=true,
-    linkcolor=blue,
-    filecolor=magenta,
-    urlcolor=blue,
+    linkcolor=black,
+    filecolor=black,
+    urlcolor=black, % Links look like plain text: printed and parsed identically
+    pdflang={en},
+    pdfdisplaydoctitle=true,
 }
 
 \pagestyle{empty} % Suppress page numbers
@@ -65,39 +97,39 @@
 \def\name#1{\def\@name{#1}} % Defines the \name command to set name
 \def\@name{} % Sets \@name to empty by default
 
-\def\addressSep{$\diamond$} % Set default address separator to a diamond
+% Address separator: a plain-text character, so ATS reads "a | b" and never a math glyph
+\def\addressSep{\textbar}
 
-% One, two or three address lines can be specified
+% One, two or three address lines, printed in the order they are given
 \let\@addressone\relax
 \let\@addresstwo\relax
 \let\@addressthree\relax
 
-% \address command can be used to set the first, second, and third address (last 2 optional)
 \def\address#1{%
+  \@ifundefined{@addressone}{%
+    \def\@addressone{#1}%
+  }{%
   \@ifundefined{@addresstwo}{%
     \def\@addresstwo{#1}%
   }{%
-  \@ifundefined{@addressthree}{%
-  \def\@addressthree{#1}%
-  }{%
-     \def\@addressone{#1}%
+    \def\@addressthree{#1}%
   }}%
 }
 
 % \printaddress is used to style an address line (given as input)
 \def\printaddress#1{%
   \begingroup
-    \def\\{\addressSep\ }%
+    \def\\{\addressSep}% Spaces around \\ in the source surround the separator
     \centerline{#1}%
   \endgroup
   \par
   \addressskip
 }
 
-% \printname is used to print the name as a page header
+% \printname is used to print the name as a page header (plain text, not a PDF header)
 \def\printname{%
   \begingroup
-    \centerline{\namesize\bfseries\MakeUppercase{\@name}}%
+    \centerline{\namesize\bfseries\@name}%
   \endgroup
   \par
   \nameskip
@@ -148,14 +180,39 @@
 %	WORK EXPERIENCE FORMATTING
 %----------------------------------------------------------------------------------------
 
-% \rJob{job title}{dates}{company}{location}{one-line description (may be empty)}
-\newcommand{\rJob}[5]{%
-  \textbf{#1} \hfill #2\\
-  #3 \hfill \textit{#4}%
-  \ifthenelse{\equal{#5}{}}{}{\\ \textit{#5}}%
+% \resume@ifempty{text}{then}{else}: tests the argument without expanding it (safe for \href)
+\newcommand{\resume@ifempty}[3]{\if\relax\detokenize{#1}\relax #2\else #3\fi}
+
+% \rSep: separator between fields on one line
+\newcommand{\rSep}{ \addressSep\ }
+
+% \resume@field{value}{output}: prints output, preceded by \rSep unless it is the first non-empty field
+\newif\ifresume@first
+\newcommand{\resume@field}[2]{%
+  \resume@ifempty{#1}{}{\ifresume@first\resume@firstfalse\else\rSep\fi#2}%
 }
 
-% Bullet list of achievements for a job
+% \rJob{job title}{dates}{company}{location}{one-line description}; any argument may be empty.
+% Prints one left-aligned line "Job Title | Company | Location | Dates" and the description below.
+\newcommand{\rJob}[5]{%
+  \resume@firsttrue
+  \resume@field{#1}{\textbf{#1}}%
+  \resume@field{#3}{#3}%
+  \resume@field{#4}{#4}%
+  \resume@field{#2}{#2}%
+  \resume@ifempty{#5}{}{\\ \textit{#5}}%
+}
+
+% \rEntry{title}{organization}{dates}; any argument may be empty.
+% Prints a bold title line and "Organization | Dates" below (education, certificates, awards, publications).
+\newcommand{\rEntry}[3]{%
+  \resume@ifempty{#1}{}{\textbf{#1}\resume@ifempty{#2#3}{}{\\}}%
+  \resume@firsttrue
+  \resume@field{#2}{#2}%
+  \resume@field{#3}{#3}%
+}
+
+% Bullet list of achievements for a job (standard text bullet, extracts as U+2022)
 \newenvironment{rBullets}{%
   \begin{itemize}
     \setlength{\itemsep}{\bulletsep}%
@@ -171,7 +228,7 @@
   \\
   {\itshape #3} \hfill {\itshape #4} % Italic job title and location
   }\smallskip
-  \begin{list}{$\cdot$}{\leftmargin=0em} % \cdot used for bullets, no indentation
+  \begin{list}{\textbullet}{\leftmargin=0em} % Text bullet, no indentation
    \itemsep -0.5em \vspace{-0.5em} % Compress items in list together for aesthetics
   }{
   \end{list}

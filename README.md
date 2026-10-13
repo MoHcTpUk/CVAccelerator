@@ -127,6 +127,17 @@ cd out/app && Pipeline__Steps__0=copy-base-cv ASPNETCORE_URLS=http://localhost:5
 Базовое CV без изменений проходит `render-latex` и `export-pdf`; Orca не вызывается (health check `orca` при этом
 может быть Unhealthy — на работу не влияет).
 
+Без API и без адаптации — скомпилировать CV шаблоном из `templates/latex/` как есть (тот же рендер, Tectonic и
+подгонка под одну страницу, что в `render-latex` + `export-pdf`):
+
+```bash
+dotnet run scripts/render-cv.cs                                  # samples/base-cv.json → out/render/base-cv/cv.pdf
+dotnet run scripts/render-cv.cs -- my-cv.json --template default --out out/my --no-fit
+```
+
+`--no-fit` компилирует начальную вёрстку один раз, даже если она длиннее страницы. Рядом с `cv.pdf` остаются `cv.tex`
+и `resume.cls` — их можно править и пересобирать вручную (`tectonic -X compile cv.tex`).
+
 ## Проверки
 
 ```bash
@@ -180,7 +191,8 @@ backend/                     .NET 10: CvAccelerator.slnx, src/ (Api, Core, Adapt
 frontend/                    Vite + React + TypeScript (сборка → backend/src/CvAccelerator.Api/wwwroot)
 templates/latex/default/     LaTeX-шаблон CV: cv.tex.scriban + resume.cls (README внутри)
 samples/                     base-cv.json, vacancy-example.txt
-scripts/                     dev.sh, build.sh, smoke-api.sh, check-pdf.cs, orca-setup-workspace.sh, orca-spike.sh
+scripts/                     dev.sh, build.sh, smoke-api.sh, check-pdf.cs, render-cv.cs,
+                             orca-setup-workspace.sh, orca-spike.sh
 cv_template/                 эталонный LaTeX-шаблон пользователя (исходник для templates/)
 docs/
   architecture.md            архитектура (as built)

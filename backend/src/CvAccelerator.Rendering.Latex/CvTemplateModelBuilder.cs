@@ -14,6 +14,8 @@ public sealed class CvTemplateModelBuilder
     public const int MaxPdfKeywords = 30;
     public const int MaxSkillKeywordLength = 40;
 
+    public const string LanguagesSkillName = "Spoken Languages";
+
     private const string AddressSeparator = @" \\ ";
     private const string ListSeparator = ", ";
 
@@ -92,14 +94,13 @@ public sealed class CvTemplateModelBuilder
         if (place.Length == 0)
             place = Text(location?.Address);
 
-        var contacts = new List<string> { Text(basics.Email) };
-        contacts.AddRange(Items(basics.Profiles).Select(BuildProfile));
-        contacts.Add(Link(basics.Url));
+        var links = Items(basics.Profiles).Select(BuildProfile).Append(Link(basics.Url));
 
+        // ATS: contact details as plain text in the conventional order, links on their own line.
         IEnumerable<IEnumerable<string>> lines =
         [
-            [Text(basics.Phone), place],
-            contacts,
+            [place, Text(basics.Phone), Text(basics.Email)],
+            links,
         ];
 
         return [.. lines
@@ -134,8 +135,9 @@ public sealed class CvTemplateModelBuilder
                 ? Text(l.Language)
                 : $"{Text(l.Language)} ({Text(l.Fluency)})"));
 
+        // "Spoken Languages", not "Languages": ATS and recruiters read the latter as programming languages.
         if (languages.Length > 0)
-            skills.Add(new SkillModel("Languages", languages));
+            skills.Add(new SkillModel(LanguagesSkillName, languages));
 
         return skills;
     }

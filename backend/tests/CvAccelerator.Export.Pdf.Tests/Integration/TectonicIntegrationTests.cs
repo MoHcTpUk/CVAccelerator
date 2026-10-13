@@ -94,7 +94,7 @@ public sealed partial class TectonicIntegrationTests : IDisposable
 
         var text = ExtractText(pdf);
         text.ShouldContain(@"x\y{z}&50%$#_~^ a--b next line");
-        text.ShouldContain("Shmatkov Oleg" + @"x\y{z}&50%$#_~^", Case.Insensitive);
+        text.ShouldContain("Oleg Shmatkov" + @"x\y{z}&50%$#_~^", Case.Insensitive);
     }
 
     /// <summary>Regression (part 8, E3): Latin Modern has no Cyrillic, so Russian text came out as missing glyphs.</summary>

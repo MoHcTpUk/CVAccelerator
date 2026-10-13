@@ -23,14 +23,15 @@ public sealed class CvJsonTests
     {
         var cv = CvJson.Parse(File.ReadAllText(SamplePath));
 
-        cv.Basics!.Name.ShouldBe("Shmatkov Oleg");
-        cv.Basics.Location!.City.ShouldBe("Chișinău");
+        cv.Basics!.Name.ShouldBe("Oleg Shmatkov");
+        cv.Basics.Location!.City.ShouldBe("Chisinau");
         cv.Work!.Count.ShouldBe(3);
         cv.Work[0].EndDate.ShouldBeNull();
-        cv.Skills![0].Keywords!.Count.ShouldBe(15);
+        cv.Skills!.Count.ShouldBe(5);
+        cv.Skills[0].Keywords!.Count.ShouldBe(11);
         cv.Skills[1].Keywords!.Count.ShouldBe(5);
         cv.Languages!.Count.ShouldBe(2);
-        cv.Education![0].StudyType.ShouldBe("Bachelor's degree");
+        cv.Education![0].StudyType.ShouldBe("Bachelor's Degree");
         cv.ExtensionData!.ShouldContainKey("$schema");
     }
 
