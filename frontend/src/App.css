@@ -607,6 +607,17 @@ input[aria-invalid='true'] {
   gap: 10px;
 }
 
+/* Review step: the panel does not scroll; the diff fills the remaining height and scrolls by itself,
+   so the toolbar and the approve button stay visible. */
+.step-panel:has(> .review-panel) {
+  overflow: hidden;
+}
+
+.step-panel > .review-panel {
+  flex: 1;
+  min-height: 0;
+}
+
 .review-toolbar {
   display: flex;
   align-items: center;
@@ -663,6 +674,8 @@ input[aria-invalid='true'] {
   display: flex;
   flex-direction: column;
   gap: 6px;
+  flex: 1;
+  min-height: 0;
 }
 
 .diff-nav {
@@ -671,8 +684,8 @@ input[aria-invalid='true'] {
 }
 
 .diff-host {
-  height: 60vh;
-  min-height: 360px;
+  flex: 1;
+  min-height: 200px;
   overflow: auto;
   border: 1px solid var(--border);
   border-radius: 6px;
@@ -727,6 +740,7 @@ input[aria-invalid='true'] {
 }
 
 .review-actions {
+  flex: none;
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -735,6 +749,19 @@ input[aria-invalid='true'] {
 
 .review-actions .button.primary {
   margin-left: auto;
+}
+
+/* Narrow screens: the page scrolls as a whole, so the diff gets a fixed height. */
+@media (max-width: 799px) {
+  .step-panel:has(> .review-panel) {
+    overflow: visible;
+  }
+
+  .diff-host {
+    flex: none;
+    height: 60vh;
+    min-height: 360px;
+  }
 }
 
 .view-switch {
