@@ -11,6 +11,7 @@ const ready: AdaptConditions = {
   modelId: 'claude-haiku-4-5',
   submitting: false,
   jobStatus: null,
+  alreadyGenerated: false,
 }
 
 const button = () => screen.getByRole('button', { name: /Адаптировать|Сгенерировать/ })
@@ -32,6 +33,7 @@ describe('AdaptButton', () => {
     ['submitting', { submitting: true }],
     ['job queued', { jobStatus: 'Queued' }],
     ['job running', { jobStatus: 'Running' }],
+    ['input unchanged since the last generation', { jobStatus: 'Succeeded', alreadyGenerated: true }],
   ])('is disabled: %s', (_, overrides) => {
     render(<AdaptButton {...ready} {...overrides} onClick={() => {}} />)
     expect(button()).toBeDisabled()

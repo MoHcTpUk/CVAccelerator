@@ -133,12 +133,17 @@ describe('App', () => {
       'Skills reorganized — Docker first',
     ])
     expect(within(summary).getByText('Summary rewritten').tagName).toBe('STRONG')
-    expect(adaptButton()).toBeEnabled()
+    // The same input would produce the same CV: the button waits for a change.
+    expect(adaptButton()).toBeDisabled()
 
     // Polling stops once the job is finished.
     const polls = callsTo(fetchMock, 'GET', '/api/jobs/job1').length
     await new Promise(resolve => setTimeout(resolve, 1500))
     expect(callsTo(fetchMock, 'GET', '/api/jobs/job1')).toHaveLength(polls)
+
+    await userEvent.click(tab(/Исходные данные/))
+    await userEvent.type(screen.getByLabelText('Текст вакансии'), ' (remote)')
+    expect(adaptButton()).toBeEnabled()
   })
 
   it('pauses for review, then sends the approved CV and continues to the PDF', async () => {

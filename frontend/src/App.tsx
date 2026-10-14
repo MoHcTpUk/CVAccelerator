@@ -1,6 +1,6 @@
 import { lazy, Suspense, useState } from 'react'
 import { asApiError } from './api/client'
-import type { JobStepDto } from './api/types'
+import type { CreateJobRequest, JobStepDto } from './api/types'
 import { AdaptButton } from './components/AdaptButton'
 import { AgentSelector } from './components/AgentSelector'
 import { ApplicationsHistory } from './components/ApplicationsHistory'
@@ -66,23 +66,26 @@ export default function App() {
   const jobNotFound = isNotFound(job.error)
   const pdf = usePdfBlob(job.data)
 
+  const buildRequest = (): CreateJobRequest | null => {
+    if (cv.status !== 'valid' || !selection.agentId || !selection.modelId) return null
+    return {
+      vacancyText,
+      baseCv: cv.cv,
+      agentId: selection.agentId,
+      modelId: selection.modelId,
+      review,
+      // Empty fields are left out: they are optional.
+      ...(companyName.trim() && { companyName: companyName.trim() }),
+      ...(vacancyUrl.trim() && { vacancyUrl: vacancyUrl.trim() }),
+    }
+  }
+
   const submit = () => {
-    if (cv.status !== 'valid' || !selection.agentId || !selection.modelId) return
+    const request = buildRequest()
+    if (!request) return
     cancelJob.reset()
     submitApplication.reset()
-    createJob.mutate(
-      {
-        vacancyText,
-        baseCv: cv.cv,
-        agentId: selection.agentId,
-        modelId: selection.modelId,
-        review,
-        // Empty fields are left out: they are optional.
-        ...(companyName.trim() && { companyName: companyName.trim() }),
-        ...(vacancyUrl.trim() && { vacancyUrl: vacancyUrl.trim() }),
-      },
-      { onSuccess: response => setJobId(response.jobId) },
-    )
+    createJob.mutate(request, { onSuccess: response => setJobId(response.jobId) })
   }
 
   const current = jobId !== null && !jobNotFound ? job.data : undefined
@@ -105,6 +108,11 @@ export default function App() {
     modelId: selection.modelId,
     submitting: createJob.isPending,
     jobStatus: current?.status ?? null,
+    // The request is known only for a job started in this page; after a reload the form is empty anyway.
+    alreadyGenerated:
+      current?.status === 'Succeeded' &&
+      createJob.data?.jobId === current.id &&
+      JSON.stringify(createJob.variables) === JSON.stringify(buildRequest()),
   }
   // The vacancy is optional: without it the base CV is exported as is.
   const inputReady = cv.status === 'valid' && !!selection.agentId && !!selection.modelId

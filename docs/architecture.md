@@ -321,7 +321,7 @@ Modern эталона, плюс кириллица; Latin Modern кирилли�
 - `BaseCvInput` — загрузка `.json` / вставка текста, клиентская проверка JSON, последний CV в `localStorage`.
 - `AgentSelector` + `useAgentSelection` — агент → модели (из `GET /api/agents`), выбор в `localStorage`.
 - Галочка «Проверить изменения перед генерацией PDF» (по умолчанию вкл., `localStorage`) → `review` в POST.
-- `AdaptButton` — POST `/api/jobs`; неактивна при пустой вакансии, невалидном CV и во время обработки.
+- `AdaptButton` — POST `/api/jobs`; неактивна при невалидном CV, во время обработки и после успешной генерации, пока исходные данные (вакансия, компания, ссылка, CV, проверка, агент, модель) не изменятся. Без вакансии собирает PDF из базового CV.
 - `CancelButton` («Отмена», рядом с «Адаптировать») — `POST /cancel`; активна в `Queued`/`Running`/`AwaitingReview`.
 - `CvReviewPanel` (lazy-чанк с CodeMirror) — при `AwaitingReview`: diff базового и предложенного CV в стиле Git
   (`@codemirror/merge`): «Построчно» (unified, кнопки принять/откатить фрагмент) или «Рядом» (split, база read-only,
