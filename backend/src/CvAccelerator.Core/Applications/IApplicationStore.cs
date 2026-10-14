@@ -10,7 +10,7 @@ public interface IApplicationStore
     /// <exception cref="DuplicateApplicationException">The job is already recorded.</exception>
     Task<long> AddAsync(NewApplication application, CancellationToken ct = default);
 
-    /// <summary>All applications, the most recently submitted first.</summary>
+    /// <summary>All applications: favorites first, then the most recently submitted first.</summary>
     Task<IReadOnlyList<ApplicationRecord>> ListAsync(CancellationToken ct = default);
 
     Task<ApplicationRecord?> GetAsync(long id, CancellationToken ct = default);
@@ -20,6 +20,10 @@ public interface IApplicationStore
     Task<byte[]?> GetPdfAsync(long id, CancellationToken ct = default);
 
     Task<string?> GetCvJsonAsync(long id, CancellationToken ct = default);
+
+    /// <summary>Changes the comment, color and favorite mark.</summary>
+    /// <returns>The updated application, or null if there is no such application.</returns>
+    Task<ApplicationRecord?> UpdateAnnotationsAsync(long id, ApplicationAnnotationsUpdate update, CancellationToken ct = default);
 
     /// <returns>False if there is no such application.</returns>
     Task<bool> DeleteAsync(long id, CancellationToken ct = default);

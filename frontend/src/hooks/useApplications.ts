@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { createApplication, deleteApplication, getApplication, listApplications } from '../api/applications'
+import { createApplication, deleteApplication, getApplication, listApplications, updateApplication } from '../api/applications'
+import type { ApplicationDto, UpdateApplicationRequest } from '../api/types'
 
 const APPLICATIONS_KEY = ['applications']
 
@@ -22,6 +23,33 @@ export function useSubmitApplication() {
       void client.invalidateQueries({ queryKey: APPLICATIONS_KEY })
     },
   })
+}
+
+/** Comment, color or favorite mark; the list shows the change at once and is refetched afterwards. */
+export function useUpdateApplication() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, changes }: { id: number; changes: UpdateApplicationRequest }) => updateApplication(id, changes),
+    onMutate: async ({ id, changes }) => {
+      await client.cancelQueries({ queryKey: APPLICATIONS_KEY, exact: true })
+      const previous = client.getQueryData<ApplicationDto[]>(APPLICATIONS_KEY)
+      client.setQueryData<ApplicationDto[]>(APPLICATIONS_KEY, list =>
+        list?.map(a => (a.id === id ? applyChanges(a, changes) : a)),
+      )
+      return { previous }
+    },
+    onError: (_error, _variables, context) => client.setQueryData(APPLICATIONS_KEY, context?.previous),
+    onSettled: () => client.invalidateQueries({ queryKey: APPLICATIONS_KEY, exact: true }),
+  })
+}
+
+function applyChanges(a: ApplicationDto, changes: UpdateApplicationRequest): ApplicationDto {
+  return {
+    ...a,
+    ...(changes.comment !== undefined && { comment: changes.comment.trim() || null }),
+    ...(changes.color !== undefined && { color: changes.color || null }),
+    ...(changes.isFavorite !== undefined && { isFavorite: changes.isFavorite }),
+  }
 }
 
 export function useDeleteApplication() {

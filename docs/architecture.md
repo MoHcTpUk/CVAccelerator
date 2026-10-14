@@ -271,11 +271,12 @@ Modern эталона, плюс кириллица; Latin Modern кирилли�
 | GET   | `/api/jobs/{id}/pdf`    | `application/pdf` (inline; `?download=1` → attachment), имя `cv-<company>-<date>.pdf` |
 | GET   | `/api/jobs/{id}/steps/{step}/artifact` | Результат шага (attachment): `adapt`/`review` — CV `.json`, `render-latex` — `.tex`, `export-pdf` — `.pdf`; имя `cv-<company>-<date>.<ext>`. `404`, пока шаг не сохранил результат (не выполнен, упал или скрыт) |
 | POST  | `/api/applications`     | «Отправлено»: тело `{ jobId }` → `201 { id }` + `Location`. `404` — задачи нет (истёк TTL), `409` — задача не `Succeeded` или уже отправлена. В `JobDto` после этого `applicationId` |
-| GET   | `/api/applications`     | История подач, новые сверху: `ApplicationDto` (`companyName`, `vacancyUrl`, `agentId`, `modelId`, `adaptedAt`, `submittedAt`, `pdfFileName`, `pdfUrl`, `cvUrl`) |
-| GET   | `/api/applications/export` | Вся история в CSV (attachment `applications-YYYY-MM-DD.csv`): разделитель — запятая, RFC 4180, UTF-8 с BOM, даты в локальном часовом поясе сервера; колонки — даты подачи и адаптации, компания, ссылка, агент, модель, PDF, текст вакансии |
+| GET   | `/api/applications`     | История подач: избранные сверху, дальше новые сверху. `ApplicationDto` (`companyName`, `vacancyUrl`, `agentId`, `modelId`, `adaptedAt`, `submittedAt`, `pdfFileName`, `pdfUrl`, `cvUrl`, `comment`, `color`, `isFavorite`) |
+| GET   | `/api/applications/export` | Вся история в CSV (attachment `applications-YYYY-MM-DD.csv`): разделитель — запятая, RFC 4180, UTF-8 с BOM, даты в локальном часовом поясе сервера; колонки — даты подачи и адаптации, компания, ссылка, агент, модель, PDF, избранное, цвет, комментарий, текст вакансии |
 | GET   | `/api/applications/{id}`| То же + `vacancyText` |
 | GET   | `/api/applications/{id}/pdf` | PDF подачи (inline; `?download=1` → attachment) |
 | GET   | `/api/applications/{id}/cv`  | Итоговое CV (JSON, attachment) |
+| PATCH | `/api/applications/{id}`| Пометки пользователя: тело `{ comment?, color?, isFavorite? }` — отсутствующее поле не меняется, пустая строка очищает комментарий/цвет. `color` — `red`/`orange`/`yellow`/`green`/`blue`/`purple`, комментарий до 4000 символов (иначе `400`). `200` + `ApplicationDto` / `404` |
 | DELETE| `/api/applications/{id}`| `204` / `404` |
 | GET   | `/health`               | `{ status, checks: [{ name: orca/tectonic, status, description, durationMs }] }`; 503 при Unhealthy |
 
@@ -286,7 +287,7 @@ Modern эталона, плюс кириллица; Latin Modern кирилли�
 - История подач — `IApplicationStore` (`SqliteApplicationStore`: `Microsoft.Data.Sqlite` + Dapper, файл
   `Applications:DatabasePath`, WAL). Одна таблица `applications` (`job_id` UNIQUE — одна подача на задачу; компания и
   ссылка — NULL, если не указаны; даты — ISO 8601 UTC текстом). Схема создаётся при старте
-  (`ApplicationsDatabaseInitializer`), версия — `PRAGMA user_version` (сейчас 1). Итоговое CV задачи сохраняется
+  (`ApplicationsDatabaseInitializer`), версия — `PRAGMA user_version` (сейчас 2: v2 добавила `comment`, `color`, `is_favorite`). Итоговое CV задачи сохраняется
   в `IJobStore.SaveResultCvAsync` при успехе, чтобы попасть в историю.
 - Временные папки задач — `IWorkspaceFactory` (`Workspace:Root`, по умолчанию `<temp>/cv-accelerator/jobs`),
   удаляются после задачи; осиротевшие старше `OrphanMaxAge` чистит `WorkspaceJanitorService` при старте.

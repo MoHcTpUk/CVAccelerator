@@ -824,6 +824,111 @@ input[aria-invalid='true'] {
   background: var(--bg);
 }
 
+/* Color marks: a stripe on the left edge and a faint tint of the whole row. */
+.history-color-red { --mark: #f85149; }
+.history-color-orange { --mark: #f0883e; }
+.history-color-yellow { --mark: #d29922; }
+.history-color-green { --mark: #3fb950; }
+.history-color-blue { --mark: #58a6ff; }
+.history-color-purple { --mark: #bc8cff; }
+
+.history-row[class*='history-color-'] > td {
+  background: color-mix(in srgb, var(--mark) 10%, transparent);
+}
+
+.history-row[class*='history-color-'] > td:first-child {
+  box-shadow: inset 3px 0 0 var(--mark);
+}
+
+.history-star {
+  padding: 0 2px;
+  border: none;
+  background: none;
+  color: var(--muted);
+  font-size: 1.2rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.history-star.active,
+.history-star:hover {
+  color: #e3b341;
+}
+
+.history-comment {
+  margin-top: 4px;
+  max-width: 320px;
+  color: var(--muted);
+  font-size: 0.9em;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.history-comment-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.history-comment-editor textarea {
+  width: 100%;
+  resize: vertical;
+  font: inherit;
+}
+
+.history-comment-editor .history-actions {
+  align-items: center;
+}
+
+/* The palette opens inline: an absolute popover would be clipped by the scrolling table wrapper. */
+.history-color-picker {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.history-color-picker > .button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.history-palette {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+}
+
+.history-swatch {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: var(--mark, transparent);
+}
+
+.history-palette .history-swatch {
+  width: 22px;
+  height: 22px;
+  cursor: pointer;
+}
+
+.history-palette .history-swatch[aria-pressed='true'] {
+  outline: 2px solid var(--text);
+  outline-offset: 1px;
+}
+
+/* «Без цвета»: a crossed-out empty circle. */
+.history-color-none {
+  background: linear-gradient(135deg, transparent 45%, var(--muted) 45%, var(--muted) 55%, transparent 55%);
+}
+
 .history-vacancy {
   margin: 0;
   max-height: 320px;

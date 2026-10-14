@@ -15,6 +15,8 @@ public static class ApplicationsEndpoints
     public const string JobNotSucceededDetail = "CV ещё не готово: задача не завершилась успешно";
     public const string AlreadySubmittedDetail = "Эта задача уже отмечена как отправленная";
 
+    public const int MaxCommentLength = 4000;
+
     public static string ApplicationPath(long id) => $"/api/applications/{id}";
 
     public static string PdfPath(long id) => $"/api/applications/{id}/pdf";
@@ -32,6 +34,7 @@ public static class ApplicationsEndpoints
         applications.MapGet("/{id:long}", GetAsync);
         applications.MapGet("/{id:long}/pdf", GetPdfAsync);
         applications.MapGet("/{id:long}/cv", GetCvAsync);
+        applications.MapPatch("/{id:long}", UpdateAsync);
         applications.MapDelete("/{id:long}", DeleteAsync);
         return api;
     }
@@ -135,6 +138,21 @@ public static class ApplicationsEndpoints
         var disposition = new ContentDispositionHeaderValue("attachment");
         disposition.SetHttpFileName(Path.ChangeExtension(record!.PdfFileName, ".json"));
         return new FileWithDispositionResult(Encoding.UTF8.GetBytes(cv), "application/json", disposition.ToString());
+    }
+
+    /// <summary>Comment, color and favorite mark; returns the updated application.</summary>
+    private static async Task<IResult> UpdateAsync(
+        long id, UpdateApplicationRequest body, IApplicationStore applications, CancellationToken ct)
+    {
+        var comment = body.Comment?.Trim();
+        if (comment?.Length > MaxCommentLength)
+            throw new BadRequestException($"comment: не длиннее {MaxCommentLength} символов");
+        if (body.Color is { Length: > 0 } color && !ApplicationColors.All.Contains(color, StringComparer.Ordinal))
+            throw new BadRequestException($"color: ожидается одно из {string.Join(", ", ApplicationColors.All)} или пустая строка");
+
+        var record = await applications.UpdateAnnotationsAsync(
+            id, new ApplicationAnnotationsUpdate(comment, body.Color, body.IsFavorite), ct).ConfigureAwait(false);
+        return record is null ? NotFound() : TypedResults.Ok(ApplicationDto.From(record));
     }
 
     private static async Task<IResult> DeleteAsync(long id, IApplicationStore applications, CancellationToken ct) =>

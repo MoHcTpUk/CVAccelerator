@@ -1,20 +1,31 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { applicationsExportUrl } from '../api/applications'
 import { asApiError } from '../api/client'
-import type { ApplicationDto } from '../api/types'
-import { useApplication, useApplications, useDeleteApplication } from '../hooks/useApplications'
-import { filterApplications, formatDate } from '../lib/applications'
+import type { ApplicationColor, ApplicationDto, UpdateApplicationRequest } from '../api/types'
+import { useApplication, useApplications, useDeleteApplication, useUpdateApplication } from '../hooks/useApplications'
+import {
+  applicationColors,
+  filterApplications,
+  formatDate,
+  MAX_COMMENT_LENGTH,
+  sortApplications,
+} from '../lib/applications'
 import { ErrorPanel } from './ErrorPanel'
 
-/** History of sent CVs: newest first, with the PDF, the CV JSON and the vacancy text of each. */
+/**
+ * History of sent CVs: favorites first, then newest first, with the PDF, the CV JSON and the vacancy text of each.
+ * Each application can carry a comment and a color mark.
+ */
 export function ApplicationsHistory() {
   const applications = useApplications()
   const remove = useDeleteApplication()
+  const update = useUpdateApplication()
   const [query, setQuery] = useState('')
   const [expanded, setExpanded] = useState<number | null>(null)
+  const [editing, setEditing] = useState<number | null>(null)
 
   const all = applications.data ?? []
-  const shown = filterApplications(all, query)
+  const shown = sortApplications(filterApplications(all, query))
 
   const confirmDelete = (a: ApplicationDto) => {
     const name = a.companyName ?? 'без компании'
@@ -38,7 +49,9 @@ export function ApplicationsHistory() {
           </button>
         )}
       </div>
-      <ErrorPanel apiError={asApiError(applications.error) ?? asApiError(remove.error)} />
+      <ErrorPanel
+        apiError={asApiError(applications.error) ?? asApiError(remove.error) ?? asApiError(update.error)}
+      />
       <div className="field history-search">
         <label htmlFor="history-search">Поиск по компании</label>
         <input id="history-search" type="search" value={query} onChange={e => setQuery(e.target.value)} />
@@ -54,6 +67,7 @@ export function ApplicationsHistory() {
           <table className="history-table">
             <thead>
               <tr>
+                <th aria-label="Избранное" />
                 <th>Дата подачи</th>
                 <th>Компания</th>
                 <th>Вакансия</th>
@@ -68,6 +82,9 @@ export function ApplicationsHistory() {
                   application={a}
                   expanded={expanded === a.id}
                   onToggle={() => setExpanded(expanded === a.id ? null : a.id)}
+                  editing={editing === a.id}
+                  onEdit={() => setEditing(editing === a.id ? null : a.id)}
+                  onUpdate={changes => update.mutate({ id: a.id, changes })}
                   onDelete={() => confirmDelete(a)}
                   deleting={remove.isPending && remove.variables === a.id}
                 />
@@ -80,21 +97,41 @@ export function ApplicationsHistory() {
   )
 }
 
+const COLUMNS = 6
+
 interface RowProps {
   application: ApplicationDto
   expanded: boolean
+  editing: boolean
   deleting: boolean
   onToggle: () => void
+  onEdit: () => void
+  onUpdate: (changes: UpdateApplicationRequest) => void
   onDelete: () => void
 }
 
-function HistoryRow({ application: a, expanded, deleting, onToggle, onDelete }: RowProps) {
+function HistoryRow({ application: a, expanded, editing, deleting, onToggle, onEdit, onUpdate, onDelete }: RowProps) {
   const details = useApplication(a.id, expanded)
   return (
     <>
-      <tr>
+      <tr className={a.color ? `history-row history-color-${a.color}` : 'history-row'}>
+        <td>
+          <button
+            type="button"
+            className={a.isFavorite ? 'history-star active' : 'history-star'}
+            aria-pressed={a.isFavorite}
+            aria-label={a.isFavorite ? 'Убрать из избранного' : 'В избранное'}
+            title={a.isFavorite ? 'Убрать из избранного' : 'В избранное'}
+            onClick={() => onUpdate({ isFavorite: !a.isFavorite })}
+          >
+            {a.isFavorite ? '★' : '☆'}
+          </button>
+        </td>
         <td title={`CV адаптировано: ${formatDate(a.adaptedAt)}`}>{formatDate(a.submittedAt)}</td>
-        <td>{a.companyName ?? '—'}</td>
+        <td>
+          {a.companyName ?? '—'}
+          {a.comment && !editing && <div className="history-comment">{a.comment}</div>}
+        </td>
         <td className="history-url">
           {a.vacancyUrl ? (
             <a href={a.vacancyUrl} target="_blank" rel="noreferrer noopener">
@@ -118,15 +155,33 @@ function HistoryRow({ application: a, expanded, deleting, onToggle, onDelete }: 
             <button type="button" className="button secondary" aria-expanded={expanded} onClick={onToggle}>
               Вакансия
             </button>
+            <button type="button" className="button secondary" aria-expanded={editing} onClick={onEdit}>
+              Комментарий
+            </button>
+            <ColorPicker color={a.color} onChange={color => onUpdate({ color: color ?? '' })} />
             <button type="button" className="button secondary" disabled={deleting} onClick={onDelete}>
               Удалить
             </button>
           </div>
         </td>
       </tr>
+      {editing && (
+        <tr className="history-details">
+          <td colSpan={COLUMNS}>
+            <CommentEditor
+              initial={a.comment ?? ''}
+              onSave={comment => {
+                onUpdate({ comment })
+                onEdit()
+              }}
+              onCancel={onEdit}
+            />
+          </td>
+        </tr>
+      )}
       {expanded && (
         <tr className="history-details">
-          <td colSpan={5}>
+          <td colSpan={COLUMNS}>
             {details.isLoading ? (
               <span className="hint">Загрузка…</span>
             ) : details.error ? (
@@ -138,5 +193,114 @@ function HistoryRow({ application: a, expanded, deleting, onToggle, onDelete }: 
         </tr>
       )}
     </>
+  )
+}
+
+function CommentEditor({
+  initial,
+  onSave,
+  onCancel,
+}: {
+  initial: string
+  onSave: (comment: string) => void
+  onCancel: () => void
+}) {
+  const [text, setText] = useState(initial)
+  return (
+    <form
+      className="history-comment-editor"
+      onSubmit={e => {
+        e.preventDefault()
+        onSave(text)
+      }}
+    >
+      <textarea
+        aria-label="Комментарий"
+        value={text}
+        maxLength={MAX_COMMENT_LENGTH}
+        rows={3}
+        autoFocus
+        onChange={e => setText(e.target.value)}
+        onKeyDown={e => {
+          if (e.key === 'Escape') onCancel()
+          if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) onSave(text)
+        }}
+      />
+      <div className="history-actions">
+        <span className="hint">Ctrl+Enter — сохранить, Esc — отмена</span>
+        <button type="button" className="button secondary" onClick={onCancel}>
+          Отмена
+        </button>
+        <button type="submit" className="button">
+          Сохранить
+        </button>
+      </div>
+    </form>
+  )
+}
+
+/** A swatch button that opens a palette; closes on a choice, Escape or a click outside. */
+function ColorPicker({
+  color,
+  onChange,
+}: {
+  color: ApplicationColor | null
+  onChange: (color: ApplicationColor | null) => void
+}) {
+  const [open, setOpen] = useState(false)
+  const ref = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (!open) return
+    const close = (e: MouseEvent) => {
+      if (!ref.current?.contains(e.target as Node)) setOpen(false)
+    }
+    document.addEventListener('mousedown', close)
+    return () => document.removeEventListener('mousedown', close)
+  }, [open])
+
+  const choose = (value: ApplicationColor | null) => {
+    setOpen(false)
+    if (value !== color) onChange(value)
+  }
+
+  const current = applicationColors.find(c => c.value === color)
+  return (
+    <div className="history-color-picker" ref={ref} onKeyDown={e => e.key === 'Escape' && setOpen(false)}>
+      <button
+        type="button"
+        className="button secondary"
+        aria-haspopup="true"
+        aria-expanded={open}
+        title={current ? `Цвет: ${current.label}` : 'Пометить цветом'}
+        onClick={() => setOpen(!open)}
+      >
+        <span className={`history-swatch history-color-${color ?? 'none'}`} aria-hidden="true" />
+        Цвет
+      </button>
+      {open && (
+        <div className="history-palette" role="group" aria-label="Цвет записи">
+          {applicationColors.map(c => (
+            <button
+              key={c.value}
+              type="button"
+              className={`history-swatch history-color-${c.value}`}
+              aria-label={c.label}
+              aria-pressed={c.value === color}
+              title={c.label}
+              onClick={() => choose(c.value)}
+            />
+          ))}
+          <button
+            type="button"
+            className="history-swatch history-color-none"
+            aria-label="Без цвета"
+            aria-pressed={color === null}
+            title="Без цвета"
+            onClick={() => choose(null)}
+          />
+        </div>
+      )}
+    </div>
   )
 }

@@ -95,7 +95,7 @@ Content-Type: application/json
   "jobId": "{{companyJob.response.body.jobId}}"
 }
 
-### Application history, newest first
+### Application history, favorites first, then newest first
 GET {{baseUrl}}/api/applications
 
 ### The whole history as CSV (comma-separated, UTF-8 with BOM)
@@ -109,6 +109,16 @@ GET {{baseUrl}}/api/applications/{{application.response.body.id}}/pdf?download=1
 
 ###
 GET {{baseUrl}}/api/applications/{{application.response.body.id}}/cv
+
+### Comment, color and favorite mark (omitted fields stay as they are; "" clears the comment or the color)
+PATCH {{baseUrl}}/api/applications/{{application.response.body.id}}
+Content-Type: application/json
+
+{
+  "comment": "Ждём ответа до пятницы",
+  "color": "green",
+  "isFavorite": true
+}
 
 ### Delete it
 DELETE {{baseUrl}}/api/applications/{{application.response.body.id}}

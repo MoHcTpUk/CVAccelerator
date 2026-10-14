@@ -8,6 +8,12 @@ public sealed record CreateApplicationRequest(string? JobId);
 
 public sealed record CreateApplicationResponse(long Id);
 
+/// <summary>
+/// Body of <c>PATCH /api/applications/{id}</c>: an omitted (null) field is left as is; an empty string clears the comment
+/// or the color.
+/// </summary>
+public sealed record UpdateApplicationRequest(string? Comment, string? Color, bool? IsFavorite);
+
 /// <summary>An application in the history. <see cref="VacancyText"/> is set only for a single application.</summary>
 public sealed record ApplicationDto(
     long Id,
@@ -21,7 +27,10 @@ public sealed record ApplicationDto(
     string PdfFileName,
     string PdfUrl,
     string CvUrl,
-    string? VacancyText)
+    string? VacancyText,
+    string? Comment,
+    string? Color,
+    bool IsFavorite)
 {
     public static ApplicationDto From(ApplicationRecord record, bool withVacancyText = false) => new(
         record.Id,
@@ -35,5 +44,8 @@ public sealed record ApplicationDto(
         record.PdfFileName,
         ApplicationsEndpoints.PdfPath(record.Id),
         ApplicationsEndpoints.CvPath(record.Id),
-        withVacancyText ? record.VacancyText : null);
+        withVacancyText ? record.VacancyText : null,
+        record.Comment,
+        record.Color,
+        record.IsFavorite);
 }

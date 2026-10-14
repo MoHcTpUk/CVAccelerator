@@ -3,6 +3,9 @@ namespace CvAccelerator.Core.Applications;
 /// <summary>A CV sent to an employer, as listed in the history (without the CV and PDF themselves).</summary>
 /// <param name="AdaptedAt">When the job that produced the CV finished.</param>
 /// <param name="SubmittedAt">When the user marked the CV as sent.</param>
+/// <param name="Comment">The user's note, or null.</param>
+/// <param name="Color">One of <see cref="ApplicationColors.All"/>, or null.</param>
+/// <param name="IsFavorite">Favorites are listed first.</param>
 public sealed record ApplicationRecord(
     long Id,
     string JobId,
@@ -13,7 +16,19 @@ public sealed record ApplicationRecord(
     string ModelId,
     DateTimeOffset AdaptedAt,
     DateTimeOffset SubmittedAt,
-    string PdfFileName);
+    string PdfFileName,
+    string? Comment = null,
+    string? Color = null,
+    bool IsFavorite = false);
+
+/// <summary>Change of the user's marks on an application: null leaves a field as is, an empty string clears it.</summary>
+public sealed record ApplicationAnnotationsUpdate(string? Comment = null, string? Color = null, bool? IsFavorite = null);
+
+/// <summary>Colors an application can be marked with (CSS-friendly names).</summary>
+public static class ApplicationColors
+{
+    public static readonly IReadOnlyList<string> All = ["red", "orange", "yellow", "green", "blue", "purple"];
+}
 
 /// <summary>Application to record; <see cref="CvJson"/> is the final CV serialized with <c>CvJson.Serialize</c>.</summary>
 public sealed record NewApplication(

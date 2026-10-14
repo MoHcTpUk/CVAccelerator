@@ -61,6 +61,15 @@ export async function postJson<T>(path: string, body: unknown): Promise<T> {
   return (await response.json()) as T
 }
 
+export async function patchJson<T>(path: string, body: unknown): Promise<T> {
+  const response = await send(path, {
+    method: 'PATCH',
+    headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  })
+  return (await response.json()) as T
+}
+
 export async function getBlob(path: string, signal?: AbortSignal): Promise<Blob> {
   const response = await send(path, { signal })
   return response.blob()

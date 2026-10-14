@@ -34,4 +34,8 @@ export interface ApplicationDto {
   id: number; jobId: string; companyName: string | null; vacancyUrl: string | null;
   agentId: string; modelId: string; adaptedAt: string; submittedAt: string;
   pdfFileName: string; pdfUrl: string; cvUrl: string; vacancyText: string | null;
+  comment: string | null; color: ApplicationColor | null; isFavorite: boolean;
 }
+export type ApplicationColor = 'red' | 'orange' | 'yellow' | 'green' | 'blue' | 'purple';
+/** Omitted fields stay as they are; an empty string clears the comment or the color. */
+export interface UpdateApplicationRequest { comment?: string; color?: ApplicationColor | ''; isFavorite?: boolean }

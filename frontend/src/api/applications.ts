@@ -1,5 +1,5 @@
-import { deleteResource, getJson, postJson } from './client'
-import type { ApplicationDto, CreateApplicationResponse } from './types'
+import { deleteResource, getJson, patchJson, postJson } from './client'
+import type { ApplicationDto, CreateApplicationResponse, UpdateApplicationRequest } from './types'
 
 /** Records the succeeded job's CV as sent («Отправлено»). */
 export function createApplication(jobId: string): Promise<CreateApplicationResponse> {
@@ -16,6 +16,11 @@ export function listApplications(signal?: AbortSignal): Promise<ApplicationDto[]
 /** One application with its vacancy text. */
 export function getApplication(id: number, signal?: AbortSignal): Promise<ApplicationDto> {
   return getJson<ApplicationDto>(`/api/applications/${id}`, signal)
+}
+
+/** Changes the comment, color or favorite mark; returns the updated application (without the vacancy text). */
+export function updateApplication(id: number, changes: UpdateApplicationRequest): Promise<ApplicationDto> {
+  return patchJson<ApplicationDto>(`/api/applications/${id}`, changes)
 }
 
 export function deleteApplication(id: number): Promise<void> {

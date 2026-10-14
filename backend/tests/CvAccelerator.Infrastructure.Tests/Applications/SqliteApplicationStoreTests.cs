@@ -92,6 +92,69 @@ public sealed class SqliteApplicationStoreTests : IDisposable
     }
 
     [Fact]
+    public async Task UpdateAnnotations_ChangesOnlyGivenFields_EmptyClears()
+    {
+        var id = await _store.AddAsync(New("job-1", "Contoso", null, Day), Ct);
+
+        var updated = await _store.UpdateAnnotationsAsync(id, new ApplicationAnnotationsUpdate("Позвонить в пятницу", "green", true), Ct);
+        updated.ShouldNotBeNull();
+        (updated.Comment, updated.Color, updated.IsFavorite).ShouldBe(("Позвонить в пятницу", "green", true));
+
+        updated = await _store.UpdateAnnotationsAsync(id, new ApplicationAnnotationsUpdate(Color: ""), Ct);
+        (updated!.Comment, updated.Color, updated.IsFavorite).ShouldBe(("Позвонить в пятницу", (string?)null, true));
+
+        updated = await _store.UpdateAnnotationsAsync(id, new ApplicationAnnotationsUpdate(Comment: "", IsFavorite: false), Ct);
+        (updated!.Comment, updated.Color, updated.IsFavorite).ShouldBe(((string?)null, (string?)null, false));
+        (await _store.GetAsync(id, Ct)).ShouldBe(updated);
+    }
+
+    [Fact]
+    public async Task UpdateAnnotations_Unknown_ReturnsNull()
+    {
+        (await _store.UpdateAnnotationsAsync(42, new ApplicationAnnotationsUpdate(IsFavorite: true), Ct)).ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task List_FavoritesFirst_ThenNewest()
+    {
+        var oldFavorite = await _store.AddAsync(New("job-1", "Contoso", null, Day), Ct);
+        var newest = await _store.AddAsync(New("job-2", "Contoso", null, Day.AddDays(2)), Ct);
+        var middle = await _store.AddAsync(New("job-3", "Contoso", null, Day.AddDays(1)), Ct);
+        await _store.UpdateAnnotationsAsync(oldFavorite, new ApplicationAnnotationsUpdate(IsFavorite: true), Ct);
+
+        (await _store.ListAsync(Ct)).Select(r => r.Id).ShouldBe([oldFavorite, newest, middle]);
+    }
+
+    [Fact]
+    public async Task Version1Database_IsMigrated_KeepingData()
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(DatabasePath)!);
+        await using (var connection = new SqliteConnection($"Data Source={DatabasePath}"))
+        {
+            await connection.OpenAsync(Ct);
+            await using var command = connection.CreateCommand();
+            command.CommandText = """
+                CREATE TABLE applications (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT, job_id TEXT NOT NULL UNIQUE, company_name TEXT NULL,
+                    vacancy_url TEXT NULL, vacancy_text TEXT NOT NULL, agent_id TEXT NOT NULL, model_id TEXT NOT NULL,
+                    adapted_at TEXT NOT NULL, submitted_at TEXT NOT NULL, cv_json TEXT NOT NULL, pdf BLOB NOT NULL,
+                    pdf_file_name TEXT NOT NULL);
+                INSERT INTO applications (job_id, company_name, vacancy_text, agent_id, model_id, adapted_at, submitted_at,
+                                          cv_json, pdf, pdf_file_name)
+                VALUES ('job-1', 'Contoso', 'v', 'a', 'm', '2026-10-12T10:00:00.0000000Z', '2026-10-12T10:05:00.0000000Z',
+                        '{}', x'00', 'cv.pdf');
+                PRAGMA user_version = 1;
+                """;
+            await command.ExecuteNonQueryAsync(Ct);
+        }
+
+        var record = (await _store.ListAsync(Ct)).ShouldHaveSingleItem();
+
+        record.CompanyName.ShouldBe("Contoso");
+        (record.Comment, record.Color, record.IsFavorite).ShouldBe(((string?)null, (string?)null, false));
+    }
+
+    [Fact]
     public async Task Unknown_ReturnsNull()
     {
         (await _store.GetAsync(42, Ct)).ShouldBeNull();

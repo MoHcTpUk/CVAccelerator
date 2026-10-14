@@ -14,14 +14,15 @@ namespace CvAccelerator.Infrastructure.Applications;
 public sealed class SqliteApplicationStore : IApplicationStore
 {
     /// <summary>Schema version kept in <c>PRAGMA user_version</c>; raise it with a migration in <see cref="MigrateAsync"/>.</summary>
-    public const int SchemaVersion = 1;
+    public const int SchemaVersion = 2;
 
     private const int SqliteConstraintError = 19;
 
     private const string Columns = """
         id AS Id, job_id AS JobId, company_name AS CompanyName, vacancy_url AS VacancyUrl,
         vacancy_text AS VacancyText, agent_id AS AgentId, model_id AS ModelId,
-        adapted_at AS AdaptedAt, submitted_at AS SubmittedAt, pdf_file_name AS PdfFileName
+        adapted_at AS AdaptedAt, submitted_at AS SubmittedAt, pdf_file_name AS PdfFileName,
+        comment AS Comment, color AS Color, is_favorite AS IsFavorite
         """;
 
     private readonly string _connectionString;
@@ -105,7 +106,7 @@ public sealed class SqliteApplicationStore : IApplicationStore
     {
         await using var connection = await OpenAsync(ct).ConfigureAwait(false);
         var rows = await connection.QueryAsync<Row>(new CommandDefinition(
-            $"SELECT {Columns} FROM applications ORDER BY submitted_at DESC, id DESC",
+            $"SELECT {Columns} FROM applications ORDER BY is_favorite DESC, submitted_at DESC, id DESC",
             cancellationToken: ct)).ConfigureAwait(false);
         return [.. rows.Select(r => r.ToRecord())];
     }
@@ -145,6 +146,34 @@ public sealed class SqliteApplicationStore : IApplicationStore
             "SELECT cv_json FROM applications WHERE id = @id",
             new { id },
             cancellationToken: ct)).ConfigureAwait(false);
+    }
+
+    public async Task<ApplicationRecord?> UpdateAnnotationsAsync(
+        long id, ApplicationAnnotationsUpdate update, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(update);
+
+        await using var connection = await OpenAsync(ct).ConfigureAwait(false);
+        var row = await connection.QuerySingleOrDefaultAsync<Row>(new CommandDefinition(
+            $"""
+            UPDATE applications SET
+                comment = CASE WHEN @SetComment THEN @Comment ELSE comment END,
+                color = CASE WHEN @SetColor THEN @Color ELSE color END,
+                is_favorite = COALESCE(@IsFavorite, is_favorite)
+            WHERE id = @id
+            RETURNING {Columns}
+            """,
+            new
+            {
+                id,
+                SetComment = update.Comment is not null,
+                Comment = NullIfEmpty(update.Comment),
+                SetColor = update.Color is not null,
+                Color = NullIfEmpty(update.Color),
+                update.IsFavorite,
+            },
+            cancellationToken: ct)).ConfigureAwait(false);
+        return row?.ToRecord();
     }
 
     public async Task<bool> DeleteAsync(long id, CancellationToken ct = default)
@@ -211,7 +240,24 @@ public sealed class SqliteApplicationStore : IApplicationStore
                 cancellationToken: ct)).ConfigureAwait(false);
             await transaction.CommitAsync(ct).ConfigureAwait(false);
         }
+
+        if (version < 2)
+        {
+            await using var transaction = await connection.BeginTransactionAsync(ct).ConfigureAwait(false);
+            await connection.ExecuteAsync(new CommandDefinition(
+                """
+                ALTER TABLE applications ADD COLUMN comment TEXT NULL;
+                ALTER TABLE applications ADD COLUMN color TEXT NULL;
+                ALTER TABLE applications ADD COLUMN is_favorite INTEGER NOT NULL DEFAULT 0;
+                PRAGMA user_version = 2;
+                """,
+                transaction: transaction,
+                cancellationToken: ct)).ConfigureAwait(false);
+            await transaction.CommitAsync(ct).ConfigureAwait(false);
+        }
     }
+
+    private static string? NullIfEmpty(string? value) => string.IsNullOrEmpty(value) ? null : value;
 
     /// <summary>Fixed-width UTC text, so string order is time order.</summary>
     private static string FormatDate(DateTimeOffset value) =>
@@ -233,9 +279,12 @@ public sealed class SqliteApplicationStore : IApplicationStore
         public string AdaptedAt { get; init; } = "";
         public string SubmittedAt { get; init; } = "";
         public string PdfFileName { get; init; } = "";
+        public string? Comment { get; init; }
+        public string? Color { get; init; }
+        public bool IsFavorite { get; init; }
 
         public ApplicationRecord ToRecord() => new(
             Id, JobId, CompanyName, VacancyUrl, VacancyText, AgentId, ModelId,
-            ParseDate(AdaptedAt), ParseDate(SubmittedAt), PdfFileName);
+            ParseDate(AdaptedAt), ParseDate(SubmittedAt), PdfFileName, Comment, Color, IsFavorite);
     }
 }

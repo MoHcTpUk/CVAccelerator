@@ -3,10 +3,15 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ApplicationDto } from '../api/types'
 import { callsTo, jsonResponse, mockFetch, renderWithClient } from '../test/utils'
-import { filterApplications } from '../lib/applications'
+import { filterApplications, sortApplications } from '../lib/applications'
 import { ApplicationsHistory } from './ApplicationsHistory'
 
-function application(id: number, companyName: string | null, vacancyUrl: string | null = null): ApplicationDto {
+function application(
+  id: number,
+  companyName: string | null,
+  vacancyUrl: string | null = null,
+  extra: Partial<ApplicationDto> = {},
+): ApplicationDto {
   return {
     id,
     jobId: `job${id}`,
@@ -20,6 +25,10 @@ function application(id: number, companyName: string | null, vacancyUrl: string 
     pdfUrl: `/api/applications/${id}/pdf`,
     cvUrl: `/api/applications/${id}/cv`,
     vacancyText: null,
+    comment: null,
+    color: null,
+    isFavorite: false,
+    ...extra,
   }
 }
 
@@ -39,6 +48,13 @@ describe('filterApplications', () => {
     expect(filterApplications(items, 'яндекс').map(a => a.id)).toEqual([3])
     expect(filterApplications(items, ' CONTO ').map(a => a.id)).toEqual([2])
     expect(filterApplications(items, '').map(a => a.id)).toEqual([3, 2, 1])
+  })
+})
+
+describe('sortApplications', () => {
+  it('puts favorites first and keeps the order otherwise', () => {
+    const list = [items[0], { ...items[1], isFavorite: true }, items[2]]
+    expect(sortApplications(list).map(a => a.id)).toEqual([2, 3, 1])
   })
 })
 
@@ -84,6 +100,78 @@ describe('ApplicationsHistory', () => {
 
     await waitFor(() => expect(screen.queryByText('Contoso')).not.toBeInTheDocument())
     expect(callsTo(fetchMock, 'DELETE', '/api/applications/2')).toHaveLength(1)
+  })
+
+  it('pins a favorite to the top', async () => {
+    let list = items
+    const fetchMock = mockFetch((method, url, init) => {
+      if (method === 'GET' && url === '/api/applications') return jsonResponse(list)
+      if (method === 'PATCH' && url === '/api/applications/1') {
+        expect(JSON.parse(String(init?.body))).toEqual({ isFavorite: true })
+        list = [{ ...items[2], isFavorite: true }, items[0], items[1]]
+        return jsonResponse(list[0])
+      }
+      throw new Error(`Unexpected request ${method} ${url}`)
+    })
+    renderWithClient(<ApplicationsHistory />)
+
+    await screen.findByText('Contoso')
+    const last = screen.getAllByRole('row')[3]
+    await userEvent.click(within(last).getByRole('button', { name: 'В избранное' }))
+
+    await waitFor(() =>
+      expect(within(screen.getAllByRole('row')[1]).getByRole('button', { name: 'Убрать из избранного' })).toBeInTheDocument(),
+    )
+    expect(callsTo(fetchMock, 'PATCH', '/api/applications/1')).toHaveLength(1)
+  })
+
+  it('saves a comment and shows it under the company', async () => {
+    let list = items
+    mockFetch((method, url, init) => {
+      if (method === 'GET' && url === '/api/applications') return jsonResponse(list)
+      if (method === 'PATCH' && url === '/api/applications/2') {
+        expect(JSON.parse(String(init?.body))).toEqual({ comment: 'Ждём ответа' })
+        list = items.map(a => (a.id === 2 ? { ...a, comment: 'Ждём ответа' } : a))
+        return jsonResponse(list[1])
+      }
+      throw new Error(`Unexpected request ${method} ${url}`)
+    })
+    renderWithClient(<ApplicationsHistory />)
+
+    const contoso = (await screen.findByText('Contoso')).closest('tr')!
+    await userEvent.click(within(contoso).getByRole('button', { name: 'Комментарий' }))
+    await userEvent.type(screen.getByRole('textbox', { name: 'Комментарий' }), 'Ждём ответа')
+    await userEvent.click(screen.getByRole('button', { name: 'Сохранить' }))
+
+    expect(await within(screen.getByText('Contoso').closest('tr')!).findByText('Ждём ответа')).toBeInTheDocument()
+    expect(screen.queryByRole('textbox', { name: 'Комментарий' })).not.toBeInTheDocument()
+  })
+
+  it('marks a row with a color and clears it', async () => {
+    let list = items.map(a => (a.id === 3 ? { ...a, color: 'blue' as const } : a))
+    const bodies: unknown[] = []
+    mockFetch((method, url, init) => {
+      if (method === 'GET' && url === '/api/applications') return jsonResponse(list)
+      if (method === 'PATCH' && url === '/api/applications/2') {
+        const body = JSON.parse(String(init?.body)) as { color: string }
+        bodies.push(body)
+        list = list.map(a => (a.id === 2 ? { ...a, color: (body.color || null) as ApplicationDto['color'] } : a))
+        return jsonResponse(list[1])
+      }
+      throw new Error(`Unexpected request ${method} ${url}`)
+    })
+    renderWithClient(<ApplicationsHistory />)
+
+    expect((await screen.findByText('Яндекс')).closest('tr')).toHaveClass('history-color-blue')
+    const contoso = () => screen.getByText('Contoso').closest('tr')!
+    await userEvent.click(within(contoso()).getByRole('button', { name: 'Цвет' }))
+    await userEvent.click(within(contoso()).getByRole('button', { name: 'Зелёный' }))
+    await waitFor(() => expect(contoso()).toHaveClass('history-color-green'))
+
+    await userEvent.click(within(contoso()).getByRole('button', { name: 'Цвет' }))
+    await userEvent.click(within(contoso()).getByRole('button', { name: 'Без цвета' }))
+    await waitFor(() => expect(contoso()).not.toHaveClass('history-color-green'))
+    expect(bodies).toEqual([{ color: 'green' }, { color: '' }])
   })
 
   it('links the CSV export to the backend endpoint', async () => {
