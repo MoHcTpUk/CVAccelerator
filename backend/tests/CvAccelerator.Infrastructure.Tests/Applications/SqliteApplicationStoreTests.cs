@@ -109,6 +109,33 @@ public sealed class SqliteApplicationStoreTests : IDisposable
     }
 
     [Fact]
+    public async Task UpdateAnnotations_Rejected_LeavesOtherMarks()
+    {
+        var id = await _store.AddAsync(New("job-1", "Contoso", null, Day), Ct);
+        await _store.UpdateAnnotationsAsync(id, new ApplicationAnnotationsUpdate("Позвонить", "green", true), Ct);
+
+        var updated = await _store.UpdateAnnotationsAsync(id, new ApplicationAnnotationsUpdate(IsRejected: true), Ct);
+
+        (updated!.Comment, updated.Color, updated.IsFavorite, updated.IsRejected).ShouldBe(("Позвонить", "green", true, true));
+        updated = await _store.UpdateAnnotationsAsync(id, new ApplicationAnnotationsUpdate(IsRejected: false), Ct);
+        updated!.IsRejected.ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task UpdateAnnotations_Answered_LeavesOtherMarks()
+    {
+        var id = await _store.AddAsync(New("job-1", "Contoso", null, Day), Ct);
+        await _store.UpdateAnnotationsAsync(id, new ApplicationAnnotationsUpdate("Позвонить", "green", true, true), Ct);
+
+        var updated = await _store.UpdateAnnotationsAsync(id, new ApplicationAnnotationsUpdate(IsAnswered: true), Ct);
+
+        (updated!.Comment, updated.Color, updated.IsFavorite, updated.IsRejected, updated.IsAnswered)
+            .ShouldBe(("Позвонить", "green", true, true, true));
+        updated = await _store.UpdateAnnotationsAsync(id, new ApplicationAnnotationsUpdate(IsAnswered: false), Ct);
+        updated!.IsAnswered.ShouldBeFalse();
+    }
+
+    [Fact]
     public async Task UpdateAnnotations_Unknown_ReturnsNull()
     {
         (await _store.UpdateAnnotationsAsync(42, new ApplicationAnnotationsUpdate(IsFavorite: true), Ct)).ShouldBeNull();
@@ -151,7 +178,8 @@ public sealed class SqliteApplicationStoreTests : IDisposable
         var record = (await _store.ListAsync(Ct)).ShouldHaveSingleItem();
 
         record.CompanyName.ShouldBe("Contoso");
-        (record.Comment, record.Color, record.IsFavorite).ShouldBe(((string?)null, (string?)null, false));
+        (record.Comment, record.Color, record.IsFavorite, record.IsRejected, record.IsAnswered)
+            .ShouldBe(((string?)null, (string?)null, false, false, false));
     }
 
     [Fact]

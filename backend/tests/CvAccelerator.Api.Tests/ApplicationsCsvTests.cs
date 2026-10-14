@@ -23,16 +23,16 @@ public sealed class ApplicationsCsvTests
             [
                 Record(1, "ООО \"Рога, копыта\"", "https://x.example/1", "Line 1\nLine 2") with
                 {
-                    Comment = "Ждём ответа", Color = "green", IsFavorite = true,
+                    Comment = "Ждём ответа", Color = "green", IsFavorite = true, IsRejected = true, IsAnswered = true,
                 },
                 Record(2, null),
             ],
             TimeZoneInfo.Utc);
 
         csv.ShouldBe(
-            "Дата подачи,CV адаптировано,Компания,Вакансия,Агент,Модель,PDF,Избранное,Цвет,Комментарий,Текст вакансии\r\n"
-            + "2026-10-12 10:05,2026-10-12 10:00,\"ООО \"\"Рога, копыта\"\"\",https://x.example/1,claude-code,claude-sonnet-5-5,cv-1.pdf,да,green,Ждём ответа,\"Line 1\nLine 2\"\r\n"
-            + "2026-10-12 10:05,2026-10-12 10:00,,,claude-code,claude-sonnet-5-5,cv-2.pdf,,,,Senior .NET\r\n");
+            "Дата подачи,CV адаптировано,Компания,Вакансия,Агент,Модель,PDF,Избранное,Отказ,Ответили,Цвет,Комментарий,Текст вакансии\r\n"
+            + "2026-10-12 10:05,2026-10-12 10:00,\"ООО \"\"Рога, копыта\"\"\",https://x.example/1,claude-code,claude-sonnet-5-5,cv-1.pdf,да,да,да,green,Ждём ответа,\"Line 1\nLine 2\"\r\n"
+            + "2026-10-12 10:05,2026-10-12 10:00,,,claude-code,claude-sonnet-5-5,cv-2.pdf,,,,,,Senior .NET\r\n");
     }
 
     [Fact]
@@ -80,6 +80,6 @@ public sealed class ApplicationsCsvTests
         var csv = await client.GetStringAsync(ApplicationsEndpoints.ExportPath, Ct);
 
         csv.TrimStart('﻿').ShouldBe(
-            "Дата подачи,CV адаптировано,Компания,Вакансия,Агент,Модель,PDF,Избранное,Цвет,Комментарий,Текст вакансии\r\n");
+            "Дата подачи,CV адаптировано,Компания,Вакансия,Агент,Модель,PDF,Избранное,Отказ,Ответили,Цвет,Комментарий,Текст вакансии\r\n");
     }
 }

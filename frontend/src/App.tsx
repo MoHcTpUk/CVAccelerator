@@ -25,7 +25,6 @@ import { useNow } from './hooks/useNow'
 import { usePdfBlob } from './hooks/usePdfBlob'
 import { validateCv } from './lib/cvValidation'
 import { formatDuration } from './lib/format'
-import { isValidVacancyUrl } from './lib/vacancyUrl'
 import { focusStep, INPUT_TAB, jobLabels, panelId, plannedSteps, tabId } from './lib/pipeline'
 import { stepLabel } from './lib/stepLabels'
 import './App.css'
@@ -43,7 +42,6 @@ export default function App() {
   const [vacancyText, setVacancyText] = useState('')
   const [companyName, setCompanyName] = useState('')
   const [vacancyUrl, setVacancyUrl] = useState('')
-  const vacancyUrlValid = isValidVacancyUrl(vacancyUrl)
   const [cvText, setCvText] = useState(() => readStorage('localStorage', BASE_CV_STORAGE_KEY) ?? '')
   const cv = validateCv(cvText)
 
@@ -68,7 +66,7 @@ export default function App() {
   const pdf = usePdfBlob(job.data)
 
   const submit = () => {
-    if (cv.status !== 'valid' || !selection.agentId || !selection.modelId || !vacancyUrlValid) return
+    if (cv.status !== 'valid' || !selection.agentId || !selection.modelId) return
     cancelJob.reset()
     submitApplication.reset()
     createJob.mutate(
@@ -101,7 +99,6 @@ export default function App() {
 
   const conditions = {
     vacancyText,
-    vacancyUrlValid,
     cvValid: cv.status === 'valid',
     agentId: selection.agentId,
     modelId: selection.modelId,
@@ -109,7 +106,7 @@ export default function App() {
     jobStatus: current?.status ?? null,
   }
   const inputReady =
-    vacancyText.trim() !== '' && vacancyUrlValid && cv.status === 'valid' && !!selection.agentId && !!selection.modelId
+    vacancyText.trim() !== '' && cv.status === 'valid' && !!selection.agentId && !!selection.modelId
 
   const steps = current?.steps ?? plannedSteps(review)
   const tabs: PipelineTab[] = [

@@ -18,7 +18,7 @@ export function getApplication(id: number, signal?: AbortSignal): Promise<Applic
   return getJson<ApplicationDto>(`/api/applications/${id}`, signal)
 }
 
-/** Changes the comment, color or favorite mark; returns the updated application (without the vacancy text). */
+/** Changes the comment, color, favorite, rejection or answer mark; returns the updated application (without the vacancy text). */
 export function updateApplication(id: number, changes: UpdateApplicationRequest): Promise<ApplicationDto> {
   return patchJson<ApplicationDto>(`/api/applications/${id}`, changes)
 }

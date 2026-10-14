@@ -25,7 +25,7 @@ export function useSubmitApplication() {
   })
 }
 
-/** Comment, color or favorite mark; the list shows the change at once and is refetched afterwards. */
+/** Comment, color, favorite, rejection or answer mark; the list shows the change at once and is refetched afterwards. */
 export function useUpdateApplication() {
   const client = useQueryClient()
   return useMutation({
@@ -49,6 +49,8 @@ function applyChanges(a: ApplicationDto, changes: UpdateApplicationRequest): App
     ...(changes.comment !== undefined && { comment: changes.comment.trim() || null }),
     ...(changes.color !== undefined && { color: changes.color || null }),
     ...(changes.isFavorite !== undefined && { isFavorite: changes.isFavorite }),
+    ...(changes.isRejected !== undefined && { isRejected: changes.isRejected }),
+    ...(changes.isAnswered !== undefined && { isAnswered: changes.isAnswered }),
   }
 }
 

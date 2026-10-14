@@ -21,7 +21,7 @@ public interface IApplicationStore
 
     Task<string?> GetCvJsonAsync(long id, CancellationToken ct = default);
 
-    /// <summary>Changes the comment, color and favorite mark.</summary>
+    /// <summary>Changes the comment, color, favorite, rejection and answer marks.</summary>
     /// <returns>The updated application, or null if there is no such application.</returns>
     Task<ApplicationRecord?> UpdateAnnotationsAsync(long id, ApplicationAnnotationsUpdate update, CancellationToken ct = default);
 

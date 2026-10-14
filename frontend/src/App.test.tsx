@@ -321,10 +321,6 @@ describe('App', () => {
 
     await fillForm()
     await userEvent.type(screen.getByLabelText('Компания'), ' Northwind Health ')
-    await userEvent.type(screen.getByLabelText('Ссылка на вакансию'), 'northwind.example')
-    expect(screen.getByText('Ссылка должна начинаться с http:// или https://')).toBeInTheDocument()
-    expect(adaptButton()).toBeDisabled()
-    await userEvent.clear(screen.getByLabelText('Ссылка на вакансию'))
     await userEvent.type(screen.getByLabelText('Ссылка на вакансию'), 'https://northwind.example/jobs/42')
     const sent = screen.getByRole('button', { name: 'Отправлено' })
     expect(sent).toBeDisabled()

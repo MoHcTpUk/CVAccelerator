@@ -172,6 +172,42 @@ public sealed class ApplicationsEndpointsTests
     }
 
     [Fact]
+    public async Task Patch_MarksRejected_AndTakesTheMarkBack()
+    {
+        await using var factory = new ApiFactory(settings: ApiFactory.LlmFree);
+        using var client = factory.CreateClient();
+        var id = await AddAsync(factory, "job-1", DateTimeOffset.UtcNow);
+
+        var rejected = await client.PatchAsJsonAsync($"/api/applications/{id}", new { isRejected = true }, Ct);
+
+        rejected.StatusCode.ShouldBe(HttpStatusCode.OK, await rejected.Content.ReadAsStringAsync(Ct));
+        (await rejected.Content.ReadFromJsonAsync<ApplicationDto>(TestData.Json, Ct))!.IsRejected.ShouldBeTrue();
+        (await client.GetFromJsonAsync<List<ApplicationDto>>("/api/applications", TestData.Json, Ct))!
+            .ShouldHaveSingleItem().IsRejected.ShouldBeTrue();
+
+        var restored = await client.PatchAsJsonAsync($"/api/applications/{id}", new { isRejected = false }, Ct);
+        (await restored.Content.ReadFromJsonAsync<ApplicationDto>(TestData.Json, Ct))!.IsRejected.ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task Patch_MarksAnswered_AndTakesTheMarkBack()
+    {
+        await using var factory = new ApiFactory(settings: ApiFactory.LlmFree);
+        using var client = factory.CreateClient();
+        var id = await AddAsync(factory, "job-1", DateTimeOffset.UtcNow);
+
+        var answered = await client.PatchAsJsonAsync($"/api/applications/{id}", new { isAnswered = true }, Ct);
+
+        answered.StatusCode.ShouldBe(HttpStatusCode.OK, await answered.Content.ReadAsStringAsync(Ct));
+        (await answered.Content.ReadFromJsonAsync<ApplicationDto>(TestData.Json, Ct))!.IsAnswered.ShouldBeTrue();
+        (await client.GetFromJsonAsync<List<ApplicationDto>>("/api/applications", TestData.Json, Ct))!
+            .ShouldHaveSingleItem().IsAnswered.ShouldBeTrue();
+
+        var restored = await client.PatchAsJsonAsync($"/api/applications/{id}", new { isAnswered = false }, Ct);
+        (await restored.Content.ReadFromJsonAsync<ApplicationDto>(TestData.Json, Ct))!.IsAnswered.ShouldBeFalse();
+    }
+
+    [Fact]
     public async Task Patch_InvalidColorOrLongComment_Returns400_Unknown404()
     {
         await using var factory = new ApiFactory(settings: ApiFactory.LlmFree);

@@ -21,6 +21,7 @@ public static class JobsEndpoints
     public const string ApprovedMessage = "Подтверждено";
     public const string ApprovedWithEditsMessage = "Подтверждено с правками";
     public const int MaxCompanyNameLength = 200;
+    public const int MaxVacancyUrlLength = 1000;
 
     public static string JobPath(JobId id) => $"/api/jobs/{id}";
 
@@ -112,9 +113,10 @@ public static class JobsEndpoints
             return null;
 
         value = value.Trim();
-        return Uri.TryCreate(value, UriKind.Absolute, out var uri) && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps)
+        // Free text: usually a link, but may be an email or a note.
+        return value.Length <= MaxVacancyUrlLength
             ? value
-            : throw new BadRequestException("vacancyUrl: ожидается ссылка http:// или https://");
+            : throw new BadRequestException($"vacancyUrl: не длиннее {MaxVacancyUrlLength} символов");
     }
 
     private static CvDocument ParseCv(JsonElement? element, string field)

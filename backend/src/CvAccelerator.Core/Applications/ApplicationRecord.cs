@@ -6,6 +6,8 @@ namespace CvAccelerator.Core.Applications;
 /// <param name="Comment">The user's note, or null.</param>
 /// <param name="Color">One of <see cref="ApplicationColors.All"/>, or null.</param>
 /// <param name="IsFavorite">Favorites are listed first.</param>
+/// <param name="IsRejected">The employer turned the application down («Отказано»).</param>
+/// <param name="IsAnswered">The employer replied to the application («Ответили»).</param>
 public sealed record ApplicationRecord(
     long Id,
     string JobId,
@@ -19,10 +21,14 @@ public sealed record ApplicationRecord(
     string PdfFileName,
     string? Comment = null,
     string? Color = null,
-    bool IsFavorite = false);
+    bool IsFavorite = false,
+    bool IsRejected = false,
+    bool IsAnswered = false);
 
 /// <summary>Change of the user's marks on an application: null leaves a field as is, an empty string clears it.</summary>
-public sealed record ApplicationAnnotationsUpdate(string? Comment = null, string? Color = null, bool? IsFavorite = null);
+public sealed record ApplicationAnnotationsUpdate(
+    string? Comment = null, string? Color = null, bool? IsFavorite = null, bool? IsRejected = null,
+    bool? IsAnswered = null);
 
 /// <summary>Colors an application can be marked with (CSS-friendly names).</summary>
 public static class ApplicationColors

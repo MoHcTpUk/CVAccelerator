@@ -110,14 +110,16 @@ GET {{baseUrl}}/api/applications/{{application.response.body.id}}/pdf?download=1
 ###
 GET {{baseUrl}}/api/applications/{{application.response.body.id}}/cv
 
-### Comment, color and favorite mark (omitted fields stay as they are; "" clears the comment or the color)
+### Comment, color, favorite, rejection and answer marks (omitted fields stay as they are; "" clears the comment or the color)
 PATCH {{baseUrl}}/api/applications/{{application.response.body.id}}
 Content-Type: application/json
 
 {
   "comment": "Ждём ответа до пятницы",
   "color": "green",
-  "isFavorite": true
+  "isFavorite": true,
+  "isRejected": false,
+  "isAnswered": true
 }
 
 ### Delete it

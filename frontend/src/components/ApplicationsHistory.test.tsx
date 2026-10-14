@@ -28,6 +28,8 @@ function application(
     comment: null,
     color: null,
     isFavorite: false,
+    isRejected: false,
+    isAnswered: false,
     ...extra,
   }
 }
@@ -172,6 +174,58 @@ describe('ApplicationsHistory', () => {
     await userEvent.click(within(contoso()).getByRole('button', { name: 'Без цвета' }))
     await waitFor(() => expect(contoso()).not.toHaveClass('history-color-green'))
     expect(bodies).toEqual([{ color: 'green' }, { color: '' }])
+  })
+
+  it('marks a vacancy as rejected and takes the mark back', async () => {
+    let list = items
+    const bodies: unknown[] = []
+    mockFetch((method, url, init) => {
+      if (method === 'GET' && url === '/api/applications') return jsonResponse(list)
+      if (method === 'PATCH' && url === '/api/applications/2') {
+        const body = JSON.parse(String(init?.body)) as { isRejected: boolean }
+        bodies.push(body)
+        list = list.map(a => (a.id === 2 ? { ...a, isRejected: body.isRejected } : a))
+        return jsonResponse(list[1])
+      }
+      throw new Error(`Unexpected request ${method} ${url}`)
+    })
+    renderWithClient(<ApplicationsHistory />)
+
+    const contoso = () => screen.getByText('Contoso').closest('tr')!
+    await screen.findByText('Contoso')
+    await userEvent.click(within(contoso()).getByRole('button', { name: 'Отказано' }))
+    await waitFor(() => expect(contoso()).toHaveClass('history-rejected'))
+    expect(within(contoso()).getByText('Отказано')).toHaveClass('history-rejected-badge')
+
+    await userEvent.click(within(contoso()).getByRole('button', { name: 'Снять отказ' }))
+    await waitFor(() => expect(contoso()).not.toHaveClass('history-rejected'))
+    expect(bodies).toEqual([{ isRejected: true }, { isRejected: false }])
+  })
+
+  it('marks a vacancy as answered and takes the mark back', async () => {
+    let list = items
+    const bodies: unknown[] = []
+    mockFetch((method, url, init) => {
+      if (method === 'GET' && url === '/api/applications') return jsonResponse(list)
+      if (method === 'PATCH' && url === '/api/applications/2') {
+        const body = JSON.parse(String(init?.body)) as { isAnswered: boolean }
+        bodies.push(body)
+        list = list.map(a => (a.id === 2 ? { ...a, isAnswered: body.isAnswered } : a))
+        return jsonResponse(list[1])
+      }
+      throw new Error(`Unexpected request ${method} ${url}`)
+    })
+    renderWithClient(<ApplicationsHistory />)
+
+    const contoso = () => screen.getByText('Contoso').closest('tr')!
+    await screen.findByText('Contoso')
+    await userEvent.click(within(contoso()).getByRole('button', { name: 'Ответили' }))
+    await waitFor(() => expect(contoso()).toHaveClass('history-answered'))
+    expect(within(contoso()).getByText('Ответили')).toHaveClass('history-answered-badge')
+
+    await userEvent.click(within(contoso()).getByRole('button', { name: 'Снять ответ' }))
+    await waitFor(() => expect(contoso()).not.toHaveClass('history-answered'))
+    expect(bodies).toEqual([{ isAnswered: true }, { isAnswered: false }])
   })
 
   it('links the CSV export to the backend endpoint', async () => {

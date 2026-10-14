@@ -12,7 +12,7 @@ public sealed record CreateApplicationResponse(long Id);
 /// Body of <c>PATCH /api/applications/{id}</c>: an omitted (null) field is left as is; an empty string clears the comment
 /// or the color.
 /// </summary>
-public sealed record UpdateApplicationRequest(string? Comment, string? Color, bool? IsFavorite);
+public sealed record UpdateApplicationRequest(string? Comment, string? Color, bool? IsFavorite, bool? IsRejected, bool? IsAnswered);
 
 /// <summary>An application in the history. <see cref="VacancyText"/> is set only for a single application.</summary>
 public sealed record ApplicationDto(
@@ -30,7 +30,9 @@ public sealed record ApplicationDto(
     string? VacancyText,
     string? Comment,
     string? Color,
-    bool IsFavorite)
+    bool IsFavorite,
+    bool IsRejected,
+    bool IsAnswered)
 {
     public static ApplicationDto From(ApplicationRecord record, bool withVacancyText = false) => new(
         record.Id,
@@ -47,5 +49,7 @@ public sealed record ApplicationDto(
         withVacancyText ? record.VacancyText : null,
         record.Comment,
         record.Color,
-        record.IsFavorite);
+        record.IsFavorite,
+        record.IsRejected,
+        record.IsAnswered);
 }

@@ -13,6 +13,9 @@
   --error-bg: #2d1517;
   --danger: #da3633;
   --danger-hover: #f85149;
+  --rejected-bg: #3a1418;
+  --answered-bg: #3a3212;
+  --answered: #d29922;
   --success: #238636;
   --success-hover: #2ea043;
   --warn-bg: #2b2111;
@@ -865,6 +868,49 @@ input[aria-invalid='true'] {
 
 .history-row[class*='history-color-'] > td:first-child {
   box-shadow: inset 3px 0 0 var(--mark);
+}
+
+/* Answered applications: a yellow tint and stripe, over any color mark (a rejection below wins). */
+.history-row.history-answered > td {
+  background: var(--answered-bg);
+}
+
+.history-row.history-answered > td:first-child {
+  box-shadow: inset 3px 0 0 var(--answered);
+}
+
+.history-answered-badge {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 0 6px;
+  border-radius: 4px;
+  background: var(--answered);
+  color: #1c1c1c;
+  font-size: 0.8em;
+  font-weight: 600;
+  vertical-align: middle;
+}
+
+/* Rejected applications: their own maroon tint and a dashed red stripe, over any color mark. */
+.history-row.history-rejected > td {
+  background: var(--rejected-bg);
+  color: var(--muted);
+}
+
+.history-row.history-rejected > td:first-child {
+  box-shadow: inset 3px 0 0 var(--danger);
+}
+
+.history-rejected-badge {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 0 6px;
+  border-radius: 4px;
+  background: var(--danger);
+  color: #fff;
+  font-size: 0.8em;
+  font-weight: 600;
+  vertical-align: middle;
 }
 
 .history-star {

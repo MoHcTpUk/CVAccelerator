@@ -140,7 +140,7 @@ public static class ApplicationsEndpoints
         return new FileWithDispositionResult(Encoding.UTF8.GetBytes(cv), "application/json", disposition.ToString());
     }
 
-    /// <summary>Comment, color and favorite mark; returns the updated application.</summary>
+    /// <summary>Comment, color, favorite, rejection and answer marks; returns the updated application.</summary>
     private static async Task<IResult> UpdateAsync(
         long id, UpdateApplicationRequest body, IApplicationStore applications, CancellationToken ct)
     {
@@ -151,7 +151,7 @@ public static class ApplicationsEndpoints
             throw new BadRequestException($"color: ожидается одно из {string.Join(", ", ApplicationColors.All)} или пустая строка");
 
         var record = await applications.UpdateAnnotationsAsync(
-            id, new ApplicationAnnotationsUpdate(comment, body.Color, body.IsFavorite), ct).ConfigureAwait(false);
+            id, new ApplicationAnnotationsUpdate(comment, body.Color, body.IsFavorite, body.IsRejected, body.IsAnswered), ct).ConfigureAwait(false);
         return record is null ? NotFound() : TypedResults.Ok(ApplicationDto.From(record));
     }
 

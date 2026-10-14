@@ -10,11 +10,12 @@ import {
   MAX_COMMENT_LENGTH,
   sortApplications,
 } from '../lib/applications'
+import { vacancyLinkHref } from '../lib/vacancyUrl'
 import { ErrorPanel } from './ErrorPanel'
 
 /**
  * History of sent CVs: favorites first, then newest first, with the PDF, the CV JSON and the vacancy text of each.
- * Each application can carry a comment and a color mark.
+ * Each application can carry a comment and a color mark, and can be marked as answered («Ответили») or rejected («Отказано»).
  */
 export function ApplicationsHistory() {
   const applications = useApplications()
@@ -114,7 +115,12 @@ function HistoryRow({ application: a, expanded, editing, deleting, onToggle, onE
   const details = useApplication(a.id, expanded)
   return (
     <>
-      <tr className={a.color ? `history-row history-color-${a.color}` : 'history-row'}>
+      <tr
+        className={['history-row', a.color && `history-color-${a.color}`,
+          a.isAnswered && 'history-answered', a.isRejected && 'history-rejected']
+          .filter(Boolean)
+          .join(' ')}
+      >
         <td>
           <button
             type="button"
@@ -130,16 +136,12 @@ function HistoryRow({ application: a, expanded, editing, deleting, onToggle, onE
         <td title={`CV адаптировано: ${formatDate(a.adaptedAt)}`}>{formatDate(a.submittedAt)}</td>
         <td>
           {a.companyName ?? '—'}
+          {a.isAnswered && <span className="history-answered-badge">Ответили</span>}
+          {a.isRejected && <span className="history-rejected-badge">Отказано</span>}
           {a.comment && !editing && <div className="history-comment">{a.comment}</div>}
         </td>
         <td className="history-url">
-          {a.vacancyUrl ? (
-            <a href={a.vacancyUrl} target="_blank" rel="noreferrer noopener">
-              {a.vacancyUrl}
-            </a>
-          ) : (
-            '—'
-          )}
+          <VacancyLink text={a.vacancyUrl} />
         </td>
         <td className="hint">
           {a.agentId} · {a.modelId}
@@ -159,6 +161,24 @@ function HistoryRow({ application: a, expanded, editing, deleting, onToggle, onE
               Комментарий
             </button>
             <ColorPicker color={a.color} onChange={color => onUpdate({ color: color ?? '' })} />
+            <button
+              type="button"
+              className="button secondary"
+              aria-pressed={a.isAnswered}
+              title={a.isAnswered ? 'Снять отметку об ответе' : 'Пометить, что работодатель ответил'}
+              onClick={() => onUpdate({ isAnswered: !a.isAnswered })}
+            >
+              {a.isAnswered ? 'Снять ответ' : 'Ответили'}
+            </button>
+            <button
+              type="button"
+              className="button secondary"
+              aria-pressed={a.isRejected}
+              title={a.isRejected ? 'Снять отметку об отказе' : 'Пометить вакансию как отказанную'}
+              onClick={() => onUpdate({ isRejected: !a.isRejected })}
+            >
+              {a.isRejected ? 'Снять отказ' : 'Отказано'}
+            </button>
             <button type="button" className="button secondary" disabled={deleting} onClick={onDelete}>
               Удалить
             </button>
@@ -236,6 +256,19 @@ function CommentEditor({
         </button>
       </div>
     </form>
+  )
+}
+
+/** The vacancy "link" is free text: a URL or an email becomes a link, anything else is shown as is. */
+function VacancyLink({ text }: { text: string | null }) {
+  if (!text) return '—'
+  const href = vacancyLinkHref(text)
+  return href ? (
+    <a href={href} target="_blank" rel="noreferrer noopener">
+      {text}
+    </a>
+  ) : (
+    text
   )
 }
 

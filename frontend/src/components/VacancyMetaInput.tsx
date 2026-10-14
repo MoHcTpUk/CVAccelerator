@@ -1,4 +1,4 @@
-import { isValidVacancyUrl } from '../lib/vacancyUrl'
+import { MAX_VACANCY_URL_LENGTH } from '../lib/vacancyUrl'
 
 interface Props {
   companyName: string
@@ -7,9 +7,8 @@ interface Props {
   onVacancyUrlChange: (value: string) => void
 }
 
-/** Optional company and vacancy link; both go to the application history. */
+/** Optional company and vacancy link (free text: a URL, an email…); both go to the application history. */
 export function VacancyMetaInput({ companyName, vacancyUrl, onCompanyNameChange, onVacancyUrlChange }: Props) {
-  const urlValid = isValidVacancyUrl(vacancyUrl)
   return (
     <div className="field-row">
       <div className="field">
@@ -27,18 +26,12 @@ export function VacancyMetaInput({ companyName, vacancyUrl, onCompanyNameChange,
         <label htmlFor="vacancy-url">Ссылка на вакансию</label>
         <input
           id="vacancy-url"
-          type="url"
+          type="text"
+          maxLength={MAX_VACANCY_URL_LENGTH}
           value={vacancyUrl}
-          placeholder="https://… (необязательно)"
-          aria-invalid={!urlValid}
-          aria-describedby={urlValid ? undefined : 'vacancy-url-error'}
+          placeholder="https://…, email или заметка (необязательно)"
           onChange={e => onVacancyUrlChange(e.target.value)}
         />
-        {!urlValid && (
-          <div id="vacancy-url-error" role="alert" className="field-error">
-            Ссылка должна начинаться с http:// или https://
-          </div>
-        )}
       </div>
     </div>
   )

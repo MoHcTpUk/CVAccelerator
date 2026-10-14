@@ -14,7 +14,7 @@ namespace CvAccelerator.Infrastructure.Applications;
 public sealed class SqliteApplicationStore : IApplicationStore
 {
     /// <summary>Schema version kept in <c>PRAGMA user_version</c>; raise it with a migration in <see cref="MigrateAsync"/>.</summary>
-    public const int SchemaVersion = 2;
+    public const int SchemaVersion = 4;
 
     private const int SqliteConstraintError = 19;
 
@@ -22,7 +22,8 @@ public sealed class SqliteApplicationStore : IApplicationStore
         id AS Id, job_id AS JobId, company_name AS CompanyName, vacancy_url AS VacancyUrl,
         vacancy_text AS VacancyText, agent_id AS AgentId, model_id AS ModelId,
         adapted_at AS AdaptedAt, submitted_at AS SubmittedAt, pdf_file_name AS PdfFileName,
-        comment AS Comment, color AS Color, is_favorite AS IsFavorite
+        comment AS Comment, color AS Color, is_favorite AS IsFavorite, is_rejected AS IsRejected,
+        is_answered AS IsAnswered
         """;
 
     private readonly string _connectionString;
@@ -159,7 +160,9 @@ public sealed class SqliteApplicationStore : IApplicationStore
             UPDATE applications SET
                 comment = CASE WHEN @SetComment THEN @Comment ELSE comment END,
                 color = CASE WHEN @SetColor THEN @Color ELSE color END,
-                is_favorite = COALESCE(@IsFavorite, is_favorite)
+                is_favorite = COALESCE(@IsFavorite, is_favorite),
+                is_rejected = COALESCE(@IsRejected, is_rejected),
+                is_answered = COALESCE(@IsAnswered, is_answered)
             WHERE id = @id
             RETURNING {Columns}
             """,
@@ -171,6 +174,8 @@ public sealed class SqliteApplicationStore : IApplicationStore
                 SetColor = update.Color is not null,
                 Color = NullIfEmpty(update.Color),
                 update.IsFavorite,
+                update.IsRejected,
+                update.IsAnswered,
             },
             cancellationToken: ct)).ConfigureAwait(false);
         return row?.ToRecord();
@@ -255,6 +260,32 @@ public sealed class SqliteApplicationStore : IApplicationStore
                 cancellationToken: ct)).ConfigureAwait(false);
             await transaction.CommitAsync(ct).ConfigureAwait(false);
         }
+
+        if (version < 3)
+        {
+            await using var transaction = await connection.BeginTransactionAsync(ct).ConfigureAwait(false);
+            await connection.ExecuteAsync(new CommandDefinition(
+                """
+                ALTER TABLE applications ADD COLUMN is_rejected INTEGER NOT NULL DEFAULT 0;
+                PRAGMA user_version = 3;
+                """,
+                transaction: transaction,
+                cancellationToken: ct)).ConfigureAwait(false);
+            await transaction.CommitAsync(ct).ConfigureAwait(false);
+        }
+
+        if (version < 4)
+        {
+            await using var transaction = await connection.BeginTransactionAsync(ct).ConfigureAwait(false);
+            await connection.ExecuteAsync(new CommandDefinition(
+                """
+                ALTER TABLE applications ADD COLUMN is_answered INTEGER NOT NULL DEFAULT 0;
+                PRAGMA user_version = 4;
+                """,
+                transaction: transaction,
+                cancellationToken: ct)).ConfigureAwait(false);
+            await transaction.CommitAsync(ct).ConfigureAwait(false);
+        }
     }
 
     private static string? NullIfEmpty(string? value) => string.IsNullOrEmpty(value) ? null : value;
@@ -282,9 +313,12 @@ public sealed class SqliteApplicationStore : IApplicationStore
         public string? Comment { get; init; }
         public string? Color { get; init; }
         public bool IsFavorite { get; init; }
+        public bool IsRejected { get; init; }
+        public bool IsAnswered { get; init; }
 
         public ApplicationRecord ToRecord() => new(
             Id, JobId, CompanyName, VacancyUrl, VacancyText, AgentId, ModelId,
-            ParseDate(AdaptedAt), ParseDate(SubmittedAt), PdfFileName, Comment, Color, IsFavorite);
+            ParseDate(AdaptedAt), ParseDate(SubmittedAt), PdfFileName, Comment, Color, IsFavorite, IsRejected,
+            IsAnswered);
     }
 }
