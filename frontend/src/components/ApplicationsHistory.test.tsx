@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ApplicationDto } from '../api/types'
 import { callsTo, jsonResponse, mockFetch, renderWithClient } from '../test/utils'
-import { filterApplications, sortApplications } from '../lib/applications'
+import { applicationStats, filterApplications, sortApplications } from '../lib/applications'
 import { ApplicationsHistory } from './ApplicationsHistory'
 
 function application(
@@ -60,7 +60,71 @@ describe('sortApplications', () => {
   })
 })
 
+describe('applicationStats', () => {
+  it('splits applications into waiting, rejected and in progress, a rejection winning over an answer', () => {
+    const list = [
+      items[0],
+      { ...items[1], isAnswered: true },
+      { ...items[2], isAnswered: true, isRejected: true },
+      application(4, 'Fabrikam', null, { isRejected: true }),
+    ]
+    expect(applicationStats(list)).toEqual({ total: 4, waiting: 1, rejected: 2, inProgress: 1 })
+  })
+})
+
 describe('ApplicationsHistory', () => {
+  it('shows the outcome counters over all applications', async () => {
+    const list = [items[0], { ...items[1], isAnswered: true }, { ...items[2], isRejected: true }]
+    mockFetch((method, url) => {
+      if (method === 'GET' && url === '/api/applications') return jsonResponse(list)
+      throw new Error(`Unexpected request ${method} ${url}`)
+    })
+    renderWithClient(<ApplicationsHistory />)
+
+    const stats = await screen.findByLabelText('Статистика подач')
+    const value = (label: string) => within(stats).getByText(label).nextElementSibling?.textContent
+    expect(value('Подано')).toBe('3')
+    expect(value('Не ответили')).toBe('1')
+    expect(value('Отказали')).toBe('1')
+    expect(value('В работе')).toBe('1')
+  })
+
+  it('filters by an outcome counter, together with the search', async () => {
+    const list = [
+      items[0],
+      { ...items[1], isAnswered: true },
+      { ...items[2], isRejected: true },
+      application(4, 'Contoso Labs', null, { isAnswered: true }),
+    ]
+    mockFetch((method, url) => {
+      if (method === 'GET' && url === '/api/applications') return jsonResponse(list)
+      throw new Error(`Unexpected request ${method} ${url}`)
+    })
+    renderWithClient(<ApplicationsHistory />)
+    const stats = await screen.findByLabelText('Статистика подач')
+    const tile = (label: string) => within(stats).getByText(label).closest('button')!
+
+    await userEvent.click(tile('В работе'))
+    expect(tile('В работе')).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getAllByRole('row')).toHaveLength(3)
+    expect(screen.getByText('Найдено: 2 из 4')).toBeInTheDocument()
+
+    await userEvent.type(screen.getByLabelText('Поиск по компании'), 'labs')
+    expect(screen.getAllByRole('row')).toHaveLength(2)
+    await userEvent.clear(screen.getByLabelText('Поиск по компании'))
+
+    await userEvent.click(tile('Отказали'))
+    expect(screen.getAllByRole('row')).toHaveLength(2)
+
+    await userEvent.click(tile('Отказали'))
+    expect(screen.getAllByRole('row')).toHaveLength(5)
+    expect(tile('Подано')).toHaveAttribute('aria-pressed', 'true')
+
+    await userEvent.click(tile('Не ответили'))
+    await userEvent.click(tile('Подано'))
+    expect(screen.getByText('Всего: 4')).toBeInTheDocument()
+  })
+
   it('lists applications, filters them and shows the vacancy text', async () => {
     mockFetch((method, url) => {
       if (method === 'GET' && url === '/api/applications') return jsonResponse(items)

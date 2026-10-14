@@ -805,6 +805,60 @@ input[aria-invalid='true'] {
   overflow: auto;
 }
 
+/* Outcome counters above the search. */
+.history-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 10px;
+  margin: 0 0 14px;
+}
+
+.history-stat {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--stat, var(--border));
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.history-stat:hover {
+  border-color: var(--stat);
+}
+
+.history-stat[aria-pressed='true'] {
+  border-color: var(--stat);
+  background: color-mix(in srgb, var(--stat) 14%, var(--bg));
+}
+
+.history-stat:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.history-stat-label {
+  color: var(--muted);
+  font-size: 0.85em;
+}
+
+.history-stat-value {
+  margin-top: 2px;
+  font-size: 1.6em;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.history-stat-all { --stat: var(--accent-text); }
+.history-stat-waiting { --stat: var(--muted); }
+.history-stat-rejected { --stat: var(--danger); }
+.history-stat-inProgress { --stat: var(--answered); }
+
 .history-search {
   max-width: 360px;
   margin-bottom: 12px;

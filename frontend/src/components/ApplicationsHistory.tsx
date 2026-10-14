@@ -4,8 +4,11 @@ import { asApiError } from '../api/client'
 import type { ApplicationColor, ApplicationDto, UpdateApplicationRequest } from '../api/types'
 import { useApplication, useApplications, useDeleteApplication, useUpdateApplication } from '../hooks/useApplications'
 import {
+  type ApplicationOutcome,
   applicationColors,
+  applicationStats,
   filterApplications,
+  filterByOutcome,
   formatDate,
   MAX_COMMENT_LENGTH,
   sortApplications,
@@ -22,11 +25,13 @@ export function ApplicationsHistory() {
   const remove = useDeleteApplication()
   const update = useUpdateApplication()
   const [query, setQuery] = useState('')
+  const [outcome, setOutcome] = useState<ApplicationOutcome>('all')
   const [expanded, setExpanded] = useState<number | null>(null)
   const [editing, setEditing] = useState<number | null>(null)
 
   const all = applications.data ?? []
-  const shown = sortApplications(filterApplications(all, query))
+  const shown = sortApplications(filterByOutcome(filterApplications(all, query), outcome))
+  const filtered = query.trim() !== '' || outcome !== 'all'
 
   const confirmDelete = (a: ApplicationDto) => {
     const name = a.companyName ?? 'без компании'
@@ -38,7 +43,7 @@ export function ApplicationsHistory() {
       <div className="panel-header">
         <h2>История подач</h2>
         <span className="hint">
-          {query.trim() === '' ? `Всего: ${all.length}` : `Найдено: ${shown.length} из ${all.length}`}
+          {filtered ? `Найдено: ${shown.length} из ${all.length}` : `Всего: ${all.length}`}
         </span>
         {all.length > 0 ? (
           <a className="button secondary" href={applicationsExportUrl} download>
@@ -50,6 +55,7 @@ export function ApplicationsHistory() {
           </button>
         )}
       </div>
+      {all.length > 0 && <HistoryStats items={all} outcome={outcome} onChange={setOutcome} />}
       <ErrorPanel
         apiError={asApiError(applications.error) ?? asApiError(remove.error) ?? asApiError(update.error)}
       />
@@ -95,6 +101,45 @@ export function ApplicationsHistory() {
         </div>
       )}
     </section>
+  )
+}
+
+/**
+ * Totals over all applications, regardless of the search. Each counter is also a filter:
+ * a click shows only that outcome, a second click (or «Подано») shows everything again.
+ */
+function HistoryStats({
+  items,
+  outcome,
+  onChange,
+}: {
+  items: ApplicationDto[]
+  outcome: ApplicationOutcome
+  onChange: (outcome: ApplicationOutcome) => void
+}) {
+  const stats = applicationStats(items)
+  const tiles: { label: string; value: number; kind: ApplicationOutcome }[] = [
+    { label: 'Подано', value: stats.total, kind: 'all' },
+    { label: 'Не ответили', value: stats.waiting, kind: 'waiting' },
+    { label: 'Отказали', value: stats.rejected, kind: 'rejected' },
+    { label: 'В работе', value: stats.inProgress, kind: 'inProgress' },
+  ]
+  return (
+    <div className="history-stats" role="group" aria-label="Статистика подач">
+      {tiles.map(t => (
+        <button
+          key={t.kind}
+          type="button"
+          className={`history-stat history-stat-${t.kind}`}
+          aria-pressed={outcome === t.kind}
+          title={t.kind === 'all' ? 'Показать все подачи' : `Показать только: ${t.label.toLowerCase()}`}
+          onClick={() => onChange(outcome === t.kind ? 'all' : t.kind)}
+        >
+          <span className="history-stat-label">{t.label}</span>
+          <span className="history-stat-value">{t.value}</span>
+        </button>
+      ))}
+    </div>
   )
 }
 
