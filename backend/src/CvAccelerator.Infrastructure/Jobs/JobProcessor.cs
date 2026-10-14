@@ -240,7 +240,7 @@ public sealed partial class JobProcessor(
         if (key == ArtifactKeys.Latex && artifacts.TryGet(ArtifactKeys.Latex, out var latex))
             return new StepArtifact(fileNameBuilder.Build(cv, ".tex"), "application/x-tex", Encoding.UTF8.GetBytes(latex.Source));
         if (key == ArtifactKeys.Pdf && artifacts.TryGet(ArtifactKeys.Pdf, out var pdf))
-            return new StepArtifact(fileNameBuilder.Build(cv, ".pdf"), "application/pdf", pdf);
+            return new StepArtifact(fileNameBuilder.Build(cv), "application/pdf", pdf);
         return null;
     }
 

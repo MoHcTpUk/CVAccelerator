@@ -275,6 +275,31 @@ describe('App', () => {
     expect(adaptButton()).toBeEnabled()
   })
 
+  it('resets the vacancy and the finished job but keeps the base CV', async () => {
+    serveBackend([succeeded])
+    renderWithClient(<App />)
+
+    const resetButton = () => screen.getByRole('button', { name: 'Сброс' })
+    await screen.findByRole('option', { name: 'Claude Code' })
+    expect(resetButton()).toBeDisabled()
+    await fillForm()
+    await userEvent.type(screen.getByLabelText('Компания'), 'Northwind Health')
+    await userEvent.type(screen.getByLabelText('Ссылка на вакансию'), 'https://northwind.example/jobs/42')
+    expect(resetButton()).toBeEnabled()
+    await userEvent.click(adaptButton())
+    expect(await screen.findByText('Готово', { selector: '.pipeline-summary .badge' }, { timeout: 4000 })).toBeInTheDocument()
+
+    await userEvent.click(resetButton())
+    expect(tab(/Исходные данные/)).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByLabelText('Текст вакансии')).toHaveValue('')
+    expect(screen.getByLabelText('Компания')).toHaveValue('')
+    expect(screen.getByLabelText('Ссылка на вакансию')).toHaveValue('')
+    expect(screen.getByLabelText('Базовое CV (JSON Resume)')).toHaveValue(validCvText)
+    expect(screen.queryByText('Готово', { selector: '.pipeline-summary .badge' })).not.toBeInTheDocument()
+    expect(sessionStorage.getItem('cvacc.jobId')).toBeNull()
+    expect(resetButton()).toBeDisabled()
+  })
+
   it('resumes polling of the job saved in sessionStorage after a reload', async () => {
     sessionStorage.setItem('cvacc.jobId', 'job1')
     const fetchMock = serveBackend([running, succeeded])

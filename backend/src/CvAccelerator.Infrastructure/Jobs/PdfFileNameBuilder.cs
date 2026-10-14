@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Globalization;
 using System.Text;
 using CvAccelerator.Core.Cv;
@@ -5,14 +6,21 @@ using CvAccelerator.Core.Cv;
 namespace CvAccelerator.Infrastructure.Jobs;
 
 /// <summary>
-/// Builds "cv-&lt;company slug&gt;-&lt;yyyy-MM-dd&gt;.pdf" (local date), or "cv-&lt;date&gt;.pdf" without a company;
-/// other step results get the same name with their own extension.
+/// Names the PDF "&lt;basics.name&gt;_CV.pdf" (spaces → "_"). Other step results, and the PDF of a CV without a name,
+/// get "cv-&lt;company slug&gt;-&lt;yyyy-MM-dd&gt;" (local date), or "cv-&lt;date&gt;" without a company, with their own extension.
 /// </summary>
 public sealed class PdfFileNameBuilder(TimeProvider timeProvider)
 {
     public const int MaxSlugLength = 40;
 
-    public string Build(CvDocument? cv) => Build(cv, ".pdf");
+    // Not allowed in file names on Windows; removed so the name works on any OS.
+    private static readonly SearchValues<char> InvalidFileNameChars = SearchValues.Create("<>:\"/\\|?*");
+
+    public string Build(CvDocument? cv)
+    {
+        var name = FileNamePart(cv?.Basics?.Name);
+        return name.Length == 0 ? Build(cv, ".pdf") : $"{name}_CV.pdf";
+    }
 
     /// <param name="extension">With the leading dot, e.g. ".tex".</param>
     public string Build(CvDocument? cv, string extension)
@@ -20,6 +28,29 @@ public sealed class PdfFileNameBuilder(TimeProvider timeProvider)
         var date = timeProvider.GetLocalNow().ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
         var slug = Slugify(cv?.Meta?.TargetCompany);
         return slug.Length == 0 ? $"cv-{date}{extension}" : $"cv-{slug}-{date}{extension}";
+    }
+
+    /// <summary>Whitespace runs → "_", characters not allowed in file names removed, no leading or trailing "." or "_".</summary>
+    public static string FileNamePart(string? text)
+    {
+        if (string.IsNullOrWhiteSpace(text))
+            return "";
+
+        var builder = new StringBuilder(text.Length);
+        foreach (var c in text.Trim())
+        {
+            if (char.IsWhiteSpace(c))
+            {
+                if (builder.Length > 0 && builder[^1] != '_')
+                    builder.Append('_');
+            }
+            else if (!char.IsControl(c) && !InvalidFileNameChars.Contains(c))
+            {
+                builder.Append(c);
+            }
+        }
+
+        return builder.ToString().Trim('.', '_');
     }
 
     /// <summary>Lower case; Unicode letters and digits kept, everything else → "-", collapsed and trimmed; ≤ 40 chars.</summary>

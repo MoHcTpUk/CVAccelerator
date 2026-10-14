@@ -40,4 +40,28 @@ public sealed class PdfFileNameBuilderTests
         builder.Build(new CvDocument()).ShouldBe("cv-2026-10-12.pdf");
         builder.Build(null).ShouldBe("cv-2026-10-12.pdf");
     }
+
+    [Theory]
+    [InlineData("Oleg Smatcov", "Oleg_Smatcov")]
+    [InlineData("  Oleg   Smatcov  ", "Oleg_Smatcov")]
+    [InlineData("Олег Шматков", "Олег_Шматков")]
+    [InlineData("A/B: \"C\"?", "AB_C")]
+    [InlineData("...", "")]
+    [InlineData(null, "")]
+    public void FileNamePart(string? input, string expected) =>
+        PdfFileNameBuilder.FileNamePart(input).ShouldBe(expected);
+
+    [Fact]
+    public void Build_PdfIsNamedAfterThePerson()
+    {
+        var builder = new PdfFileNameBuilder(new FakeTimeProvider(new DateTimeOffset(2026, 10, 12, 10, 0, 0, TimeSpan.Zero)));
+        var cv = new CvDocument
+        {
+            Basics = new CvBasics { Name = "Oleg Smatcov" },
+            Meta = new CvMeta { TargetCompany = "Northwind Health" },
+        };
+
+        builder.Build(cv).ShouldBe("Oleg_Smatcov_CV.pdf");
+        builder.Build(cv, ".tex").ShouldBe("cv-northwind-health-2026-10-12.tex");
+    }
 }

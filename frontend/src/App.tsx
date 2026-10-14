@@ -10,6 +10,7 @@ import { ErrorPanel } from './components/ErrorPanel'
 import { HealthBanner } from './components/HealthBanner'
 import { PdfPreview } from './components/PdfPreview'
 import { PipelineTabs, type PipelineTab } from './components/PipelineTabs'
+import { ResetButton } from './components/ResetButton'
 import { StepPanel } from './components/StepPanel'
 import { SubmittedButton } from './components/SubmittedButton'
 import { VacancyInput } from './components/VacancyInput'
@@ -143,6 +144,19 @@ export default function App() {
   const selected = tabs.some(t => t.id === selectedTab) ? selectedTab : INPUT_TAB
   const errorTab = jobError && steps.some(s => s.name === jobError.step) ? jobError.step : INPUT_TAB
 
+  // Starts over for a new vacancy: the base CV goes back to the remembered one, agent, model and review stay.
+  const reset = () => {
+    setVacancyText('')
+    setCompanyName('')
+    setVacancyUrl('')
+    setCvText(readStorage('localStorage', BASE_CV_STORAGE_KEY) ?? '')
+    setJobId(null)
+    createJob.reset()
+    cancelJob.reset()
+    submitApplication.reset()
+    setSelectedTab(INPUT_TAB)
+  }
+
   const renderInput = () => (
     <>
       <div className="panel-header">
@@ -248,7 +262,7 @@ export default function App() {
               {selectedStep ? renderStep(selectedStep) : renderInput()}
             </section>
           </main>
-          {/* Agent, model and the start and cancel buttons stay in reach on every tab. */}
+          {/* Agent, model and the start, cancel and reset buttons stay in reach on every tab. */}
           <footer className="app-footer" aria-label="Запуск">
             {agents.error ? (
               <div className="field-error" role="alert">
@@ -263,6 +277,18 @@ export default function App() {
               />
             )}
             <div className="footer-actions">
+              <ResetButton
+                jobStatus={current?.status ?? null}
+                dirty={
+                  vacancyText !== '' ||
+                  companyName !== '' ||
+                  vacancyUrl !== '' ||
+                  cvText !== (readStorage('localStorage', BASE_CV_STORAGE_KEY) ?? '') ||
+                  jobId !== null ||
+                  !!createJob.error
+                }
+                onClick={reset}
+              />
               <CancelButton
                 jobStatus={current?.status ?? null}
                 cancelling={cancelling}

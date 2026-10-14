@@ -26,7 +26,7 @@ public sealed class JobProcessingTests
         job.Status.ShouldBe(JobStatus.Succeeded, job.Error?.Message);
         job.Steps.Select(s => s.Name).ShouldBe(["copy-base-cv", "render-latex", "export-pdf"]);
         job.PdfUrl.ShouldBe($"/api/jobs/{id}/pdf");
-        job.FileName!.ShouldMatch(@"^cv-\d{4}-\d{2}-\d{2}\.pdf$");
+        job.FileName.ShouldBe("Oleg_Shmatkov_CV.pdf");
 
         var inline = await client.GetAsync(job.PdfUrl, Ct);
         inline.StatusCode.ShouldBe(HttpStatusCode.OK);
@@ -73,7 +73,7 @@ public sealed class JobProcessingTests
         var job = await client.WaitFinishedAsync(second);
 
         job.Status.ShouldBe(JobStatus.Succeeded, job.Error?.Message);
-        job.FileName!.ShouldStartWith("cv-northwind-health-");
+        job.FileName.ShouldBe("Oleg_Shmatkov_CV.pdf");
         job.CurrentStep.ShouldBeNull();
         job.Error.ShouldBeNull();
         job.StartedAt.ShouldNotBeNull();
@@ -273,7 +273,7 @@ public sealed class JobProcessingTests
 
         var job = await client.WaitFinishedAsync(id);
         job.Status.ShouldBe(JobStatus.Succeeded, job.Error?.Message);
-        job.FileName!.ShouldStartWith("cv-fabrikam-");
+        job.FileName.ShouldBe("Oleg_Shmatkov_CV.pdf");
         job.ReviewUrl.ShouldBeNull();
         job.Steps.ShouldAllBe(s => s.Status == JobStepStatus.Succeeded);
         job.Steps.Single(s => s.Name == "review").Message.ShouldBe(JobsEndpoints.ApprovedWithEditsMessage);
