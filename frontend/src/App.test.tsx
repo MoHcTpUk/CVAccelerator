@@ -59,7 +59,7 @@ async function fillForm() {
   await userEvent.paste(validCvText)
 }
 
-const adaptButton = () => screen.getByRole('button', { name: /Адаптировать/ })
+const adaptButton = () => screen.getByRole('button', { name: /Адаптировать|Сгенерировать/ })
 const tab = (name: RegExp) => screen.getByRole('tab', { name })
 
 describe('App', () => {
@@ -375,7 +375,7 @@ describe('App', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'История' }))
     expect(await screen.findByRole('heading', { name: 'История подач' })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /Адаптировать/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Адаптировать|Сгенерировать/ })).not.toBeInTheDocument()
     expect(localStorage.getItem('cvacc.view')).toBe('history')
 
     await userEvent.click(screen.getByRole('button', { name: 'Адаптация' }))

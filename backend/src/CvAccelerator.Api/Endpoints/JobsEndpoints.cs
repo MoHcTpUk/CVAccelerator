@@ -53,9 +53,6 @@ public static class JobsEndpoints
         TimeProvider timeProvider,
         CancellationToken ct)
     {
-        if (string.IsNullOrWhiteSpace(body.VacancyText))
-            throw new BadRequestException("Текст вакансии пуст");
-
         var agentId = body.AgentId ?? "";
         var modelId = body.ModelId ?? "";
         if (!catalog.TryResolve(agentId, modelId, out _))
@@ -71,7 +68,9 @@ public static class JobsEndpoints
 
         var id = JobId.New();
         var review = body.Review ?? false;
-        var request = new AdaptationRequest(body.VacancyText, baseCv, agentId, modelId, review, companyName, vacancyUrl);
+        // Without a vacancy text the base CV is used as is: the "adapt" step does not call the LLM.
+        var vacancyText = string.IsNullOrWhiteSpace(body.VacancyText) ? "" : body.VacancyText;
+        var request = new AdaptationRequest(vacancyText, baseCv, agentId, modelId, review, companyName, vacancyUrl);
         // Without a review the "review" step passes instantly: it is not shown.
         var stepNames = review
             ? pipeline.StepNames

@@ -1,4 +1,4 @@
-import { canAdapt, type AdaptConditions } from '../lib/adaptConditions'
+import { canAdapt, hasVacancy, type AdaptConditions } from '../lib/adaptConditions'
 
 interface Props extends AdaptConditions {
   onClick: () => void
@@ -6,9 +6,10 @@ interface Props extends AdaptConditions {
 
 export function AdaptButton({ onClick, ...conditions }: Props) {
   const busy = conditions.submitting || conditions.jobStatus === 'Queued' || conditions.jobStatus === 'Running'
+  const label = hasVacancy(conditions) ? 'Адаптировать' : 'Сгенерировать без адаптации'
   return (
     <button type="button" className="button primary" disabled={!canAdapt(conditions)} onClick={onClick}>
-      {busy ? 'Адаптировать…' : 'Адаптировать'}
+      {busy ? `${label}…` : label}
     </button>
   )
 }

@@ -8,7 +8,10 @@ using Microsoft.Extensions.Logging;
 
 namespace CvAccelerator.Adaptation;
 
-/// <summary>Adapts the base CV to the vacancy with an LLM agent. The answer is parsed once, without retries.</summary>
+/// <summary>
+/// Adapts the base CV to the vacancy with an LLM agent. The answer is parsed once, without retries.
+/// Without a vacancy text the base CV goes to the next steps unchanged and the LLM is not called.
+/// </summary>
 public sealed partial class CvAdaptationStep(
     PromptBuilder promptBuilder,
     IAgentCatalog agentCatalog,
@@ -26,6 +29,8 @@ public sealed partial class CvAdaptationStep(
     /// <summary>How much of an unparsable answer goes to <see cref="PipelineException.Details"/>.</summary>
     public const int MaxDetailsLength = 4000;
 
+    public const string NoVacancyMessage = "Вакансия не указана: CV без адаптации";
+
     private static readonly UTF8Encoding Utf8NoBom = new(encoderShouldEmitUTF8Identifier: false);
 
     public string Name => StepName;
@@ -39,6 +44,14 @@ public sealed partial class CvAdaptationStep(
         ArgumentNullException.ThrowIfNull(context);
 
         var request = context.Request;
+        if (string.IsNullOrWhiteSpace(request.VacancyText))
+        {
+            LogNoVacancy();
+            context.Artifacts.Set(ArtifactKeys.AdaptedCv, request.BaseCv);
+            context.Progress.Report(new StepProgress(StepName, StepState.Running, NoVacancyMessage));
+            return;
+        }
+
         var prompt = promptBuilder.Build(request);
         LogPromptBuilt(prompt.Version, request.AgentId, request.ModelId);
 
@@ -126,6 +139,9 @@ public sealed partial class CvAdaptationStep(
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Prompt {PromptVersion} built for agent {AgentId}, model {ModelId}")]
     private partial void LogPromptBuilt(string promptVersion, string agentId, string modelId);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "No vacancy text: the base CV is used without adaptation")]
+    private partial void LogNoVacancy();
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Adapted CV parsed: {AnswerChars} chars, {WorkCount} work item(s), {KeywordCount} ATS keyword(s)")]
     private partial void LogAdapted(int answerChars, int workCount, int keywordCount);

@@ -14,7 +14,10 @@ export function VacancyInput({ value, onChange }: Props) {
         placeholder="Вставьте описание вакансии"
         onChange={e => onChange(e.target.value)}
       />
-      <div className="hint">Символов: {value.length}</div>
+      <div className="hint">
+        Символов: {value.length}
+        {value.trim() === '' && ' · без вакансии PDF соберётся из базового CV без адаптации'}
+      </div>
     </div>
   )
 }

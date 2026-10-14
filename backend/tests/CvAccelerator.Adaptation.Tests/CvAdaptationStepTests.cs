@@ -1,6 +1,7 @@
 using CvAccelerator.Adaptation.Llm;
 using CvAccelerator.Adaptation.Prompts;
 using CvAccelerator.Core.Cv;
+using CvAccelerator.Core.Jobs;
 using CvAccelerator.Core.Pipeline;
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -39,6 +40,28 @@ public sealed class CvAdaptationStepTests : IDisposable
         var cv = context.Artifacts.Get(ArtifactKeys.AdaptedCv);
         cv.Basics!.Summary.ShouldBe("Senior .NET Engineer with Kafka.");
         cv.Meta!.TargetCompany.ShouldBe("Northwind Health");
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("  \n\t ")]
+    public async Task Execute_WithoutVacancy_PassesBaseCvWithoutCallingLlm(string vacancy)
+    {
+        var llm = new FakeLlmClient(_ => AdaptedJson);
+        var progress = new RecordingProgress<StepProgress>();
+        var context = new PipelineContext
+        {
+            JobId = JobId.New(),
+            Request = TestData.Request() with { VacancyText = vacancy },
+            WorkDir = _workDir.Directory,
+            Progress = progress,
+        };
+
+        await CreateStep(llm).ExecuteAsync(context, TestContext.Current.CancellationToken);
+
+        llm.Requests.ShouldBeEmpty();
+        context.Artifacts.Get(ArtifactKeys.AdaptedCv).ShouldBe(TestData.BaseCv);
+        progress.Values.ShouldContain(p => p.Message == CvAdaptationStep.NoVacancyMessage);
     }
 
     [Fact]

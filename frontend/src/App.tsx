@@ -106,8 +106,8 @@ export default function App() {
     submitting: createJob.isPending,
     jobStatus: current?.status ?? null,
   }
-  const inputReady =
-    vacancyText.trim() !== '' && cv.status === 'valid' && !!selection.agentId && !!selection.modelId
+  // The vacancy is optional: without it the base CV is exported as is.
+  const inputReady = cv.status === 'valid' && !!selection.agentId && !!selection.modelId
 
   const steps = current?.steps ?? plannedSteps(review)
   const tabs: PipelineTab[] = [

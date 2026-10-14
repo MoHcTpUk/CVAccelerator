@@ -94,11 +94,11 @@ public sealed class CreateJobValidationTests : IAsyncLifetime
     [Theory]
     [InlineData("")]
     [InlineData("  \n\t ")]
-    public async Task EmptyVacancy_Returns400(string vacancy)
+    public async Task EmptyVacancy_IsAccepted(string vacancy)
     {
-        var problem = await PostExpecting400(TestData.Body(vacancy: vacancy));
+        var response = await _client.PostAsJsonAsync("/api/jobs", TestData.Body(vacancy: vacancy), Ct);
 
-        problem.Detail.ShouldBe("Текст вакансии пуст");
+        response.StatusCode.ShouldBe(HttpStatusCode.Accepted);
     }
 
     [Fact]

@@ -9,10 +9,14 @@ export interface AdaptConditions {
   jobStatus: JobStatus | null
 }
 
-/** «Адаптировать» is enabled only when everything is filled in and no job is in flight. */
+/** Без текста вакансии кнопка собирает PDF из базового CV без адаптации. */
+export function hasVacancy(c: Pick<AdaptConditions, 'vacancyText'>): boolean {
+  return c.vacancyText.trim() !== ''
+}
+
+/** The start button is enabled when the CV, agent and model are set and no job is in flight; the vacancy is optional. */
 export function canAdapt(c: AdaptConditions): boolean {
   return (
-    c.vacancyText.trim() !== '' &&
     c.cvValid &&
     !!c.agentId &&
     !!c.modelId &&
