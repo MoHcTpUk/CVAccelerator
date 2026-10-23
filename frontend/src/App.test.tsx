@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
 import type { JobDto } from './api/types'
-import { agents, callsTo, jsonResponse, makeJob, mockFetch, problemResponse, renderWithClient, validCvText } from './test/utils'
+import { agents, callsTo, jsonResponse, makeApplication, makeJob, mockFetch, problemResponse, renderWithClient, validCvText } from './test/utils'
 
 const healthy = { status: 'Healthy', checks: [{ name: 'orca', status: 'Healthy', description: 'Orca 1.4.221', durationMs: 5 }] }
 
@@ -37,12 +37,13 @@ const succeeded = makeJob({
   fileName: 'cv-northwind-health-2026-10-12.pdf',
 })
 
-/** Serves agents and health; GET of the job walks through `sequence`, then repeats the last state. */
+/** Serves agents, health and an empty history; GET of the job walks through `sequence`, then repeats the last state. */
 function serveBackend(sequence: JobDto[], post?: () => Response) {
   let polls = 0
   return mockFetch((method, url) => {
     if (url === '/health') return jsonResponse(healthy)
     if (url === '/api/agents') return jsonResponse(agents)
+    if (method === 'GET' && url === '/api/applications') return jsonResponse([])
     if (method === 'POST' && url === '/api/jobs') return post ? post() : jsonResponse({ jobId: 'job1' }, 202)
     if (method === 'GET' && url === '/api/jobs/job1') return jsonResponse(sequence[Math.min(polls++, sequence.length - 1)])
     if (method === 'GET' && url === '/api/jobs/job1/pdf') {
@@ -335,6 +336,7 @@ describe('App', () => {
 
   it('sends company and link, then records the ready CV with «Отправлено»', async () => {
     let job = makeJob({ ...succeeded, companyName: 'Northwind Health', vacancyUrl: 'https://northwind.example/jobs/42' })
+    const history = [makeApplication(7, 'Northwind Health', null, { jobId: 'job1' }), makeApplication(3, 'Northwind Health Labs')]
     const fetchMock = mockFetch((method, url) => {
       if (url === '/health') return jsonResponse(healthy)
       if (url === '/api/agents') return jsonResponse(agents)
@@ -345,6 +347,7 @@ describe('App', () => {
         job = { ...job, applicationId: 7 }
         return jsonResponse({ id: 7 }, 201)
       }
+      if (method === 'GET' && url === '/api/applications') return jsonResponse(job.applicationId ? history : [])
       throw new Error(`Unexpected request ${method} ${url}`)
     })
     renderWithClient(<App />)
@@ -367,6 +370,9 @@ describe('App', () => {
     expect(await screen.findByRole('button', { name: 'Отправлено ✓' })).toBeDisabled()
     const [, post] = callsTo(fetchMock, 'POST', '/api/applications')[0]
     expect(JSON.parse(post!.body as string)).toEqual({ jobId: 'job1' })
+    // Back on the input the history is reloaded; the application just recorded is not reported as sent before.
+    await userEvent.click(tab(/Исходные данные/))
+    expect(await screen.findByRole('status')).toHaveTextContent(/^Уже отправляли: «Northwind Health Labs» — /)
   })
 
   it('switches to the history and back', async () => {
@@ -385,6 +391,26 @@ describe('App', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Адаптация' }))
     expect(adaptButton()).toBeInTheDocument()
+  })
+
+  it('opens an application from the «Уже отправляли» notice in the history, highlighted', async () => {
+    mockFetch((method, url) => {
+      if (url === '/health') return jsonResponse(healthy)
+      if (url === '/api/agents') return jsonResponse(agents)
+      if (method === 'GET' && url === '/api/applications') return jsonResponse([makeApplication(5, 'Northwind Health')])
+      throw new Error(`Unexpected request ${method} ${url}`)
+    })
+    renderWithClient(<App />)
+
+    await userEvent.type(screen.getByLabelText('Компания'), 'northwind')
+    await userEvent.click(await screen.findByRole('button', { name: /^«Northwind Health» — / }))
+    expect(await screen.findByRole('heading', { name: 'История подач' })).toBeInTheDocument()
+    expect(screen.getByText('Northwind Health').closest('tr')).toHaveClass('history-highlight')
+
+    // The «История» switch opens the history without a highlight.
+    await userEvent.click(screen.getByRole('button', { name: 'Адаптация' }))
+    await userEvent.click(screen.getByRole('button', { name: 'История' }))
+    expect((await screen.findByText('Northwind Health')).closest('tr')).not.toHaveClass('history-highlight')
   })
 
   it('restores the last valid CV from localStorage', async () => {

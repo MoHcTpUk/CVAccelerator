@@ -4,8 +4,9 @@ import type { ApplicationDto, UpdateApplicationRequest } from '../api/types'
 
 const APPLICATIONS_KEY = ['applications']
 
-export function useApplications() {
-  return useQuery({ queryKey: APPLICATIONS_KEY, queryFn: ({ signal }) => listApplications(signal) })
+/** The whole history; loaded only when `enabled`. */
+export function useApplications(enabled = true) {
+  return useQuery({ queryKey: APPLICATIONS_KEY, queryFn: ({ signal }) => listApplications(signal), enabled })
 }
 
 /** Vacancy text and the rest of one application; loaded only when `enabled`. */

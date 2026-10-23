@@ -16,11 +16,16 @@ import {
 import { vacancyLinkHref } from '../lib/vacancyUrl'
 import { ErrorPanel } from './ErrorPanel'
 
+interface Props {
+  /** An application to scroll to and highlight for a moment, e.g. one picked in the «Уже отправляли» notice. */
+  highlightId?: number | null
+}
+
 /**
  * History of sent CVs: favorites first, then newest first, with the PDF, the CV JSON and the vacancy text of each.
  * Each application can carry a comment and a color mark, and can be marked as answered («Ответили») or rejected («Отказано»).
  */
-export function ApplicationsHistory() {
+export function ApplicationsHistory({ highlightId = null }: Props) {
   const applications = useApplications()
   const remove = useDeleteApplication()
   const update = useUpdateApplication()
@@ -28,6 +33,8 @@ export function ApplicationsHistory() {
   const [outcome, setOutcome] = useState<ApplicationOutcome>('all')
   const [expanded, setExpanded] = useState<number | null>(null)
   const [editing, setEditing] = useState<number | null>(null)
+  // Shown once: the highlight ends with its animation and does not come back when the row is shown again.
+  const [highlighted, setHighlighted] = useState(highlightId)
 
   const all = applications.data ?? []
   const shown = sortApplications(filterByOutcome(filterApplications(all, query), outcome))
@@ -94,6 +101,8 @@ export function ApplicationsHistory() {
                   onUpdate={changes => update.mutate({ id: a.id, changes })}
                   onDelete={() => confirmDelete(a)}
                   deleting={remove.isPending && remove.variables === a.id}
+                  highlighted={highlighted === a.id}
+                  onHighlightEnd={() => setHighlighted(null)}
                 />
               ))}
             </tbody>
@@ -150,21 +159,40 @@ interface RowProps {
   expanded: boolean
   editing: boolean
   deleting: boolean
+  highlighted: boolean
   onToggle: () => void
   onEdit: () => void
   onUpdate: (changes: UpdateApplicationRequest) => void
   onDelete: () => void
+  onHighlightEnd: () => void
 }
 
-function HistoryRow({ application: a, expanded, editing, deleting, onToggle, onEdit, onUpdate, onDelete }: RowProps) {
+function HistoryRow({
+  application: a,
+  expanded,
+  editing,
+  deleting,
+  highlighted,
+  onToggle,
+  onEdit,
+  onUpdate,
+  onDelete,
+  onHighlightEnd,
+}: RowProps) {
   const details = useApplication(a.id, expanded)
+  const rowRef = useRef<HTMLTableRowElement>(null)
+  useEffect(() => {
+    if (highlighted) rowRef.current?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+  }, [highlighted])
   return (
     <>
       <tr
+        ref={rowRef}
         className={['history-row', a.color && `history-color-${a.color}`,
-          a.isAnswered && 'history-answered', a.isRejected && 'history-rejected']
+          a.isAnswered && 'history-answered', a.isRejected && 'history-rejected', highlighted && 'history-highlight']
           .filter(Boolean)
           .join(' ')}
+        onAnimationEnd={e => highlighted && e.animationName === 'history-highlight' && onHighlightEnd()}
       >
         <td>
           <button

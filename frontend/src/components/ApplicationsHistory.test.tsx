@@ -1,38 +1,10 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ApplicationDto } from '../api/types'
-import { callsTo, jsonResponse, mockFetch, renderWithClient } from '../test/utils'
+import { callsTo, jsonResponse, makeApplication as application, mockFetch, renderWithClient } from '../test/utils'
 import { applicationStats, filterApplications, sortApplications } from '../lib/applications'
 import { ApplicationsHistory } from './ApplicationsHistory'
-
-function application(
-  id: number,
-  companyName: string | null,
-  vacancyUrl: string | null = null,
-  extra: Partial<ApplicationDto> = {},
-): ApplicationDto {
-  return {
-    id,
-    jobId: `job${id}`,
-    companyName,
-    vacancyUrl,
-    agentId: 'claude-code',
-    modelId: 'claude-sonnet-5-5',
-    adaptedAt: '2026-10-12T10:00:00Z',
-    submittedAt: '2026-10-12T10:05:00Z',
-    pdfFileName: `cv-${id}.pdf`,
-    pdfUrl: `/api/applications/${id}/pdf`,
-    cvUrl: `/api/applications/${id}/cv`,
-    vacancyText: null,
-    comment: null,
-    color: null,
-    isFavorite: false,
-    isRejected: false,
-    isAnswered: false,
-    ...extra,
-  }
-}
 
 const items = [
   application(3, 'Яндекс', 'https://yandex.example/jobs/1'),
@@ -146,6 +118,21 @@ describe('ApplicationsHistory', () => {
     const yandex = screen.getByText('Яндекс').closest('tr')!
     await userEvent.click(within(yandex).getByRole('button', { name: 'Вакансия' }))
     expect(await screen.findByText('Senior .NET')).toBeInTheDocument()
+  })
+
+  it('scrolls to the highlighted application and lights it up once', async () => {
+    mockFetch(() => jsonResponse(items))
+    const scroll = vi.spyOn(Element.prototype, 'scrollIntoView')
+    renderWithClient(<ApplicationsHistory highlightId={2} />)
+
+    const row = (await screen.findByText('Contoso')).closest('tr')!
+    expect(row).toHaveClass('history-highlight')
+    expect(screen.getByText('Яндекс').closest('tr')).not.toHaveClass('history-highlight')
+    expect(scroll).toHaveBeenCalledOnce()
+    expect(scroll.mock.contexts[0]).toBe(row)
+
+    fireEvent.animationEnd(within(row).getAllByRole('cell')[1], { animationName: 'history-highlight' })
+    expect(row).not.toHaveClass('history-highlight')
   })
 
   it('deletes an application after confirmation', async () => {

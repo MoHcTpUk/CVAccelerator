@@ -8,10 +8,35 @@ export function formatDate(iso: string): string {
   return Number.isNaN(date.getTime()) ? iso : dateFormat.format(date)
 }
 
+/** A company name for case-insensitive comparison (also for Cyrillic names). */
+function companyKey(name: string | null): string {
+  return (name ?? '').trim().toLocaleLowerCase('ru-RU')
+}
+
 /** Case-insensitive company search (also for Cyrillic names); an empty query matches everything. */
 export function filterApplications(items: ApplicationDto[], query: string): ApplicationDto[] {
-  const q = query.trim().toLocaleLowerCase('ru-RU')
-  return q === '' ? items : items.filter(a => (a.companyName ?? '').toLocaleLowerCase('ru-RU').includes(q))
+  const q = companyKey(query)
+  return q === '' ? items : items.filter(a => companyKey(a.companyName).includes(q))
+}
+
+/** Shorter names would match almost every company. */
+export const MIN_COMPANY_MATCH_LENGTH = 2
+
+/**
+ * Applications to the same company, newest first: one name contains the other, case-insensitively, so both
+ * «Янд» and «ООО Яндекс» find «Яндекс». Names shorter than {@link MIN_COMPANY_MATCH_LENGTH} match nothing.
+ * The application of `currentJobId` is left out: sending the current CV is not a repeat.
+ */
+export function sentBefore(items: ApplicationDto[], companyName: string, currentJobId: string | null): ApplicationDto[] {
+  const typed = companyKey(companyName)
+  if (typed.length < MIN_COMPANY_MATCH_LENGTH) return []
+  return items
+    .filter(a => {
+      const sent = companyKey(a.companyName)
+      return sent.length >= MIN_COMPANY_MATCH_LENGTH && (sent.includes(typed) || typed.includes(sent))
+    })
+    .filter(a => a.jobId !== currentJobId)
+    .sort((a, b) => Date.parse(b.submittedAt) - Date.parse(a.submittedAt))
 }
 
 /** Favorites first; otherwise the server's order (newest first) is kept. */

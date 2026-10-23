@@ -2,7 +2,7 @@ import type { ReactElement } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render } from '@testing-library/react'
 import { vi } from 'vitest'
-import type { AgentDto, JobDto } from '../api/types'
+import type { AgentDto, ApplicationDto, JobDto } from '../api/types'
 
 export function renderWithClient(ui: ReactElement) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } } })
@@ -63,5 +63,33 @@ export function makeJob(overrides: Partial<JobDto> = {}): JobDto {
     reviewUrl: null,
     applicationId: null,
     ...overrides,
+  }
+}
+
+export function makeApplication(
+  id: number,
+  companyName: string | null,
+  vacancyUrl: string | null = null,
+  extra: Partial<ApplicationDto> = {},
+): ApplicationDto {
+  return {
+    id,
+    jobId: `job${id}`,
+    companyName,
+    vacancyUrl,
+    agentId: 'claude-code',
+    modelId: 'claude-sonnet-5-5',
+    adaptedAt: '2026-10-12T10:00:00Z',
+    submittedAt: '2026-10-12T10:05:00Z',
+    pdfFileName: `cv-${id}.pdf`,
+    pdfUrl: `/api/applications/${id}/pdf`,
+    cvUrl: `/api/applications/${id}/cv`,
+    vacancyText: null,
+    comment: null,
+    color: null,
+    isFavorite: false,
+    isRejected: false,
+    isAnswered: false,
+    ...extra,
   }
 }

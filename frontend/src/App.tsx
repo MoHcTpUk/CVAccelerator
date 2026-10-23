@@ -40,6 +40,12 @@ const VIEW_STORAGE_KEY = 'cvacc.view'
 export default function App() {
   const [view, setView] = useLocalStorage(VIEW_STORAGE_KEY)
   const showHistory = view === 'history'
+  // An application picked in the «Уже отправляли» notice; the history scrolls to it and highlights it.
+  const [highlightedApplication, setHighlightedApplication] = useState<number | null>(null)
+  const openHistory = (applicationId: number | null) => {
+    setHighlightedApplication(applicationId)
+    setView('history')
+  }
   const [vacancyText, setVacancyText] = useState('')
   const [companyName, setCompanyName] = useState('')
   const [vacancyUrl, setVacancyUrl] = useState('')
@@ -174,8 +180,10 @@ export default function App() {
         <VacancyMetaInput
           companyName={companyName}
           vacancyUrl={vacancyUrl}
+          jobId={current?.id ?? null}
           onCompanyNameChange={setCompanyName}
           onVacancyUrlChange={setVacancyUrl}
+          onOpenApplication={openHistory}
         />
         <VacancyInput value={vacancyText} onChange={setVacancyText} />
         <BaseCvInput value={cvText} onChange={text => setCvText(text)} />
@@ -233,7 +241,7 @@ export default function App() {
           <button type="button" aria-pressed={!showHistory} onClick={() => setView(null)}>
             Адаптация
           </button>
-          <button type="button" aria-pressed={showHistory} onClick={() => setView('history')}>
+          <button type="button" aria-pressed={showHistory} onClick={() => openHistory(null)}>
             История
           </button>
         </nav>
@@ -241,7 +249,7 @@ export default function App() {
       <HealthBanner />
       {showHistory ? (
         <main className="history">
-          <ApplicationsHistory />
+          <ApplicationsHistory highlightId={highlightedApplication} />
         </main>
       ) : (
         <>
