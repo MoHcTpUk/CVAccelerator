@@ -156,17 +156,16 @@ dotnet run scripts/render-cv.cs -- my-cv.json --template default --out out/my --
 
 ## Проверки
 
+**Проект — прототип: автотестов нет, и писать их не нужно.** Изменения проверяются сборкой, линтером и ручным
+прогоном приложения:
+
 ```bash
 dotnet build backend/CvAccelerator.slnx                       # 0 warnings (TreatWarningsAsErrors)
-dotnet test --solution backend/CvAccelerator.slnx             # unit + интеграционные (Tectonic), live пропускаются
-CVACC_ORCA_LIVE=1 dotnet test --project backend/tests/CvAccelerator.Llm.Orca.Tests \
-  -- --filter-trait "Category=Live"                           # живой воркер Orca (~2 мин на haiku)
-(cd frontend && npm ci && npm run lint && npm test && npm run build)
+(cd frontend && npm ci && npm run lint && npm run build)
 scripts/smoke-api.sh [--model claude-sonnet-5-5]              # сквозной прогон против запущенного API, PDF → out/
 dotnet run scripts/check-pdf.cs -- out/<файл>.pdf --expect-pages 1 --expect-a4 --contains "Kafka"
 ```
 
-`dotnet test` принимает решение только через `--solution`/`--project` (Microsoft.Testing.Platform, см. `global.json`).
 Протокол Orca после обновления Orca проверяется `scripts/orca-spike.sh` ([docs/orca-integration.md](docs/orca-integration.md)).
 
 ## Устранение неполадок
@@ -203,7 +202,7 @@ Dockerfile в этой итерации не пишется; код к нему 
 
 ```
 backend/                     .NET 10: CvAccelerator.slnx, src/ (Api, Core, Adaptation, Llm.Orca,
-                             Rendering.Latex, Export.Pdf, Infrastructure), tests/
+                             Rendering.Latex, Export.Pdf, Infrastructure)
 frontend/                    Vite + React + TypeScript (сборка → backend/src/CvAccelerator.Api/wwwroot)
 templates/latex/default/     LaTeX-шаблон CV: cv.tex.scriban + resume.cls (README внутри)
 samples/                     base-cv.json, vacancy-example.txt

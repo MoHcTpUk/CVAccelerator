@@ -9,8 +9,4 @@
     <ProjectReference Include="..\CvAccelerator.Adaptation\CvAccelerator.Adaptation.csproj" />
   </ItemGroup>
 
-  <ItemGroup>
-    <InternalsVisibleTo Include="CvAccelerator.Llm.Orca.Tests" />
-  </ItemGroup>
-
 </Project>

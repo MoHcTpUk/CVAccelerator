@@ -122,7 +122,7 @@ export function CvDiffEditor({ original, initialValue, mode, onChange }: Props) 
           ↓ Следующее изменение
         </button>
       </div>
-      <div ref={parentRef} className={`diff-host diff-${mode}`} data-testid="cv-diff-editor" />
+      <div ref={parentRef} className={`diff-host diff-${mode}`} />
     </div>
   )
 }

@@ -9,8 +9,4 @@
     <EmbeddedResource Include="Prompts\adapt-cv.md" LogicalName="CvAccelerator.Adaptation.Prompts.adapt-cv.md" />
   </ItemGroup>
 
-  <ItemGroup>
-    <InternalsVisibleTo Include="CvAccelerator.Adaptation.Tests" />
-  </ItemGroup>
-
 </Project>

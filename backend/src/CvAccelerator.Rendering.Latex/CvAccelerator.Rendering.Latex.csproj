@@ -8,13 +8,9 @@
     <ProjectReference Include="..\CvAccelerator.Core\CvAccelerator.Core.csproj" />
   </ItemGroup>
 
-  <!-- LaTeX templates are copied to the output of every consumer (Api, tests). -->
+  <!-- LaTeX templates are copied to the output of every consumer (Api). -->
   <ItemGroup>
     <Content Include="..\..\..\templates\latex\**\*" LinkBase="templates\latex" CopyToOutputDirectory="PreserveNewest" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <InternalsVisibleTo Include="CvAccelerator.Rendering.Latex.Tests" />
   </ItemGroup>
 
 </Project>

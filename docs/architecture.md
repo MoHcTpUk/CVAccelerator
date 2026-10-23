@@ -35,27 +35,25 @@ LaTeX живёт только во временной папке задачи и
 
 ```
 CVAccelerator/
-├─ global.json                           # SDK 10.0.100, test runner = Microsoft.Testing.Platform
+├─ global.json                           # SDK 10.0.100
 ├─ backend/
 │  ├─ CvAccelerator.slnx, Directory.Build.props (net10.0, nullable, TreatWarningsAsErrors),
 │  │  Directory.Packages.props (Central Package Management)
-│  ├─ src/
-│  │  ├─ CvAccelerator.Api/              # Composition root: Program.cs (Minimal API, DI, Serilog, ProblemDetails,
-│  │  │                                  #   health checks, SPA из wwwroot), Endpoints/, Contracts/, Errors/, Health/,
-│  │  │                                  #   Logging/, appsettings*.json, wwwroot/ (сборка frontend, не в git)
-│  │  ├─ CvAccelerator.Core/             # Модель CV (Cv/), пайплайн (Pipeline/), задачи (Jobs/), абстракции процессов,
-│  │  │                                  #   рабочих папок, рендеринга, промптов (Processes/, Workspaces/, Rendering/,
-│  │  │                                  #   Prompts/), PathResolver
-│  │  ├─ CvAccelerator.Adaptation/       # Шаги adapt, copy-base-cv и review, Prompts/ (adapt-cv.md, PromptLibrary),
-│  │  │                                  #   ILlmClient, каталог агентов
-│  │  ├─ CvAccelerator.Llm.Orca/         # OrcaLlmClient, OrcaCli, OrcaHealthCheck
-│  │  ├─ CvAccelerator.Rendering.Latex/  # Шаг render-latex: Scriban, LatexEscaper, CvTemplateModelBuilder
-│  │  ├─ CvAccelerator.Export.Pdf/       # Шаг export-pdf: TectonicCompiler, OnePageFitter, стратегии, health, warm-up
-│  │  └─ CvAccelerator.Infrastructure/   # CliWrapProcessRunner, рабочие папки, InMemoryJobStore, очередь, JobProcessor,
-│  │                                     #   SqliteApplicationStore, FilePromptStore
-│  └─ tests/                             # xUnit v3 + Shouldly, фейки вручную: по проекту на подсистему,
-│                                        #   Architecture.Tests (правила зависимостей), Api.Tests (WebApplicationFactory)
-├─ frontend/                             # Vite + React 19 + TypeScript, TanStack Query, Vitest, oxlint
+│  └─ src/
+│     ├─ CvAccelerator.Api/              # Composition root: Program.cs (Minimal API, DI, Serilog, ProblemDetails,
+│     │                                  #   health checks, SPA из wwwroot), Endpoints/, Contracts/, Errors/, Health/,
+│     │                                  #   Logging/, appsettings*.json, wwwroot/ (сборка frontend, не в git)
+│     ├─ CvAccelerator.Core/             # Модель CV (Cv/), пайплайн (Pipeline/), задачи (Jobs/), абстракции процессов,
+│     │                                  #   рабочих папок, рендеринга, промптов (Processes/, Workspaces/, Rendering/,
+│     │                                  #   Prompts/), PathResolver
+│     ├─ CvAccelerator.Adaptation/       # Шаги adapt, copy-base-cv и review, Prompts/ (adapt-cv.md, PromptLibrary),
+│     │                                  #   ILlmClient, каталог агентов
+│     ├─ CvAccelerator.Llm.Orca/         # OrcaLlmClient, OrcaCli, OrcaHealthCheck
+│     ├─ CvAccelerator.Rendering.Latex/  # Шаг render-latex: Scriban, LatexEscaper, CvTemplateModelBuilder
+│     ├─ CvAccelerator.Export.Pdf/       # Шаг export-pdf: TectonicCompiler, OnePageFitter, стратегии, health, warm-up
+│     └─ CvAccelerator.Infrastructure/   # CliWrapProcessRunner, рабочие папки, InMemoryJobStore, очередь, JobProcessor,
+│                                        #   SqliteApplicationStore, FilePromptStore
+├─ frontend/                             # Vite + React 19 + TypeScript, TanStack Query, oxlint
 ├─ templates/latex/default/              # cv.tex.scriban + resume.cls + README.md (правила шаблона)
 ├─ samples/                              # base-cv.json, vacancy-example.txt
 ├─ scripts/                              # dev.sh, build.sh, smoke-api.sh, check-pdf.cs, orca-setup-workspace.sh, orca-spike.sh
@@ -63,7 +61,7 @@ CVAccelerator/
 └─ docs/                                 # architecture.md, orca-integration.md (+ orca-fixtures/), e2e-report.md (+ e2e/), plan/
 ```
 
-Правило зависимостей (проверяется `CvAccelerator.Architecture.Tests`): `Core` ни от чего не зависит (кроме
+Правило зависимостей: `Core` ни от чего не зависит (кроме
 `Microsoft.Extensions.*` абстракций и Options); подсистемы и `Infrastructure` зависят только от `Core`;
 исключение — `Llm.Orca` зависит ещё от `Adaptation`, потому что реализует `ILlmClient`. `Api` собирает всё вместе.
 Общие абстракции (`IProcessRunner`, `IWorkspaceFactory`, `IJobStore`, `IJobQueue`, `ILatexRenderer`, `LayoutOptions`,
@@ -101,7 +99,7 @@ public sealed class PipelineContext
   ```json
   "Pipeline": { "Steps": [ "adapt", "review", "render-latex", "export-pdf" ], "RequiredArtifacts": [ "pdf" ] }
   ```
-- Шаг `copy-base-cv` (без LLM) кладёт базовое CV как `adapted-cv` — офлайн-режим и тесты:
+- Шаг `copy-base-cv` (без LLM) кладёт базовое CV как `adapted-cv` — офлайн-режим:
   `Pipeline__Steps__0=copy-base-cv` (элементы массива переопределяются по индексу).
 - `PipelineRunner` выполняет шаги последовательно, публикует прогресс (`Started` → `Running` с сообщениями →
   `Succeeded`/`Failed` с `Elapsed`), логирует длительность в скоупе `JobId`. Повторов и обходных путей нет: исключение

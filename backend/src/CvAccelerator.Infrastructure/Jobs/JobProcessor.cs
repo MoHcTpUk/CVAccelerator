@@ -48,7 +48,7 @@ public sealed partial class JobProcessor(
         }
     }
 
-    /// <summary>Processes one job. Exposed for tests; never throws.</summary>
+    /// <summary>Processes one job; never throws.</summary>
     internal async ValueTask ProcessAsync(JobId id, CancellationToken ct)
     {
         using var scope = logger.BeginScope(new Dictionary<string, object> { ["JobId"] = id.ToString() });

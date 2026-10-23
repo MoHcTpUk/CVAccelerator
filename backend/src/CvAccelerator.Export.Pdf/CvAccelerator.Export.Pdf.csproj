@@ -10,8 +10,4 @@
     <ProjectReference Include="..\CvAccelerator.Core\CvAccelerator.Core.csproj" />
   </ItemGroup>
 
-  <ItemGroup>
-    <InternalsVisibleTo Include="CvAccelerator.Export.Pdf.Tests" />
-  </ItemGroup>
-
 </Project>
