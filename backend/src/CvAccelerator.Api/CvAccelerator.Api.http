@@ -124,3 +124,18 @@ Content-Type: application/json
 
 ### Delete it
 DELETE {{baseUrl}}/api/applications/{{application.response.body.id}}
+
+### Editable AI prompts: current text, default text, placeholders
+GET {{baseUrl}}/api/prompts
+
+### Save the user's text of a prompt (used by jobs started afterwards; the default text is the same as a reset).
+# Placeholders like OUTPUT_FILE in double braces are left out here: this file would expand them as its own variables.
+PUT {{baseUrl}}/api/prompts/adapt-cv
+Content-Type: application/json
+
+{
+  "text": "# Task: tailor the CV to the vacancy\n\nWrite the adapted CV to adapted-cv.json."
+}
+
+### Back to the built-in text
+POST {{baseUrl}}/api/prompts/adapt-cv/reset

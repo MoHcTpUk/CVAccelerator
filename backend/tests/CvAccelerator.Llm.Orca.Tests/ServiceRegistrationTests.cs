@@ -2,6 +2,7 @@ using CvAccelerator.Adaptation;
 using CvAccelerator.Adaptation.Llm;
 using CvAccelerator.Core.Pipeline;
 using CvAccelerator.Core.Processes;
+using CvAccelerator.Core.Prompts;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -104,8 +105,19 @@ public sealed class ServiceRegistrationTests
         var services = new ServiceCollection();
         services.AddSingleton(typeof(ILogger<>), typeof(NullLogger<>));
         services.AddSingleton<IProcessRunner>(new FakeOrca());
+        services.AddSingleton<IPromptStore, NoPromptStore>();
         services.AddCvAdaptation(configuration);
         services.AddOrcaLlmClient(configuration);
         return services.BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true, ValidateScopes = true });
+    }
+
+    /// <summary>The infrastructure's part of <c>AddCvAdaptation</c>'s dependencies: always the default prompts.</summary>
+    private sealed class NoPromptStore : IPromptStore
+    {
+        public Task<string?> GetAsync(string promptId, CancellationToken ct = default) => Task.FromResult<string?>(null);
+
+        public Task SaveAsync(string promptId, string text, CancellationToken ct = default) => throw new NotSupportedException();
+
+        public Task<bool> ResetAsync(string promptId, CancellationToken ct = default) => Task.FromResult(false);
     }
 }

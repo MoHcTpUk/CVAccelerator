@@ -10,7 +10,7 @@ using Microsoft.Extensions.Diagnostics.HealthChecks;
 namespace CvAccelerator.Api.Tests;
 
 /// <summary>
-/// Test host: a temporary workspace root and application database, no Tectonic warm-up, fake health checks and, optionally, a fake LLM.
+/// Test host: a temporary workspace root, application database and prompts folder, no Tectonic warm-up, fake health checks and, optionally, a fake LLM.
 /// Pipeline defaults to the configured "adapt, render-latex, export-pdf"; <see cref="LlmFree"/> swaps the first step.
 /// </summary>
 public sealed class ApiFactory : WebApplicationFactory<Program>
@@ -26,6 +26,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
         {
             ["Workspace:Root"] = _workspaceRoot.FullName,
             ["Applications:DatabasePath"] = Path.Combine(_dataRoot.FullName, "applications.db"),
+            ["Prompts:Directory"] = Path.Combine(_dataRoot.FullName, "prompts"),
             ["Latex:Tectonic:WarmUpOnStartup"] = "false",
             ["Serilog:MinimumLevel:Default"] = "Warning",
         };

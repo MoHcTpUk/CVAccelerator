@@ -2,6 +2,7 @@ using CvAccelerator.Adaptation.Agents;
 using CvAccelerator.Adaptation.Llm;
 using CvAccelerator.Adaptation.Prompts;
 using CvAccelerator.Core.Pipeline;
+using CvAccelerator.Core.Prompts;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -56,12 +57,13 @@ public sealed class AgentCatalogTests
     }
 
     [Fact]
-    public void AddCvAdaptation_RegistersStepsAndPromptBuilder()
+    public void AddCvAdaptation_RegistersStepsAndPrompts()
     {
         using var provider = BuildProvider(ValidAgent());
 
         provider.GetServices<IPipelineStep>().Select(s => s.Name).ShouldBe(["adapt", "copy-base-cv", "review"], ignoreOrder: true);
-        provider.GetRequiredService<PromptBuilder>().Version.ShouldBe("adapt-cv v4");
+        provider.GetRequiredService<PromptBuilder>().ShouldNotBeNull();
+        provider.GetRequiredService<PromptLibrary>().AdaptCv.DefaultVersion.ShouldBe("adapt-cv v4");
     }
 
     [Fact]
@@ -106,6 +108,7 @@ public sealed class AgentCatalogTests
         var services = new ServiceCollection();
         services.AddSingleton(typeof(ILogger<>), typeof(NullLogger<>));
         services.AddSingleton<ILlmClient>(new FakeLlmClient(_ => "{}"));
+        services.AddSingleton<IPromptStore>(new InMemoryPromptStore());
         services.AddCvAdaptation(new ConfigurationBuilder().Build());
         services.AddOptions();
         await using var provider = services.BuildServiceProvider();
@@ -129,6 +132,7 @@ public sealed class AgentCatalogTests
         var services = new ServiceCollection();
         services.AddSingleton(typeof(ILogger<>), typeof(NullLogger<>));
         services.AddSingleton<ILlmClient>(new FakeLlmClient(_ => "{}"));
+        services.AddSingleton<IPromptStore>(new InMemoryPromptStore());
         services.AddCvAdaptation(configuration);
         return services.BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true, ValidateScopes = true });
     }

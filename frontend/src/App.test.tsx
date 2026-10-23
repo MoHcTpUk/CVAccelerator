@@ -393,6 +393,33 @@ describe('App', () => {
     expect(adaptButton()).toBeInTheDocument()
   })
 
+  it('switches to the prompts and keeps an unsaved edit when switching away and back', async () => {
+    const prompt = {
+      id: 'adapt-cv', title: 'Адаптация CV под вакансию', description: 'Инструкции агенту.', text: 'Default',
+      defaultText: 'Default', isCustomized: false, version: 'adapt-cv v4', placeholders: [],
+    }
+    mockFetch((method, url) => {
+      if (url === '/health') return jsonResponse(healthy)
+      if (url === '/api/agents') return jsonResponse(agents)
+      if (method === 'GET' && url === '/api/prompts') return jsonResponse([prompt])
+      throw new Error(`Unexpected request ${method} ${url}`)
+    })
+    renderWithClient(<App />)
+
+    await userEvent.click(screen.getByRole('button', { name: 'Промпты' }))
+    expect(await screen.findByRole('heading', { name: 'Промпты для AI' })).toBeInTheDocument()
+    expect(localStorage.getItem('cvacc.view')).toBe('prompts')
+    expect(screen.queryByRole('button', { name: /Адаптировать|Сгенерировать/ })).not.toBeInTheDocument()
+    await userEvent.type(await screen.findByLabelText('Текст промпта'), ' edited')
+
+    await userEvent.click(screen.getByRole('button', { name: 'Адаптация' }))
+    expect(adaptButton()).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Промпты для AI' })).not.toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Промпты' }))
+    expect(screen.getByLabelText('Текст промпта')).toHaveValue('Default edited')
+  })
+
   it('opens an application from the «Уже отправляли» notice in the history, highlighted', async () => {
     mockFetch((method, url) => {
       if (url === '/health') return jsonResponse(healthy)

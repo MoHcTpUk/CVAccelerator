@@ -1,10 +1,12 @@
 using CvAccelerator.Core.Applications;
 using CvAccelerator.Core.Jobs;
 using CvAccelerator.Core.Processes;
+using CvAccelerator.Core.Prompts;
 using CvAccelerator.Core.Workspaces;
 using CvAccelerator.Infrastructure.Applications;
 using CvAccelerator.Infrastructure.Jobs;
 using CvAccelerator.Infrastructure.Processes;
+using CvAccelerator.Infrastructure.Prompts;
 using CvAccelerator.Infrastructure.Workspaces;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -26,6 +28,7 @@ public static class InfrastructureServiceCollectionExtensions
             .ValidateOnStart();
 
         services.Configure<ApplicationsOptions>(configuration.GetSection(ApplicationsOptions.SectionName));
+        services.Configure<PromptsOptions>(configuration.GetSection(PromptsOptions.SectionName));
 
         services.TryAddSingleton(TimeProvider.System);
         services.TryAddSingleton<IProcessRunner, CliWrapProcessRunner>();
@@ -38,6 +41,7 @@ public static class InfrastructureServiceCollectionExtensions
         services.TryAddSingleton<IJobCanceller>(sp => sp.GetRequiredService<RunningJobs>());
 
         services.TryAddSingleton<IApplicationStore, SqliteApplicationStore>();
+        services.TryAddSingleton<IPromptStore, FilePromptStore>();
 
         services.AddHostedService<ApplicationsDatabaseInitializer>();
         services.AddHostedService<WorkspaceJanitorService>();

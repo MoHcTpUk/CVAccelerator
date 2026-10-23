@@ -11,8 +11,9 @@ namespace CvAccelerator.Adaptation;
 public static class AdaptationServiceCollectionExtensions
 {
     /// <summary>
-    /// Registers the agent catalog (root array "Agents", validated on start), <see cref="PromptBuilder"/> and the
-    /// "adapt", "copy-base-cv" and "review" steps. <see cref="Llm.ILlmClient"/> is registered by its implementation.
+    /// Registers the agent catalog (root array "Agents", validated on start), <see cref="PromptLibrary"/>,
+    /// <see cref="PromptBuilder"/> and the "adapt", "copy-base-cv" and "review" steps. <see cref="Llm.ILlmClient"/> is
+    /// registered by its implementation, <see cref="Core.Prompts.IPromptStore"/> by the infrastructure.
     /// </summary>
     public static IServiceCollection AddCvAdaptation(this IServiceCollection services, IConfiguration configuration)
     {
@@ -25,6 +26,7 @@ public static class AdaptationServiceCollectionExtensions
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<AgentsOptions>, AgentsOptionsValidator>());
 
         services.TryAddSingleton<IAgentCatalog, AgentCatalog>();
+        services.TryAddSingleton<PromptLibrary>();
         services.TryAddSingleton<PromptBuilder>();
         services.AddSingleton<IPipelineStep, CvAdaptationStep>();
         services.AddSingleton<IPipelineStep, CopyBaseCvStep>();

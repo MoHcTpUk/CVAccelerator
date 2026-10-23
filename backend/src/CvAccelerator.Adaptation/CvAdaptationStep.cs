@@ -52,7 +52,7 @@ public sealed partial class CvAdaptationStep(
             return;
         }
 
-        var prompt = promptBuilder.Build(request);
+        var prompt = await promptBuilder.BuildAsync(request, cancellationToken).ConfigureAwait(false);
         LogPromptBuilt(prompt.Version, request.AgentId, request.ModelId);
 
         var directory = Directory.CreateDirectory(Path.Combine(context.WorkDir.FullName, DirectoryName));

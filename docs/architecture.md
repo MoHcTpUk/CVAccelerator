@@ -44,12 +44,15 @@ CVAccelerator/
 │  │  │                                  #   health checks, SPA из wwwroot), Endpoints/, Contracts/, Errors/, Health/,
 │  │  │                                  #   Logging/, appsettings*.json, wwwroot/ (сборка frontend, не в git)
 │  │  ├─ CvAccelerator.Core/             # Модель CV (Cv/), пайплайн (Pipeline/), задачи (Jobs/), абстракции процессов,
-│  │  │                                  #   рабочих папок, рендеринга (Processes/, Workspaces/, Rendering/), PathResolver
-│  │  ├─ CvAccelerator.Adaptation/       # Шаги adapt, copy-base-cv и review, Prompts/adapt-cv.md, ILlmClient, каталог агентов
+│  │  │                                  #   рабочих папок, рендеринга, промптов (Processes/, Workspaces/, Rendering/,
+│  │  │                                  #   Prompts/), PathResolver
+│  │  ├─ CvAccelerator.Adaptation/       # Шаги adapt, copy-base-cv и review, Prompts/ (adapt-cv.md, PromptLibrary),
+│  │  │                                  #   ILlmClient, каталог агентов
 │  │  ├─ CvAccelerator.Llm.Orca/         # OrcaLlmClient, OrcaCli, OrcaHealthCheck
 │  │  ├─ CvAccelerator.Rendering.Latex/  # Шаг render-latex: Scriban, LatexEscaper, CvTemplateModelBuilder
 │  │  ├─ CvAccelerator.Export.Pdf/       # Шаг export-pdf: TectonicCompiler, OnePageFitter, стратегии, health, warm-up
-│  │  └─ CvAccelerator.Infrastructure/   # CliWrapProcessRunner, рабочие папки, InMemoryJobStore, очередь, JobProcessor, SqliteApplicationStore
+│  │  └─ CvAccelerator.Infrastructure/   # CliWrapProcessRunner, рабочие папки, InMemoryJobStore, очередь, JobProcessor,
+│  │                                     #   SqliteApplicationStore, FilePromptStore
 │  └─ tests/                             # xUnit v3 + Shouldly, фейки вручную: по проекту на подсистему,
 │                                        #   Architecture.Tests (правила зависимостей), Api.Tests (WebApplicationFactory)
 ├─ frontend/                             # Vite + React 19 + TypeScript, TanStack Query, Vitest, oxlint
@@ -64,7 +67,7 @@ CVAccelerator/
 `Microsoft.Extensions.*` абстракций и Options); подсистемы и `Infrastructure` зависят только от `Core`;
 исключение — `Llm.Orca` зависит ещё от `Adaptation`, потому что реализует `ILlmClient`. `Api` собирает всё вместе.
 Общие абстракции (`IProcessRunner`, `IWorkspaceFactory`, `IJobStore`, `IJobQueue`, `ILatexRenderer`, `LayoutOptions`,
-`LatexDocument`) объявлены в `Core`, реализации — в `Infrastructure` и подсистемах. Подсистемы общаются только через
+`LatexDocument`, `IPromptStore`) объявлены в `Core`, реализации — в `Infrastructure` и подсистемах. Подсистемы общаются только через
 контекст пайплайна.
 
 ## 4. Пайплайн (ядро расширяемости)
@@ -131,8 +134,16 @@ public sealed class PipelineContext
   `Workspace:KeepWorkDirs=true`). Отчёт агента о сделанном (`LlmResponse.Summary`) шаг публикует как
   `StepProgress.Summary` → `JobStepSnapshot.Summary` → `steps[].summary` в API; в UI — блок «Что сделано» во вкладке
   шага (Markdown: списки, `**жирный**`, `` `код` ``; HTML не вставляется). Сбрасывается при повторном старте шага.
-- `PromptBuilder` — шаблон `Prompts/adapt-cv.md` (EmbeddedResource, версия в первой строке, сейчас **`adapt-cv v4`**,
-  логируется на каждую задачу) → `AdaptationPrompt(Text, Attachments, OutputFileName, SummaryFileName, Version)`.
+- `PromptLibrary` — редактируемые промпты (сейчас один, `adapt-cv`). Встроенный текст — шаблон
+  `Prompts/adapt-cv.md` (EmbeddedResource, версия в первой строке, сейчас **`adapt-cv v4`**), с названием, описанием и
+  плейсхолдерами (`{{VACANCY_FILE}}`, `{{BASE_CV_FILE}}`, `{{OUTPUT_FILE}}`, `{{SUMMARY_FILE}}` → имена файлов).
+  Текст, сохранённый пользователем в UI, лежит в `IPromptStore` (`FilePromptStore`: `Prompts:Directory/<id>.md`,
+  атомарная запись) и заменяет встроенный; его версия — `adapt-cv custom-<8 символов SHA-256 текста>`. Сохранение
+  встроенного текста (переводы строк приводятся к LF) равносильно сбросу — файл удаляется.
+- `PromptBuilder` — текущий текст промпта из `PromptLibrary` при каждом запуске шага: строка версии
+  `<!-- prompt: … -->` (логируется на каждую задачу) + текст с подставленными плейсхолдерами →
+  `AdaptationPrompt(Text, Attachments, OutputFileName, SummaryFileName, Version)`. Спецификация воркера
+  (`OrcaLlmClient.BuildSpec`) не редактируется.
 - `ILlmClient.CompleteAsync(LlmRequest, ct) → LlmResponse(Content, Summary?)`: `LlmRequest` — промпт, вложения
   (`vacancy.txt`, `base-cv.json`), имя выходного файла (`adapted-cv.json`), необязательный файл отчёта (`summary.md`), агент, модель, таймаут, `CorrelationId`, `IProgress<string>`.
   Реализация — `OrcaLlmClient`; папкой обмена управляет сам клиент. `Summary` — содержимое файла отчёта, а если агент
@@ -278,6 +289,10 @@ Modern эталона, плюс кириллица; Latin Modern кирилли�
 | GET   | `/api/applications/{id}/cv`  | Итоговое CV (JSON, attachment) |
 | PATCH | `/api/applications/{id}`| Пометки пользователя: тело `{ comment?, color?, isFavorite?, isRejected?, isAnswered? }` (`isRejected` — «Отказано», `isAnswered` — «Ответили») — отсутствующее поле не меняется, пустая строка очищает комментарий/цвет. `color` — `red`/`orange`/`yellow`/`green`/`blue`/`purple`, комментарий до 4000 символов (иначе `400`). `200` + `ApplicationDto` / `404` |
 | DELETE| `/api/applications/{id}`| `204` / `404` |
+| GET   | `/api/prompts`          | Редактируемые промпты: `PromptDto` (`id`, `title`, `description`, `text` — текущий, `defaultText`, `isCustomized`, `version`, `placeholders: [{ name, value, description }]`) |
+| GET   | `/api/prompts/{id}`     | Один промпт / `404` |
+| PUT   | `/api/prompts/{id}`     | Тело `{ text }` — сохранить свой текст (действует на задачи, запущенные после); пустой или длиннее 100 000 символов → `400`; текст, равный встроенному, — сброс. `200` + `PromptDto` / `404` |
+| POST  | `/api/prompts/{id}/reset` | Вернуть встроенный текст. `200` + `PromptDto` / `404` |
 | GET   | `/health`               | `{ status, checks: [{ name: orca/tectonic, status, description, durationMs }] }`; 503 при Unhealthy |
 
 - Задачи: `IJobQueue` (`ChannelJobQueue`, bounded `Channel<JobId>`, `Jobs:QueueCapacity`) + `JobProcessor :
@@ -289,6 +304,9 @@ Modern эталона, плюс кириллица; Latin Modern кирилли�
   ссылка — NULL, если не указаны; даты — ISO 8601 UTC текстом). Схема создаётся при старте
   (`ApplicationsDatabaseInitializer`), версия — `PRAGMA user_version` (сейчас 4: v2 добавила `comment`, `color`, `is_favorite`, v3 — `is_rejected`, v4 — `is_answered`). Итоговое CV задачи сохраняется
   в `IJobStore.SaveResultCvAsync` при успехе, чтобы попасть в историю.
+- Изменённые промпты — `IPromptStore` (`FilePromptStore`, папка `Prompts:Directory`, по умолчанию
+  `~/.cv-accelerator/prompts`, создаётся при первом сохранении; файл `<id>.md` — текст пользователя, нет файла —
+  встроенный текст).
 - Временные папки задач — `IWorkspaceFactory` (`Workspace:Root`, по умолчанию `<temp>/cv-accelerator/jobs`),
   удаляются после задачи; осиротевшие старше `OrphanMaxAge` чистит `WorkspaceJanitorService` при старте.
 - Входные данные отдельно не валидируются: если `baseCv` не десериализуется — `400 ProblemDetails` с текстом ошибки
@@ -343,6 +361,12 @@ Modern эталона, плюс кириллица; Latin Modern кирилли�
 - `PdfPreview` — `<iframe>` на blob URL (`/api/jobs/{id}/pdf`).
 - `StepPanel` — в шапке каждого шага ссылка «Скачать …» на `artifactUrl` шага (CV JSON, LaTeX, PDF); под сообщением —
   `StepSummary` («Что сделано») из `summary` шага (у `adapt` — отчёт агента).
+- `PromptsEditor` — раздел «Промпты» в шапке (`GET /api/prompts`): для каждого промпта метка «По умолчанию» /
+  «Изменён» и версия, textarea с текстом, список плейсхолдеров (с пометкой «нет в тексте»), кнопки «Сохранить»
+  (`PUT`, неактивна без изменений и для пустого текста), «Отменить изменения» (к сохранённому тексту) и «Сбросить по
+  умолчанию» (после подтверждения; у изменённого промпта — `POST /reset`, иначе просто встроенный текст в редактор).
+  После первого открытия раздел остаётся смонтированным (скрытым), поэтому несохранённый текст переживает
+  переключение на «Адаптацию» и обратно.
 
 Данные — TanStack Query; API-клиент в `src/api/`. В dev — proxy Vite (`:5173`) на backend (`:5080`); в prod сборка
 кладётся в `wwwroot` API (один процесс, SPA fallback) — или позже отдельным nginx-контейнером.

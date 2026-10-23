@@ -43,3 +43,10 @@ export interface UpdateApplicationRequest {
   comment?: string; color?: ApplicationColor | ''; isFavorite?: boolean; isRejected?: boolean
   isAnswered?: boolean
 }
+/** A placeholder the prompt text may use; replaced with `value` (a file name) when a job starts. */
+export interface PromptPlaceholderDto { name: string; value: string; description: string }
+/** An editable AI prompt: the current text (the user's or the default), the default text and its placeholders. */
+export interface PromptDto {
+  id: string; title: string; description: string; text: string; defaultText: string;
+  isCustomized: boolean; version: string; placeholders: PromptPlaceholderDto[]
+}

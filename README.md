@@ -12,7 +12,8 @@ React UI ──HTTP──▶ ASP.NET Core API ──▶ очередь зада�
 ```
 
 UI и API в production — один процесс (`out/app`). Задачи хранятся в памяти, прогресс UI получает поллингом;
-история отправленных CV — в SQLite (`~/.cv-accelerator/applications.db`).
+история отправленных CV — в SQLite (`~/.cv-accelerator/applications.db`), изменённые промпты — в
+`~/.cv-accelerator/prompts/`.
 Подробности — [docs/architecture.md](docs/architecture.md).
 
 ## Требования
@@ -85,6 +86,9 @@ cd out/app && ASPNETCORE_URLS=http://localhost:5080 dotnet CvAccelerator.Api.dll
    итоговое CV (JSON), PDF, дата адаптации и дата подачи сохраняются в БД. Кнопка доступна, пока задача жива
    (`Jobs:Ttl`). Раздел «История» в шапке — все подачи (новые сверху), поиск по компании, PDF, JSON, текст вакансии,
    удаление. Подач в одну компанию и на одну вакансию может быть сколько угодно.
+7. Раздел «Промпты» в шапке — текст промпта адаптации для агента: его можно отредактировать и сохранить (действует
+   на следующие запуски) или «Сбросить по умолчанию» — вернуть встроенный текст. Плейсхолдеры вида
+   `{{OUTPUT_FILE}}` при запуске заменяются именами файлов; под редактором видно, каких из них нет в тексте.
 
 Сквозной сценарий занимает 30–60 с на `claude-sonnet-5-5`/`claude-opus-5-5` и 2–3 мин на
 `claude-haiku-4-5-20251001` (почти всё — работа модели). Пример вакансии — [`samples/vacancy-example.txt`](samples/vacancy-example.txt).
@@ -103,6 +107,7 @@ cd out/app && ASPNETCORE_URLS=http://localhost:5080 dotnet CvAccelerator.Api.dll
 | | `QueueCapacity` | `100` | очередь; сверх — `503` |
 | | `Ttl` / `CleanupInterval` | `02:00:00` / `00:05:00` | сколько живёт завершённая задача и PDF (и задача, ожидающая проверки) |
 | `Applications` | `DatabasePath` | `~/.cv-accelerator/applications.db` | SQLite-файл истории подач (создаётся при старте) |
+| `Prompts` | `Directory` | `~/.cv-accelerator/prompts` | изменённые в UI промпты (`<id>.md`; нет файла — встроенный текст) |
 | `Workspace` | `Root` | `""` → `<temp>/cv-accelerator/jobs` | временные папки задач |
 | | `KeepWorkDirs` | `false` | не удалять папки задач (отладка: промпт, ответ модели, `cv.tex`) |
 | | `OrphanMaxAge` | `1.00:00:00` | при старте удаляются более старые папки |

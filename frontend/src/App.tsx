@@ -10,6 +10,7 @@ import { ErrorPanel } from './components/ErrorPanel'
 import { HealthBanner } from './components/HealthBanner'
 import { PdfPreview } from './components/PdfPreview'
 import { PipelineTabs, type PipelineTab } from './components/PipelineTabs'
+import { PromptsEditor } from './components/PromptsEditor'
 import { ResetButton } from './components/ResetButton'
 import { StepPanel } from './components/StepPanel'
 import { SubmittedButton } from './components/SubmittedButton'
@@ -40,6 +41,10 @@ const VIEW_STORAGE_KEY = 'cvacc.view'
 export default function App() {
   const [view, setView] = useLocalStorage(VIEW_STORAGE_KEY)
   const showHistory = view === 'history'
+  const showPrompts = view === 'prompts'
+  // Once opened, the prompts stay mounted (hidden) so that unsaved edits survive a switch to another view.
+  const [promptsOpened, setPromptsOpened] = useState(showPrompts)
+  if (showPrompts && !promptsOpened) setPromptsOpened(true)
   // An application picked in the «Уже отправляли» notice; the history scrolls to it and highlights it.
   const [highlightedApplication, setHighlightedApplication] = useState<number | null>(null)
   const openHistory = (applicationId: number | null) => {
@@ -238,20 +243,28 @@ export default function App() {
       <header className="app-header">
         <h1>CV Accelerator</h1>
         <nav className="view-switch" aria-label="Раздел">
-          <button type="button" aria-pressed={!showHistory} onClick={() => setView(null)}>
+          <button type="button" aria-pressed={!showHistory && !showPrompts} onClick={() => setView(null)}>
             Адаптация
           </button>
           <button type="button" aria-pressed={showHistory} onClick={() => openHistory(null)}>
             История
           </button>
+          <button type="button" aria-pressed={showPrompts} onClick={() => setView('prompts')}>
+            Промпты
+          </button>
         </nav>
       </header>
       <HealthBanner />
+      {promptsOpened && (
+        <main className="prompts" hidden={!showPrompts}>
+          <PromptsEditor />
+        </main>
+      )}
       {showHistory ? (
         <main className="history">
           <ApplicationsHistory highlightId={highlightedApplication} />
         </main>
-      ) : (
+      ) : showPrompts ? null : (
         <>
           <main className="workspace">
             <PipelineTabs

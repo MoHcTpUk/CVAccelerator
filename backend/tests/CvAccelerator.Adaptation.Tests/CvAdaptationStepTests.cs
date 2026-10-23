@@ -232,7 +232,8 @@ public sealed class CvAdaptationStepTests : IDisposable
     }
 
     private static CvAdaptationStep CreateStep(ILlmClient llm) =>
-        new(new PromptBuilder(), TestData.Catalog(), llm, NullLogger<CvAdaptationStep>.Instance);
+        new(new PromptBuilder(new PromptLibrary(new InMemoryPromptStore())), TestData.Catalog(), llm,
+            NullLogger<CvAdaptationStep>.Instance);
 
     private sealed class TestPipelineException() : PipelineException("adapt", "Orca failed");
 }
