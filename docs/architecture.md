@@ -56,7 +56,7 @@ CVAccelerator/
 ├─ frontend/                             # Vite + React 19 + TypeScript, TanStack Query, oxlint
 ├─ templates/latex/default/              # cv.tex.scriban + resume.cls + README.md (правила шаблона)
 ├─ samples/                              # base-cv.json, vacancy-example.txt
-├─ scripts/                              # dev.sh, build.sh, smoke-api.sh, check-pdf.cs, orca-setup-workspace.sh, orca-spike.sh
+├─ scripts/                              # dev.sh, serve-dev.sh, build.sh, smoke-api.sh, check-pdf.cs, orca-setup-workspace.sh, orca-spike.sh
 ├─ cv_template/                          # Эталон пользователя (resume_faangpath.tex + resume.cls), не меняется
 └─ docs/                                 # architecture.md, orca-integration.md (+ orca-fixtures/), e2e-report.md (+ e2e/), plan/
 ```

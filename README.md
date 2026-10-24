@@ -54,6 +54,14 @@ scripts/dev.sh                                  # откройте http://localh
 Pipeline__Steps__0=copy-base-cv scripts/dev.sh  # без LLM
 ```
 
+**Development без Vite** — сборка frontend в `wwwroot` и `dotnet run` (окружение Development); UI и API отдаёт
+один процесс на http://localhost:5080, как в production. После изменений во frontend скрипт нужно перезапустить:
+
+```bash
+scripts/serve-dev.sh                                  # откройте http://localhost:5080
+Pipeline__Steps__0=copy-base-cv scripts/serve-dev.sh  # без LLM
+```
+
 **Production** — сборка frontend в `wwwroot` и `dotnet publish` в `out/app`:
 
 ```bash
@@ -207,7 +215,7 @@ backend/                     .NET 10: CvAccelerator.slnx, src/ (Api, Core, Adapt
 frontend/                    Vite + React + TypeScript (сборка → backend/src/CvAccelerator.Api/wwwroot)
 templates/latex/default/     LaTeX-шаблон CV: cv.tex.scriban + resume.cls (README внутри)
 samples/                     base-cv.json, vacancy-example.txt
-scripts/                     dev.sh, build.sh, smoke-api.sh, check-pdf.cs, render-cv.cs,
+scripts/                     dev.sh, serve-dev.sh, build.sh, smoke-api.sh, check-pdf.cs, render-cv.cs,
                              orca-setup-workspace.sh, orca-spike.sh
 cv_template/                 эталонный LaTeX-шаблон пользователя (исходник для templates/)
 docs/
