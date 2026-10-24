@@ -92,7 +92,8 @@ POST {{baseUrl}}/api/applications
 Content-Type: application/json
 
 {
-  "jobId": "{{companyJob.response.body.jobId}}"
+  "jobId": "{{companyJob.response.body.jobId}}",
+  "comment": "Откликнулся через рекрутера"
 }
 
 ### Application history, favorites first, then newest first

@@ -1,9 +1,14 @@
 import { deleteResource, getJson, patchJson, postJson } from './client'
-import type { ApplicationDto, CreateApplicationResponse, UpdateApplicationRequest } from './types'
+import type {
+  ApplicationDto,
+  CreateApplicationRequest,
+  CreateApplicationResponse,
+  UpdateApplicationRequest,
+} from './types'
 
-/** Records the succeeded job's CV as sent («Отправлено»). */
-export function createApplication(jobId: string): Promise<CreateApplicationResponse> {
-  return postJson<CreateApplicationResponse>('/api/applications', { jobId })
+/** Records the succeeded job's CV as sent («Отправлено»), with the comment if given. */
+export function createApplication(request: CreateApplicationRequest): Promise<CreateApplicationResponse> {
+  return postJson<CreateApplicationResponse>('/api/applications', request)
 }
 
 /** The whole history as a CSV file (comma-separated), served as an attachment. */

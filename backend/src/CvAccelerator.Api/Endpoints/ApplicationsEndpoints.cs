@@ -48,6 +48,7 @@ public static class ApplicationsEndpoints
     {
         if (!JobId.TryParse(body.JobId, out var jobId))
             throw new BadRequestException("jobId: ожидается идентификатор задачи");
+        var comment = ValidateComment(body.Comment);
 
         var job = await jobs.GetAsync(jobId, ct).ConfigureAwait(false);
         var request = await jobs.GetRequestAsync(jobId, ct).ConfigureAwait(false);
@@ -79,7 +80,8 @@ public static class ApplicationsEndpoints
                     now,
                     job.PdfFileName ?? "cv.pdf",
                     CvJson.Serialize(cv),
-                    pdf),
+                    pdf,
+                    comment),
                 ct).ConfigureAwait(false);
         }
         catch (DuplicateApplicationException)
@@ -144,9 +146,7 @@ public static class ApplicationsEndpoints
     private static async Task<IResult> UpdateAsync(
         long id, UpdateApplicationRequest body, IApplicationStore applications, CancellationToken ct)
     {
-        var comment = body.Comment?.Trim();
-        if (comment?.Length > MaxCommentLength)
-            throw new BadRequestException($"comment: не длиннее {MaxCommentLength} символов");
+        var comment = ValidateComment(body.Comment);
         if (body.Color is { Length: > 0 } color && !ApplicationColors.All.Contains(color, StringComparer.Ordinal))
             throw new BadRequestException($"color: ожидается одно из {string.Join(", ", ApplicationColors.All)} или пустая строка");
 
@@ -157,6 +157,14 @@ public static class ApplicationsEndpoints
 
     private static async Task<IResult> DeleteAsync(long id, IApplicationStore applications, CancellationToken ct) =>
         await applications.DeleteAsync(id, ct).ConfigureAwait(false) ? TypedResults.NoContent() : NotFound();
+
+    private static string? ValidateComment(string? comment)
+    {
+        comment = comment?.Trim();
+        if (comment?.Length > MaxCommentLength)
+            throw new BadRequestException($"comment: не длиннее {MaxCommentLength} символов");
+        return comment;
+    }
 
     private static IResult Conflict(string detail) =>
         TypedResults.Problem(statusCode: StatusCodes.Status409Conflict, detail: detail);

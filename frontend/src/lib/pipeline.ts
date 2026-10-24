@@ -3,6 +3,9 @@ import type { JobDto, JobStatus, JobStepDto, StepStatus } from '../api/types'
 /** The first tab: vacancy, base CV, agent — everything the pipeline starts from. */
 export const INPUT_TAB = 'input'
 
+/** The last tab: the user's comment, saved in the history with «Отправлено». */
+export const COMMENT_TAB = 'comment'
+
 export const tabId = (id: string) => `tab-${id}`
 export const panelId = (id: string) => `panel-${id}`
 

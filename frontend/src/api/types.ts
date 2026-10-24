@@ -28,6 +28,8 @@ export interface JobDto {
 export interface JobReviewDto { baseCv: string; proposedCv: string }
 export interface ProblemDetails { type?: string; title?: string; status?: number; detail?: string; traceId?: string }
 export interface HealthDto { status: string; checks: { name: string; status: string; description?: string; durationMs?: number }[] }
+/** «Отправлено»: the succeeded job and an optional comment recorded with it. */
+export interface CreateApplicationRequest { jobId: string; comment?: string }
 export interface CreateApplicationResponse { id: number }
 /** A sent CV in the history. `vacancyText` is set only when a single application is requested. */
 export interface ApplicationDto {

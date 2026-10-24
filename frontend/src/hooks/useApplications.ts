@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { createApplication, deleteApplication, getApplication, listApplications, updateApplication } from '../api/applications'
-import type { ApplicationDto, UpdateApplicationRequest } from '../api/types'
+import type { ApplicationDto, CreateApplicationRequest, UpdateApplicationRequest } from '../api/types'
 
 const APPLICATIONS_KEY = ['applications']
 
@@ -14,12 +14,12 @@ export function useApplication(id: number, enabled: boolean) {
   return useQuery({ queryKey: [...APPLICATIONS_KEY, id], queryFn: ({ signal }) => getApplication(id, signal), enabled })
 }
 
-/** Marks the job's CV as sent; the job is refetched to show its `applicationId`. */
+/** Marks the job's CV as sent, with the comment; the job is refetched to show its `applicationId`. */
 export function useSubmitApplication() {
   const client = useQueryClient()
   return useMutation({
-    mutationFn: (jobId: string) => createApplication(jobId),
-    onSuccess: (_, jobId) => {
+    mutationFn: (request: CreateApplicationRequest) => createApplication(request),
+    onSuccess: (_, { jobId }) => {
       void client.invalidateQueries({ queryKey: ['job', jobId] })
       void client.invalidateQueries({ queryKey: APPLICATIONS_KEY })
     },

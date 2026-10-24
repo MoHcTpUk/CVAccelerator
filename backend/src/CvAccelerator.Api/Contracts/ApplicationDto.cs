@@ -3,8 +3,8 @@ using CvAccelerator.Core.Applications;
 
 namespace CvAccelerator.Api.Contracts;
 
-/// <summary>Body of <c>POST /api/applications</c>: the succeeded job whose CV was sent.</summary>
-public sealed record CreateApplicationRequest(string? JobId);
+/// <summary>Body of <c>POST /api/applications</c>: the succeeded job whose CV was sent and an optional comment.</summary>
+public sealed record CreateApplicationRequest(string? JobId, string? Comment = null);
 
 public sealed record CreateApplicationResponse(long Id);
 

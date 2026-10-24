@@ -279,7 +279,7 @@ Modern эталона, плюс кириллица; Latin Modern кирилли�
 | GET   | `/api/jobs/{id}/events` | SSE — **не реализовано в этой итерации** (поллинг `GET /api/jobs/{id}`)   |
 | GET   | `/api/jobs/{id}/pdf`    | `application/pdf` (inline; `?download=1` → attachment), имя `cv-<company>-<date>.pdf` |
 | GET   | `/api/jobs/{id}/steps/{step}/artifact` | Результат шага (attachment): `adapt`/`review` — CV `.json`, `render-latex` — `.tex`, `export-pdf` — `.pdf`; имя `cv-<company>-<date>.<ext>`. `404`, пока шаг не сохранил результат (не выполнен, упал или скрыт) |
-| POST  | `/api/applications`     | «Отправлено»: тело `{ jobId }` → `201 { id }` + `Location`. `404` — задачи нет (истёк TTL), `409` — задача не `Succeeded` или уже отправлена. В `JobDto` после этого `applicationId` |
+| POST  | `/api/applications`     | «Отправлено»: тело `{ jobId, comment? }` (комментарий до 4000 символов, иначе `400`) → `201 { id }` + `Location`. `404` — задачи нет (истёк TTL), `409` — задача не `Succeeded` или уже отправлена. В `JobDto` после этого `applicationId` |
 | GET   | `/api/applications`     | История подач: избранные сверху, дальше новые сверху. `ApplicationDto` (`companyName`, `vacancyUrl`, `agentId`, `modelId`, `adaptedAt`, `submittedAt`, `pdfFileName`, `pdfUrl`, `cvUrl`, `comment`, `color`, `isFavorite`, `isRejected`, `isAnswered`) |
 | GET   | `/api/applications/export` | Вся история в CSV (attachment `applications-YYYY-MM-DD.csv`): разделитель — запятая, RFC 4180, UTF-8 с BOM, даты в локальном часовом поясе сервера; колонки — даты подачи и адаптации, компания, ссылка, агент, модель, PDF, избранное, отказ, ответили, цвет, комментарий, текст вакансии |
 | GET   | `/api/applications/{id}`| То же + `vacancyText` |
@@ -345,6 +345,9 @@ Modern эталона, плюс кириллица; Latin Modern кирилли�
 - `AgentSelector` + `useAgentSelection` — агент → модели (из `GET /api/agents`), выбор в `localStorage`.
 - Галочка «Проверить изменения перед генерацией PDF» (по умолчанию вкл., `localStorage`) → `review` в POST.
 - `AdaptButton` — POST `/api/jobs`; неактивна при невалидном CV, во время обработки и после успешной генерации, пока исходные данные (вакансия, компания, ссылка, CV, проверка, агент, модель) не изменятся. Без вакансии собирает PDF из базового CV.
+- Вкладка «Комментарий» (`CommentInput`) — последний шаг после пайплайна: заметка к подаче, уходит в
+  `POST /api/applications` при нажатии «Отправлено» (пустая не отправляется). После подачи поле только для чтения,
+  изменить комментарий можно в «Истории». «Сброс» очищает его.
 - `CancelButton` («Отмена», рядом с «Адаптировать») — `POST /cancel`; активна в `Queued`/`Running`/`AwaitingReview`.
 - `CvReviewPanel` (lazy-чанк с CodeMirror) — при `AwaitingReview`: diff базового и предложенного CV в стиле Git
   (`@codemirror/merge`): «Построчно» (unified, кнопки принять/откатить фрагмент) или «Рядом» (split, база read-only,

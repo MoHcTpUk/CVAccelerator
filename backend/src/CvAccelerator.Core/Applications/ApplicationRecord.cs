@@ -37,6 +37,7 @@ public static class ApplicationColors
 }
 
 /// <summary>Application to record; <see cref="CvJson"/> is the final CV serialized with <c>CvJson.Serialize</c>.</summary>
+/// <param name="Comment">The user's note entered before sending, or null.</param>
 public sealed record NewApplication(
     string JobId,
     string? CompanyName,
@@ -48,4 +49,5 @@ public sealed record NewApplication(
     DateTimeOffset SubmittedAt,
     string PdfFileName,
     string CvJson,
-    byte[] Pdf);
+    byte[] Pdf,
+    string? Comment = null);

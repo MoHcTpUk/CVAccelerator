@@ -76,9 +76,9 @@ public sealed class SqliteApplicationStore : IApplicationStore
             return await connection.ExecuteScalarAsync<long>(new CommandDefinition(
                 """
                 INSERT INTO applications (job_id, company_name, vacancy_url, vacancy_text, agent_id, model_id,
-                                          adapted_at, submitted_at, cv_json, pdf, pdf_file_name)
+                                          adapted_at, submitted_at, cv_json, pdf, pdf_file_name, comment)
                 VALUES (@JobId, @CompanyName, @VacancyUrl, @VacancyText, @AgentId, @ModelId,
-                        @AdaptedAt, @SubmittedAt, @CvJson, @Pdf, @PdfFileName)
+                        @AdaptedAt, @SubmittedAt, @CvJson, @Pdf, @PdfFileName, @Comment)
                 RETURNING id
                 """,
                 new
@@ -94,6 +94,7 @@ public sealed class SqliteApplicationStore : IApplicationStore
                     application.CvJson,
                     application.Pdf,
                     application.PdfFileName,
+                    Comment = NullIfEmpty(application.Comment),
                 },
                 cancellationToken: ct)).ConfigureAwait(false);
         }

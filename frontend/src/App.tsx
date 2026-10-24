@@ -6,6 +6,7 @@ import { AgentSelector } from './components/AgentSelector'
 import { ApplicationsHistory } from './components/ApplicationsHistory'
 import { BASE_CV_STORAGE_KEY, BaseCvInput } from './components/BaseCvInput'
 import { CancelButton } from './components/CancelButton'
+import { CommentInput } from './components/CommentInput'
 import { ErrorPanel } from './components/ErrorPanel'
 import { HealthBanner } from './components/HealthBanner'
 import { PdfPreview } from './components/PdfPreview'
@@ -27,7 +28,7 @@ import { useNow } from './hooks/useNow'
 import { usePdfBlob } from './hooks/usePdfBlob'
 import { validateCv } from './lib/cvValidation'
 import { formatDuration } from './lib/format'
-import { focusStep, INPUT_TAB, jobLabels, panelId, plannedSteps, tabId } from './lib/pipeline'
+import { COMMENT_TAB, focusStep, INPUT_TAB, jobLabels, panelId, plannedSteps, tabId } from './lib/pipeline'
 import { stepLabel } from './lib/stepLabels'
 import './App.css'
 
@@ -54,6 +55,7 @@ export default function App() {
   const [vacancyText, setVacancyText] = useState('')
   const [companyName, setCompanyName] = useState('')
   const [vacancyUrl, setVacancyUrl] = useState('')
+  const [comment, setComment] = useState('')
   const [cvText, setCvText] = useState(() => readStorage('localStorage', BASE_CV_STORAGE_KEY) ?? '')
   const cv = validateCv(cvText)
 
@@ -127,6 +129,8 @@ export default function App() {
   }
   // The vacancy is optional: without it the base CV is exported as is.
   const inputReady = cv.status === 'valid' && !!selection.agentId && !!selection.modelId
+  const applicationId = current?.applicationId ?? null
+  const hasComment = comment.trim() !== ''
 
   const steps = current?.steps ?? plannedSteps(review)
   const tabs: PipelineTab[] = [
@@ -143,6 +147,13 @@ export default function App() {
       status: step.status,
       hint: formatDuration(step.startedAt, step.finishedAt, now),
     })),
+    {
+      id: COMMENT_TAB,
+      label: 'Комментарий',
+      status: hasComment ? 'Succeeded' : 'Pending',
+      statusLabel: hasComment ? 'Заполнено' : 'Не заполнено',
+      hint: applicationId !== null ? 'Сохранён в истории' : hasComment ? 'Сохранится с «Отправлено»' : 'Необязательно',
+    },
   ]
 
   // The selected tab follows the pipeline: to the first step of a new job, from step to step while the user
@@ -168,6 +179,7 @@ export default function App() {
     setVacancyText('')
     setCompanyName('')
     setVacancyUrl('')
+    setComment('')
     setCvText(readStorage('localStorage', BASE_CV_STORAGE_KEY) ?? '')
     setJobId(null)
     createJob.reset()
@@ -197,6 +209,22 @@ export default function App() {
           Проверить изменения перед генерацией PDF
         </label>
         {errorTab === INPUT_TAB && <ErrorPanel jobError={jobError} />}
+      </div>
+    </>
+  )
+
+  const renderComment = () => (
+    <>
+      <div className="panel-header">
+        <h2>Комментарий</h2>
+      </div>
+      <div className="form">
+        <CommentInput
+          value={comment}
+          onChange={setComment}
+          applicationId={applicationId}
+          onOpenApplication={openHistory}
+        />
       </div>
     </>
   )
@@ -288,7 +316,7 @@ export default function App() {
               tabIndex={0}
             >
               <ErrorPanel apiError={apiError} />
-              {selectedStep ? renderStep(selectedStep) : renderInput()}
+              {selected === COMMENT_TAB ? renderComment() : selectedStep ? renderStep(selectedStep) : renderInput()}
             </section>
           </main>
           {/* Agent, model and the start, cancel and reset buttons stay in reach on every tab. */}
@@ -312,6 +340,7 @@ export default function App() {
                   vacancyText !== '' ||
                   companyName !== '' ||
                   vacancyUrl !== '' ||
+                  comment !== '' ||
                   cvText !== (readStorage('localStorage', BASE_CV_STORAGE_KEY) ?? '') ||
                   jobId !== null ||
                   !!createJob.error
@@ -325,9 +354,16 @@ export default function App() {
               />
               <SubmittedButton
                 jobStatus={current?.status ?? null}
-                applicationId={current?.applicationId ?? null}
+                applicationId={applicationId}
                 submitting={submitApplication.isPending}
-                onClick={() => current && submitApplication.mutate(current.id)}
+                onClick={() =>
+                  current &&
+                  submitApplication.mutate({
+                    jobId: current.id,
+                    // An empty comment is left out: it is optional.
+                    ...(comment.trim() && { comment: comment.trim() }),
+                  })
+                }
               />
               <AdaptButton {...conditions} onClick={submit} />
             </div>
