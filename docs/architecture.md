@@ -426,14 +426,14 @@ Modern эталона, плюс кириллица; Latin Modern кирилли�
   поэтому `WORKDIR` = папка приложения.
 - Stateless API (состояние только в `IJobStore` за абстракцией) → горизонтальное масштабирование позже
   (нужен общий job store).
-- Будущий образ: .NET + Tectonic с прогретым кэшем (`TECTONIC_CACHE_DIR`, `OnlyCached=true`); `docker-compose`:
-  `api` + опционально `web` (nginx со сборкой React).
-- **Orca в контейнере не требуется**: в контейнере адаптация доступна через OpenRouter (нужен только ключ), доступен
-  офлайн-режим (`copy-base-cv`) либо нужен внешний Orca.
+- Образ (`Dockerfile`, `docker-compose.yml`): UI + API одним процессом на `aspnet:10.0`, Tectonic с кэшем пакетов,
+  прогретым при сборке (`/opt/tectonic-cache`; компиляция работает без сети), данные — volume `/data`.
+- **Orca в контейнере не подключается** (`Orca:Enabled=false`: нет ни провайдера, ни health check): адаптация — через
+  OpenRouter (нужен только ключ), без ключа — офлайн-режим (`copy-base-cv`).
 
 ## 11. Статус реализации
 
 Реализовано полностью по плану из 8 частей — [`docs/plan/`](plan/README.md); журнал, отклонения и открытые риски —
 [`docs/plan/PROGRESS.md`](plan/PROGRESS.md); сквозная проверка — [`docs/e2e-report.md`](e2e-report.md).
-Не реализовано в этой итерации (кандидаты на следующую): SSE-прогресс, персистентный job store, Dockerfile,
+Не реализовано в этой итерации (кандидаты на следующую): SSE-прогресс, персистентный job store,
 другие агенты в каталоге, шаги `ats-score`, `cover-letter`.

@@ -25,20 +25,25 @@ builder.Services.AddSerilog((services, configuration) => configuration
 builder.Services.AddCvCore(builder.Configuration);
 builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddCvAdaptation(builder.Configuration);
-// LLM providers, listed in the UI in this order.
-builder.Services.AddOrcaLlmClient(builder.Configuration);
+// LLM providers, listed in the UI in this order. Orca is off where it cannot run (Docker: Orca:Enabled=false).
+var orcaEnabled = builder.Configuration.IsOrcaEnabled();
+if (orcaEnabled)
+    builder.Services.AddOrcaLlmClient(builder.Configuration);
 builder.Services.AddOpenRouterLlmClient(builder.Configuration);
 builder.Services.AddLatexRendering(builder.Configuration);
 builder.Services.AddPdfExport(builder.Configuration);
 
 // On shutdown the Orca client must have time to stop its worker and close the terminal.
-builder.Services.AddOptions<HostOptions>()
-    .Configure<IOptions<OrcaOptions>>((host, orca) =>
-    {
-        var required = orca.Value.CleanupTimeout + TimeSpan.FromSeconds(10);
-        if (host.ShutdownTimeout < required)
-            host.ShutdownTimeout = required;
-    });
+if (orcaEnabled)
+{
+    builder.Services.AddOptions<HostOptions>()
+        .Configure<IOptions<OrcaOptions>>((host, orca) =>
+        {
+            var required = orca.Value.CleanupTimeout + TimeSpan.FromSeconds(10);
+            if (host.ShutdownTimeout < required)
+                host.ShutdownTimeout = required;
+        });
+}
 
 builder.Services.ConfigureHttpJsonOptions(options =>
 {
@@ -51,8 +56,10 @@ builder.Services.Configure<RouteHandlerOptions>(options => options.ThrowOnBadReq
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<ApiExceptionHandler>();
 
-builder.Services.AddHealthChecks()
-    .AddCheck<OrcaHealthCheck>("orca")
+var healthChecks = builder.Services.AddHealthChecks();
+if (orcaEnabled)
+    healthChecks.AddCheck<OrcaHealthCheck>("orca");
+healthChecks
     .AddCheck<OpenRouterHealthCheck>("openrouter")
     .AddCheck<TectonicHealthCheck>("tectonic");
 

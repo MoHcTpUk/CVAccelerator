@@ -9,3 +9,6 @@ out/
 # Frontend
 frontend/node_modules/
 backend/src/CvAccelerator.Api/wwwroot/
+
+# Docker Compose secrets (OPENROUTER_API_KEY)
+.env

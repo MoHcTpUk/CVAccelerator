@@ -32,6 +32,8 @@ UI и API в production — один процесс (`out/app`). Задачи х
 Для адаптации нужен хотя бы один провайдер: запущенная Orca или ключ OpenRouter. Без них продукт работает в
 офлайн-режиме (CV без адаптации, см. ниже).
 
+Для запуска в Docker из всего списка нужен только Docker — см. раздел [«Docker»](#docker).
+
 ## Разовая настройка
 
 ```bash
@@ -137,7 +139,8 @@ cd out/app && ASPNETCORE_URLS=http://localhost:5080 dotnet CvAccelerator.Api.dll
 | | `CompileTimeout` | `00:02:00` | таймаут одной компиляции |
 | | `WarmUpOnStartup` | `true` | прогрев кэша в фоне при старте |
 | `Latex:Fit` | `MaxAttempts` | `10` | предел компиляций при подгонке под 1 страницу (цепочка — 7) |
-| `Orca` | `Agents` | Claude Code: `claude-opus-5-5`, `claude-sonnet-5-5`, `claude-haiku-4-5-20251001` | агенты провайдера `orca` и их модели для UI; `orcaAgentId` — id агента Orca |
+| `Orca` | `Enabled` | `true` | `false` — провайдер `orca` и его health check не подключаются (так в Docker) |
+| | `Agents` | Claude Code: `claude-opus-5-5`, `claude-sonnet-5-5`, `claude-haiku-4-5-20251001` | агенты провайдера `orca` и их модели для UI; `orcaAgentId` — id агента Orca |
 | | `ExecutablePath` | `orca` | Orca CLI |
 | | `WorkspacePath` | `~/.cv-accelerator/orca-workspace` | папка воркеров (`scripts/orca-setup-workspace.sh`) |
 | | `WorktreeSelector` | `""` → `path:<WorkspacePath>` | селектор `--worktree` |
@@ -217,20 +220,40 @@ dotnet run scripts/check-pdf.cs -- out/<файл>.pdf --expect-pages 1 --expect-
 | `Failed to bind to address http://127.0.0.1:5080: address already in use` | Порт занят (часто — забытый процесс API): `lsof -nP -iTCP:5080 -sTCP:LISTEN`, остановите его или задайте другой `ASPNETCORE_URLS` (в dev ещё и proxy в `frontend/vite.config.ts`) |
 | Production не стартует: «Orca:Agents: the agent catalog is empty», «WebRootPath was not found» | Запуск не из `out/app` — см. «Запуск» |
 
-## Docker (на будущее)
+## Docker
 
-Dockerfile в этой итерации не пишется; код к нему готов:
+Один образ — UI и API в одном процессе, как `out/app`. **Orca в контейнере отключена** (`Orca__Enabled=false`):
+единственный провайдер — OpenRouter, ему нужен только `OPENROUTER_API_KEY`. Без ключа работает офлайн-режим.
 
-- Образ API: .NET 10 runtime + Tectonic + шрифты бандла. Кэш пакетов прогревается при сборке образа
-  (`TECTONIC_CACHE_DIR=/opt/tectonic-cache`, компиляция `templates/latex/default`), в контейнере —
-  `Latex__Tectonic__CacheDirectory=/opt/tectonic-cache`, `Latex__Tectonic__OnlyCached=true`.
-- `WORKDIR` = папка приложения (content root), `Workspace__Root` — volume или tmpfs.
-- Абсолютных и машинно-специфичных путей в коде и конфиге нет; всё переопределяется переменными окружения.
-  Health check `/health` проверяет `orca`, `openrouter` и `tectonic`; состояние — только `IJobStore` (in-memory).
-- **Orca в контейнере не требуется и не запускается**: в контейнере адаптация доступна через OpenRouter
-  (`OPENROUTER_API_KEY`), доступен офлайн-режим (`Pipeline__Steps__0=copy-base-cv`) либо нужен внешний Orca
-  (удалённый runtime) — это задача следующих итераций.
-- Frontend можно отдавать тем же процессом (`wwwroot`) или отдельным nginx-контейнером.
+```bash
+echo 'OPENROUTER_API_KEY=sk-or-v1-...' > .env    # .env — в .gitignore и .dockerignore
+docker compose up -d --build                     # откройте http://localhost:5080
+docker compose logs -f                           # логи (Serilog, консоль)
+```
+
+Или без compose:
+
+```bash
+docker build -t cv-accelerator .
+docker run -d -p 5080:8080 -e OPENROUTER_API_KEY=sk-or-v1-... -v cv-accelerator-data:/data cv-accelerator
+```
+
+Что внутри (`Dockerfile`):
+
+- Сборка — та же, что `scripts/build.sh`: `npm ci && npm run build` (frontend → `wwwroot`) и `dotnet publish` API.
+  Образ — `mcr.microsoft.com/dotnet/aspnet:10.0`, пользователь `app`, порт `8080`, `WORKDIR /app` (content root).
+- Tectonic 0.17 — статическая сборка из релизов GitHub под архитектуру образа (`amd64`/`arm64`). Для сервера с
+  другой архитектурой: `docker build --platform linux/amd64 …`.
+- Кэш пакетов Tectonic прогревается при сборке образа: `scripts/render-cv.cs` компилирует `samples/base-cv.json`
+  настоящим шаблоном (`/opt/tectonic-cache`, `Latex__Tectonic__CacheDirectory`). Первая задача не качает ~42 МБ, а
+  компиляция работает и без доступа в сеть; `OnlyCached` выключен, так что недостающий пакет докачается.
+- Данные — volume `/data`: история подач `/data/applications.db` и изменённые промпты `/data/prompts`. При
+  bind mount папка хоста должна быть доступна на запись UID 1654 (пользователь `app`).
+- Временные папки задач — `/tmp/cv-accelerator/jobs` внутри контейнера, задачи и PDF живут в памяти процесса
+  (`Jobs:Ttl`) и не переживают перезапуск.
+
+Остальная конфигурация — переменными окружения, как обычно (`-e Jobs__MaxConcurrency=2`, `-e OpenRouter__DefaultModel=…`,
+офлайн-режим `-e Pipeline__Steps__0=copy-base-cv`). `/health` в контейнере проверяет `openrouter` и `tectonic`.
 
 ## Структура репозитория
 
@@ -238,6 +261,8 @@ Dockerfile в этой итерации не пишется; код к нему 
 backend/                     .NET 10: CvAccelerator.slnx, src/ (Api, Core, Adaptation, Llm.Orca, Llm.OpenRouter,
                              Rendering.Latex, Export.Pdf, Infrastructure)
 frontend/                    Vite + React + TypeScript (сборка → backend/src/CvAccelerator.Api/wwwroot)
+Dockerfile                   образ UI + API без Orca (раздел «Docker»)
+docker-compose.yml           запуск образа: порт 5080, volume /data, ключ OpenRouter из .env
 templates/latex/default/     LaTeX-шаблон CV: cv.tex.scriban + resume.cls (README внутри)
 samples/                     base-cv.json, vacancy-example.txt
 scripts/                     dev.sh, serve-dev.sh, build.sh, smoke-api.sh, check-pdf.cs, render-cv.cs,

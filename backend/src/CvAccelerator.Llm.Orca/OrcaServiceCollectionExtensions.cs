@@ -8,6 +8,15 @@ namespace CvAccelerator.Llm.Orca;
 
 public static class OrcaServiceCollectionExtensions
 {
+    public const string EnabledKey = OrcaOptions.SectionName + ":Enabled";
+
+    /// <summary>
+    /// "Orca:Enabled" (default <c>true</c>). Off where Orca cannot run, e.g. in Docker: then the API registers neither
+    /// the provider nor its health check, and OpenRouter is the only provider.
+    /// </summary>
+    public static bool IsOrcaEnabled(this IConfiguration configuration) =>
+        configuration.GetValue(EnabledKey, defaultValue: true);
+
     /// <summary>
     /// Registers <see cref="OrcaOptions"/> (section "Orca" with the agent catalog, validated on start),
     /// <see cref="OrcaCli"/>, the provider <see cref="ILlmProvider"/> → <see cref="OrcaLlmClient"/> and

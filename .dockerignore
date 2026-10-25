@@ -1,0 +1,15 @@
+.git/
+.env
+**/.DS_Store
+.idea/
+.vs/
+.vscode/
+out/
+docs/
+cv_template/
+**/bin/
+**/obj/
+**/node_modules/
+backend/src/CvAccelerator.Api/wwwroot/
+Dockerfile
+docker-compose.yml

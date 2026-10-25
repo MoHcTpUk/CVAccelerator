@@ -1,0 +1,16 @@
+# docker compose up -d --build → http://localhost:5080
+# OPENROUTER_API_KEY is read from the environment or from .env next to this file (not in git).
+services:
+  cv-accelerator:
+    build: .
+    image: cv-accelerator
+    ports:
+      - "5080:8080"
+    environment:
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+    volumes:
+      - data:/data
+    restart: unless-stopped
+
+volumes:
+  data:
