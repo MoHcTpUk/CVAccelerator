@@ -1,5 +1,7 @@
 # CV Accelerator
 
+<img width="1437" height="745" alt="image" src="https://github.com/user-attachments/assets/e9bf50b6-614b-4246-a516-f9ba4d4c44e9" />
+
 Утилита адаптирует базовое CV (JSON Resume) под текст вакансии с помощью LLM — через провайдера Orca (агент
 Claude Code через Orca CLI) или OpenRouter (любая модель его каталога) — и выдаёт одностраничный PDF A4,
 рассчитанный на прохождение ATS-фильтров.
