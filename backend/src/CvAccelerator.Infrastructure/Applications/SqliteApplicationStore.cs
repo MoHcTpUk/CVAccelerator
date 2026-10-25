@@ -14,13 +14,13 @@ namespace CvAccelerator.Infrastructure.Applications;
 public sealed class SqliteApplicationStore : IApplicationStore
 {
     /// <summary>Schema version kept in <c>PRAGMA user_version</c>; raise it with a migration in <see cref="MigrateAsync"/>.</summary>
-    public const int SchemaVersion = 4;
+    public const int SchemaVersion = 5;
 
     private const int SqliteConstraintError = 19;
 
     private const string Columns = """
         id AS Id, job_id AS JobId, company_name AS CompanyName, vacancy_url AS VacancyUrl,
-        vacancy_text AS VacancyText, agent_id AS AgentId, model_id AS ModelId,
+        vacancy_text AS VacancyText, provider_id AS ProviderId, agent_id AS AgentId, model_id AS ModelId,
         adapted_at AS AdaptedAt, submitted_at AS SubmittedAt, pdf_file_name AS PdfFileName,
         comment AS Comment, color AS Color, is_favorite AS IsFavorite, is_rejected AS IsRejected,
         is_answered AS IsAnswered
@@ -75,10 +75,10 @@ public sealed class SqliteApplicationStore : IApplicationStore
         {
             return await connection.ExecuteScalarAsync<long>(new CommandDefinition(
                 """
-                INSERT INTO applications (job_id, company_name, vacancy_url, vacancy_text, agent_id, model_id,
-                                          adapted_at, submitted_at, cv_json, pdf, pdf_file_name, comment)
-                VALUES (@JobId, @CompanyName, @VacancyUrl, @VacancyText, @AgentId, @ModelId,
-                        @AdaptedAt, @SubmittedAt, @CvJson, @Pdf, @PdfFileName, @Comment)
+                INSERT INTO applications (job_id, company_name, vacancy_url, vacancy_text, provider_id, agent_id,
+                                          model_id, adapted_at, submitted_at, cv_json, pdf, pdf_file_name, comment)
+                VALUES (@JobId, @CompanyName, @VacancyUrl, @VacancyText, @ProviderId, @AgentId,
+                        @ModelId, @AdaptedAt, @SubmittedAt, @CvJson, @Pdf, @PdfFileName, @Comment)
                 RETURNING id
                 """,
                 new
@@ -87,7 +87,9 @@ public sealed class SqliteApplicationStore : IApplicationStore
                     application.CompanyName,
                     application.VacancyUrl,
                     application.VacancyText,
-                    application.AgentId,
+                    application.ProviderId,
+                    // agent_id is NOT NULL since schema v1: a provider without agents stores "".
+                    AgentId = application.AgentId ?? "",
                     application.ModelId,
                     AdaptedAt = FormatDate(application.AdaptedAt),
                     SubmittedAt = FormatDate(application.SubmittedAt),
@@ -287,6 +289,20 @@ public sealed class SqliteApplicationStore : IApplicationStore
                 cancellationToken: ct)).ConfigureAwait(false);
             await transaction.CommitAsync(ct).ConfigureAwait(false);
         }
+
+        if (version < 5)
+        {
+            // Applications made before providers existed all went through Orca.
+            await using var transaction = await connection.BeginTransactionAsync(ct).ConfigureAwait(false);
+            await connection.ExecuteAsync(new CommandDefinition(
+                """
+                ALTER TABLE applications ADD COLUMN provider_id TEXT NOT NULL DEFAULT 'orca';
+                PRAGMA user_version = 5;
+                """,
+                transaction: transaction,
+                cancellationToken: ct)).ConfigureAwait(false);
+            await transaction.CommitAsync(ct).ConfigureAwait(false);
+        }
     }
 
     private static string? NullIfEmpty(string? value) => string.IsNullOrEmpty(value) ? null : value;
@@ -306,6 +322,7 @@ public sealed class SqliteApplicationStore : IApplicationStore
         public string? CompanyName { get; init; }
         public string? VacancyUrl { get; init; }
         public string VacancyText { get; init; } = "";
+        public string ProviderId { get; init; } = "";
         public string AgentId { get; init; } = "";
         public string ModelId { get; init; } = "";
         public string AdaptedAt { get; init; } = "";
@@ -318,7 +335,7 @@ public sealed class SqliteApplicationStore : IApplicationStore
         public bool IsAnswered { get; init; }
 
         public ApplicationRecord ToRecord() => new(
-            Id, JobId, CompanyName, VacancyUrl, VacancyText, AgentId, ModelId,
+            Id, JobId, CompanyName, VacancyUrl, VacancyText, ProviderId, NullIfEmpty(AgentId), ModelId,
             ParseDate(AdaptedAt), ParseDate(SubmittedAt), PdfFileName, Comment, Color, IsFavorite, IsRejected,
             IsAnswered);
     }

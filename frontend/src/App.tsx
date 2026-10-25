@@ -2,13 +2,13 @@ import { lazy, Suspense, useState } from 'react'
 import { asApiError } from './api/client'
 import type { CreateJobRequest, JobStepDto } from './api/types'
 import { AdaptButton } from './components/AdaptButton'
-import { AgentSelector } from './components/AgentSelector'
 import { ApplicationsHistory } from './components/ApplicationsHistory'
 import { BASE_CV_STORAGE_KEY, BaseCvInput } from './components/BaseCvInput'
 import { CancelButton } from './components/CancelButton'
 import { CommentInput } from './components/CommentInput'
 import { ErrorPanel } from './components/ErrorPanel'
 import { HealthBanner } from './components/HealthBanner'
+import { LlmSelector } from './components/LlmSelector'
 import { PdfPreview } from './components/PdfPreview'
 import { PipelineTabs, type PipelineTab } from './components/PipelineTabs'
 import { PromptsEditor } from './components/PromptsEditor'
@@ -17,15 +17,15 @@ import { StepPanel } from './components/StepPanel'
 import { SubmittedButton } from './components/SubmittedButton'
 import { VacancyInput } from './components/VacancyInput'
 import { VacancyMetaInput } from './components/VacancyMetaInput'
-import { useAgents } from './hooks/useAgents'
-import { useAgentSelection } from './hooks/useAgentSelection'
 import { useSubmitApplication } from './hooks/useApplications'
 import { useCancelJob } from './hooks/useCancelJob'
 import { useCreateJob } from './hooks/useCreateJob'
 import { isNotFound, useJob } from './hooks/useJob'
+import { useLlmSelection } from './hooks/useLlmSelection'
 import { readStorage, useLocalStorage, writeStorage } from './hooks/useLocalStorage'
 import { useNow } from './hooks/useNow'
 import { usePdfBlob } from './hooks/usePdfBlob'
+import { useProviders } from './hooks/useProviders'
 import { validateCv } from './lib/cvValidation'
 import { formatDuration } from './lib/format'
 import { COMMENT_TAB, focusStep, INPUT_TAB, jobLabels, panelId, plannedSteps, tabId } from './lib/pipeline'
@@ -59,8 +59,8 @@ export default function App() {
   const [cvText, setCvText] = useState(() => readStorage('localStorage', BASE_CV_STORAGE_KEY) ?? '')
   const cv = validateCv(cvText)
 
-  const agents = useAgents()
-  const selection = useAgentSelection(agents.data)
+  const providers = useProviders()
+  const llm = useLlmSelection(providers.data)
   const [reviewSetting, setReviewSetting] = useLocalStorage(REVIEW_STORAGE_KEY)
   const review = reviewSetting !== 'false'
 
@@ -80,12 +80,13 @@ export default function App() {
   const pdf = usePdfBlob(job.data)
 
   const buildRequest = (): CreateJobRequest | null => {
-    if (cv.status !== 'valid' || !selection.agentId || !selection.modelId) return null
+    if (cv.status !== 'valid' || !llm.complete || !llm.providerId || !llm.modelId) return null
     return {
       vacancyText,
       baseCv: cv.cv,
-      agentId: selection.agentId,
-      modelId: selection.modelId,
+      providerId: llm.providerId,
+      ...(llm.agentId && { agentId: llm.agentId }),
+      modelId: llm.modelId,
       review,
       // Empty fields are left out: they are optional.
       ...(companyName.trim() && { companyName: companyName.trim() }),
@@ -117,8 +118,7 @@ export default function App() {
   const conditions = {
     vacancyText,
     cvValid: cv.status === 'valid',
-    agentId: selection.agentId,
-    modelId: selection.modelId,
+    llmReady: llm.complete,
     submitting: createJob.isPending,
     jobStatus: current?.status ?? null,
     // The request is known only for a job started in this page; after a reload the form is empty anyway.
@@ -128,7 +128,7 @@ export default function App() {
       JSON.stringify(createJob.variables) === JSON.stringify(buildRequest()),
   }
   // The vacancy is optional: without it the base CV is exported as is.
-  const inputReady = cv.status === 'valid' && !!selection.agentId && !!selection.modelId
+  const inputReady = cv.status === 'valid' && llm.complete
   const applicationId = current?.applicationId ?? null
   const hasComment = comment.trim() !== ''
 
@@ -237,7 +237,8 @@ export default function App() {
         <>
           {step.name === 'adapt' && (
             <p className="hint">
-              Агент: {current.agentId} · модель: {current.modelId}
+              Провайдер: {current.providerId}
+              {current.agentId && <> · агент: {current.agentId}</>} · модель: {current.modelId}
               {current.companyName && <> · компания: {current.companyName}</>}
             </p>
           )}
@@ -282,7 +283,7 @@ export default function App() {
           </button>
         </nav>
       </header>
-      <HealthBanner />
+      <HealthBanner providerIds={providers.data?.map(p => p.id) ?? []} selectedProviderId={llm.providerId} />
       {promptsOpened && (
         <main className="prompts" hidden={!showPrompts}>
           <PromptsEditor />
@@ -319,19 +320,14 @@ export default function App() {
               {selected === COMMENT_TAB ? renderComment() : selectedStep ? renderStep(selectedStep) : renderInput()}
             </section>
           </main>
-          {/* Agent, model and the start, cancel and reset buttons stay in reach on every tab. */}
+          {/* Provider, agent, model and the start, cancel and reset buttons stay in reach on every tab. */}
           <footer className="app-footer" aria-label="Запуск">
-            {agents.error ? (
+            {providers.error ? (
               <div className="field-error" role="alert">
-                Не удалось загрузить список агентов: {agents.error.message}
+                Не удалось загрузить список провайдеров: {providers.error.message}
               </div>
             ) : (
-              <AgentSelector
-                agents={agents.data ?? []}
-                agentId={selection.agentId}
-                modelId={selection.modelId}
-                onChange={selection.select}
-              />
+              <LlmSelector providers={providers.data ?? []} llm={llm} />
             )}
             <div className="footer-actions">
               <ResetButton

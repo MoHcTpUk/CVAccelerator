@@ -9,10 +9,10 @@ namespace CvAccelerator.Llm.Orca;
 public static class OrcaServiceCollectionExtensions
 {
     /// <summary>
-    /// Registers <see cref="OrcaOptions"/> (section "Orca", formats validated on start), <see cref="OrcaCli"/>,
-    /// <see cref="ILlmClient"/> → <see cref="OrcaLlmClient"/> and <see cref="OrcaHealthCheck"/> as a service (the API
-    /// adds it to health checks). Requires <see cref="Core.Processes.IProcessRunner"/> and the agent catalog
-    /// (<c>AddCvAdaptation</c>).
+    /// Registers <see cref="OrcaOptions"/> (section "Orca" with the agent catalog, validated on start),
+    /// <see cref="OrcaCli"/>, the provider <see cref="ILlmProvider"/> → <see cref="OrcaLlmClient"/> and
+    /// <see cref="OrcaHealthCheck"/> as a service (the API adds it to health checks). Requires
+    /// <see cref="Core.Processes.IProcessRunner"/>.
     /// </summary>
     public static IServiceCollection AddOrcaLlmClient(this IServiceCollection services, IConfiguration configuration)
     {
@@ -30,7 +30,7 @@ public static class OrcaServiceCollectionExtensions
 
         services.TryAddSingleton(TimeProvider.System);
         services.TryAddSingleton<OrcaCli>();
-        services.TryAddSingleton<ILlmClient, OrcaLlmClient>();
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<ILlmProvider, OrcaLlmClient>());
         services.TryAddSingleton<OrcaHealthCheck>();
 
         return services;

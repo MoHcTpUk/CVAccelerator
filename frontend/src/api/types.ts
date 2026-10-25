@@ -1,8 +1,15 @@
 export type JobStatus = 'Queued' | 'Running' | 'AwaitingReview' | 'Succeeded' | 'Failed' | 'Cancelled';
 export type StepStatus = 'Pending' | 'Running' | 'Succeeded' | 'Failed';
 export interface AgentDto { id: string; displayName: string; models: string[] }
+/** An LLM provider; `agents` is null for one without agents: its models come from `GET /api/providers/{id}/models`. */
+export interface ProviderDto { id: string; displayName: string; defaultModelId: string | null; agents: AgentDto[] | null }
+/** A model of a provider without agents; prices are USD per million tokens. */
+export interface ModelDto {
+  id: string; name: string | null; contextLength: number | null; promptPrice: number | null; completionPrice: number | null
+}
 export interface CreateJobRequest {
-  vacancyText: string; baseCv: unknown; agentId: string; modelId: string; review?: boolean;
+  /** `agentId` is left out for a provider without agents. */
+  vacancyText: string; baseCv: unknown; providerId: string; agentId?: string; modelId: string; review?: boolean;
   /** Optional; recorded in the application history. */
   companyName?: string; vacancyUrl?: string;
 }
@@ -16,7 +23,7 @@ export interface JobStepDto {
 }
 export interface JobErrorDto { step: string; message: string; details: string | null }
 export interface JobDto {
-  id: string; status: JobStatus; agentId: string; modelId: string;
+  id: string; status: JobStatus; providerId: string; agentId: string | null; modelId: string;
   companyName: string | null; vacancyUrl: string | null;
   createdAt: string; startedAt: string | null; finishedAt: string | null;
   currentStep: string | null; steps: JobStepDto[]; error: JobErrorDto | null;
@@ -34,7 +41,7 @@ export interface CreateApplicationResponse { id: number }
 /** A sent CV in the history. `vacancyText` is set only when a single application is requested. */
 export interface ApplicationDto {
   id: number; jobId: string; companyName: string | null; vacancyUrl: string | null;
-  agentId: string; modelId: string; adaptedAt: string; submittedAt: string;
+  providerId: string; agentId: string | null; modelId: string; adaptedAt: string; submittedAt: string;
   pdfFileName: string; pdfUrl: string; cvUrl: string; vacancyText: string | null;
   comment: string | null; color: ApplicationColor | null; isFavorite: boolean; isRejected: boolean;
   isAnswered: boolean;

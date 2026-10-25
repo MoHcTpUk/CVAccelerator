@@ -4,7 +4,8 @@ namespace CvAccelerator.Api.Contracts;
 
 /// <summary>
 /// Body of <c>POST /api/jobs</c>. <see cref="BaseCv"/> is a JSON Resume object or a string containing it;
-/// all fields are checked by the endpoint, not by the binder. <see cref="Review"/> pauses the job after adaptation
+/// all fields are checked by the endpoint, not by the binder. <see cref="AgentId"/> is left out for a provider without
+/// agents. <see cref="Review"/> pauses the job after adaptation
 /// until <c>POST /api/jobs/{id}/approve</c> (default: no pause). <see cref="CompanyName"/> and <see cref="VacancyUrl"/>
 /// are optional and go to the application history. An empty <see cref="VacancyText"/> makes a PDF of the base CV
 /// without adaptation.
@@ -12,6 +13,7 @@ namespace CvAccelerator.Api.Contracts;
 public sealed record CreateJobRequest(
     string? VacancyText,
     JsonElement? BaseCv,
+    string? ProviderId,
     string? AgentId,
     string? ModelId,
     bool? Review = null,

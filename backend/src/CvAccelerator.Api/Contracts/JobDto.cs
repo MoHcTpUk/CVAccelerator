@@ -23,7 +23,8 @@ public sealed record JobErrorDto(string Step, string Message, string? Details);
 public sealed record JobDto(
     string Id,
     JobStatus Status,
-    string AgentId,
+    string ProviderId,
+    string? AgentId,
     string ModelId,
     string? CompanyName,
     string? VacancyUrl,
@@ -44,6 +45,7 @@ public sealed record JobDto(
         return new JobDto(
             job.Id.ToString(),
             job.Status,
+            job.ProviderId,
             job.AgentId,
             job.ModelId,
             job.CompanyName,

@@ -3,8 +3,17 @@ import { getHealth } from '../api/health'
 
 const HEALTH_INTERVAL_MS = 30_000
 
-/** Polls `/health`; shows what is Unhealthy (e.g. «Orca не запущена») or that the server is down. */
-export function HealthBanner() {
+interface Props {
+  /** Ids of all providers: their health checks are named after them. */
+  providerIds: string[]
+  selectedProviderId: string | null
+}
+
+/**
+ * Polls `/health`; shows what is Unhealthy (e.g. «Orca не запущена») or that the server is down. Checks of providers
+ * other than the selected one are skipped: they do not affect the jobs started from the UI.
+ */
+export function HealthBanner({ providerIds, selectedProviderId }: Props) {
   const { data, error } = useQuery({
     queryKey: ['health'],
     queryFn: ({ signal }) => getHealth(signal),
@@ -16,6 +25,7 @@ export function HealthBanner() {
     ? [error.message]
     : (data?.checks ?? [])
         .filter(c => c.status === 'Unhealthy')
+        .filter(c => c.name === selectedProviderId || !providerIds.includes(c.name))
         .map(c => `${c.name}: ${c.description ?? 'недоступно'}`)
   if (problems.length === 0) return null
 

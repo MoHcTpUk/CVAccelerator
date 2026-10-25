@@ -7,12 +7,12 @@
 ## 1. Цель
 
 Утилита берёт базовое CV (JSON) и текст вакансии (свободный текст), адаптирует CV под вакансию
-с помощью LLM (через Orca CLI) и возвращает готовый одностраничный PDF (A4), оптимизированный
+с помощью LLM (через провайдера: Orca CLI или OpenRouter) и возвращает готовый одностраничный PDF (A4), оптимизированный
 для прохождения ATS-фильтров.
 
 ```
 React UI ──HTTP (поллинг)──▶ ASP.NET Core API ──▶ IJobQueue ──▶ JobProcessor ──▶ PipelineRunner
-                                                                                  ├─ 1. adapt         (JSON → JSON, воркер Claude Code через Orca CLI)
+                                                                                  ├─ 1. adapt         (JSON → JSON, воркер Claude Code через Orca CLI или модель OpenRouter)
                                                                                   ├─ 2. review        (пауза: diff и правка JSON в UI, по галочке)
                                                                                   ├─ 3. render-latex  (JSON → LaTeX по эталонному шаблону)
                                                                                   └─ 4. export-pdf    (LaTeX → PDF, подгонка под «1 страница A4»)
@@ -29,7 +29,7 @@ LaTeX живёт только во временной папке задачи и
 | LaTeX-движок     | Tectonic 0.17 (XeTeX внутри)                           | Один бинарник, сам тянет пакеты, легко кладётся в Docker                |
 | Эталонный шаблон | `cv_template/` → `templates/latex/default/` (Scriban + адаптированный `resume.cls`) | См. §6 |
 | Режим API        | Асинхронные задачи (job) + поллинг                     | LLM-шаг занимает от 30 с до минут; SSE в этой итерации не реализован    |
-| LLM              | Supervised-воркер Claude Code через Orca CLI           | У Orca нет команды «промпт → stdout»; протокол подтверждён спайком      |
+| LLM              | Провайдеры: supervised-воркер Claude Code через Orca CLI; OpenRouter (HTTP chat completions) | У Orca нет команды «промпт → stdout», протокол подтверждён спайком; OpenRouter — сотни моделей без Orca, одним запросом |
 
 ## 3. Структура репозитория
 
@@ -47,8 +47,9 @@ CVAccelerator/
 │     │                                  #   рабочих папок, рендеринга, промптов (Processes/, Workspaces/, Rendering/,
 │     │                                  #   Prompts/), PathResolver
 │     ├─ CvAccelerator.Adaptation/       # Шаги adapt, copy-base-cv и review, Prompts/ (adapt-cv.md, PromptLibrary),
-│     │                                  #   ILlmClient, каталог агентов
-│     ├─ CvAccelerator.Llm.Orca/         # OrcaLlmClient, OrcaCli, OrcaHealthCheck
+│     │                                  #   ILlmClient, ILlmProvider, LlmProviderCatalog, LlmRouter
+│     ├─ CvAccelerator.Llm.Orca/         # Провайдер orca: OrcaLlmClient, OrcaCli, OrcaHealthCheck
+│     ├─ CvAccelerator.Llm.OpenRouter/   # Провайдер openrouter: OpenRouterLlmClient, OpenRouterModelCatalog, health
 │     ├─ CvAccelerator.Rendering.Latex/  # Шаг render-latex: Scriban, LatexEscaper, CvTemplateModelBuilder
 │     ├─ CvAccelerator.Export.Pdf/       # Шаг export-pdf: TectonicCompiler, OnePageFitter, стратегии, health, warm-up
 │     └─ CvAccelerator.Infrastructure/   # CliWrapProcessRunner, рабочие папки, InMemoryJobStore, очередь, JobProcessor,
@@ -63,7 +64,7 @@ CVAccelerator/
 
 Правило зависимостей: `Core` ни от чего не зависит (кроме
 `Microsoft.Extensions.*` абстракций и Options); подсистемы и `Infrastructure` зависят только от `Core`;
-исключение — `Llm.Orca` зависит ещё от `Adaptation`, потому что реализует `ILlmClient`. `Api` собирает всё вместе.
+исключение — `Llm.Orca` и `Llm.OpenRouter` зависят ещё от `Adaptation`, потому что реализуют `ILlmProvider`. `Api` собирает всё вместе.
 Общие абстракции (`IProcessRunner`, `IWorkspaceFactory`, `IJobStore`, `IJobQueue`, `ILatexRenderer`, `LayoutOptions`,
 `LatexDocument`, `IPromptStore`) объявлены в `Core`, реализации — в `Infrastructure` и подсистемах. Подсистемы общаются только через
 контекст пайплайна.
@@ -143,11 +144,18 @@ public sealed class PipelineContext
   `AdaptationPrompt(Text, Attachments, OutputFileName, SummaryFileName, Version)`. Спецификация воркера
   (`OrcaLlmClient.BuildSpec`) не редактируется.
 - `ILlmClient.CompleteAsync(LlmRequest, ct) → LlmResponse(Content, Summary?)`: `LlmRequest` — промпт, вложения
-  (`vacancy.txt`, `base-cv.json`), имя выходного файла (`adapted-cv.json`), необязательный файл отчёта (`summary.md`), агент, модель, таймаут, `CorrelationId`, `IProgress<string>`.
-  Реализация — `OrcaLlmClient`; папкой обмена управляет сам клиент. `Summary` — содержимое файла отчёта, а если агент
-  его не написал — тело `worker_done`.
-- `IAgentCatalog` / `AgentsOptions` (секция `Agents`, валидация при старте) — каталог для `GET /api/agents` и проверки
-  агента/модели в API.
+  (`vacancy.txt`, `base-cv.json`), имя выходного файла (`adapted-cv.json`), необязательный файл отчёта (`summary.md`),
+  провайдер, агент (`null` у провайдера без агентов), модель, таймаут, `CorrelationId`, `IProgress<string>`. Шаг
+  получает `LlmRouter`, который передаёт запрос провайдеру `ProviderId`.
+- `ILlmProvider : ILlmClient` — провайдер: `Id`, `DisplayName`, `Agents` (агенты с моделями или `null` — агентов нет,
+  модель выбирается из `GetModelsAsync()`), `DefaultModelId`. Реализации: `OrcaLlmClient` (`orca`, агенты из
+  `Orca:Agents`; папкой обмена управляет сам клиент; `Summary` — файл отчёта, а если агент его не написал — тело
+  `worker_done`) и `OpenRouterLlmClient` (`openrouter`, без агентов, каталог моделей OpenRouter). Регистрируются как
+  `IEnumerable<ILlmProvider>`; порядок регистрации в `Program.cs` — порядок в UI.
+- `LlmProviderCatalog` — список провайдеров для `GET /api/providers`, `ValidateAsync(provider, agent, model)` для
+  `POST /api/jobs` (у провайдера с агентами агент обязателен и должен предлагать модель; у провайдера без агентов
+  `agentId` не передаётся, модель — из каталога, а если каталог недоступен, модель проверяет сам провайдер) и
+  `Describe` — имя для статуса «… адаптирует CV…».
 
 ### Контракт промпта (`adapt-cv v4`)
 
@@ -203,19 +211,46 @@ public sealed class PipelineContext
 `OrcaInvocationException` с понятным сообщением по таблице `docs/orca-integration.md` §6 и `Details` (ответ Orca,
 хвост stderr, хвост транскрипта воркера).
 
-### Каталог агентов и моделей
+### Агенты Orca
 
-Конфигурационный, отдаётся фронтенду через `GET /api/agents` (без `orcaAgentId`):
+Конфигурационные (`Orca:Agents`, валидация при старте в `OrcaOptionsValidator`), отдаются фронтенду в
+`GET /api/providers` (без `orcaAgentId`):
 
 ```json
-"Agents": [
-  { "id": "claude-code", "displayName": "Claude Code", "orcaAgentId": "claude",
-    "models": [ "claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-4-5-20251001" ] }
-]
+"Orca": {
+  "Agents": [
+    { "id": "claude-code", "displayName": "Claude Code", "orcaAgentId": "claude",
+      "models": [ "claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-4-5-20251001" ] }
+  ]
+}
 ```
 
 Сейчас поддерживается только Claude Code. Другой агент, который Orca запускает через `--agent`
 (codex, cursor, opencode…), добавляется записью в каталоге без изменений кода (не проверялось).
+
+### Провайдер OpenRouter (`OpenRouterLlmClient`)
+
+Один запрос `POST {BaseUrl}chat/completions` на задачу (ключ — `OpenRouter:ApiKey` или `OPENROUTER_API_KEY`, заголовок
+`X-OpenRouter-Title`), без ретраев. Файлов на этом пути нет, а промпт тот же, что у Orca, поэтому клиент переводит
+файловый протокол в чат:
+
+- **system** — «нет файловой системы и shell; входные файлы — в `<file name="…">`; „записать файл X" — вернуть его
+  содержимое ключом `"X"` единственного JSON-объекта ответа (для `.json` — сам объект, иначе строка)»;
+- **user** — промпт и вложения в `<file name="vacancy.txt">…</file>`, `<file name="base-cv.json">…</file>`;
+- `response_format: json_object`, `max_tokens` (`OpenRouter:MaxTokens`, он же ограничивает резерв кредитов на время
+  запроса), плагин `response-healing` (`OpenRouter:ResponseHealing`) чинит некорректный JSON.
+
+Из ответа берётся JSON-объект (текст вокруг, например Markdown-ограда, игнорируется): ключ `adapted-cv.json` →
+`Content` (объект сериализуется с отступами), `summary.md` → `Summary`. Ошибки — `OpenRouterException` по-русски с
+началом ответа в `Details`: нет ключа, HTTP 400/401/402/403/408/429/502/503, `error` в теле при HTTP 200,
+`finish_reason: length` («ответ обрезан по `MaxTokens`»), таймаут `RequestTimeout`, ответ не JSON или без файла.
+Прогресс: «Запрос отправлен в OpenRouter», раз в минуту «Модель отвечает: N мин»; в лог — модель, upstream-провайдер,
+токены и `cost`.
+
+`OpenRouterModelCatalog` — публичный `GET models` (без ключа), кэш `ModelsCacheDuration` (при сбое обновления
+остаётся прежний список): только модели с текстовым выходом и `response_format`, без `:batch` (асинхронный Batch
+API); цены переводятся в $ за 1M токенов. `OpenRouterHealthCheck` — ключ задан и принят (`GET key`, в описании —
+метка ключа и остаток лимита).
 
 ## 6. Подсистема 2 — JSON → LaTeX
 
@@ -270,8 +305,9 @@ Modern эталона, плюс кириллица; Latin Modern кирилли�
 
 | Метод | Путь                    | Назначение                                                                 |
 | ----- | ----------------------- | -------------------------------------------------------------------------- |
-| GET   | `/api/agents`           | Каталог агентов и моделей                                                  |
-| POST  | `/api/jobs`             | Тело: `{ vacancyText, baseCv (объект или строка с JSON), agentId, modelId, review? (по умолчанию false), companyName?, vacancyUrl? }` → `202 { jobId }` + `Location`. `companyName` ≤ 200 символов, `vacancyUrl` — свободный текст ≤ 1000 символов (ссылка, email…); пустые — `null` |
+| GET   | `/api/providers`        | Провайдеры LLM: `[{ id, displayName, defaultModelId, agents: [{ id, displayName, models }] \| null }]` (`agents: null` — провайдер без агентов) |
+| GET   | `/api/providers/{id}/models` | Каталог моделей провайдера без агентов: `[{ id, name, contextLength, promptPrice, completionPrice }]` (цены — $ за 1M токенов); у провайдера с агентами — `[]`; `404` — нет провайдера, `502` — каталог недоступен |
+| POST  | `/api/jobs`             | Тело: `{ vacancyText, baseCv (объект или строка с JSON), providerId, agentId? (только у провайдера с агентами), modelId, review? (по умолчанию false), companyName?, vacancyUrl? }` → `202 { jobId }` + `Location`. `companyName` ≤ 200 символов, `vacancyUrl` — свободный текст ≤ 1000 символов (ссылка, email…); пустые — `null` |
 | GET   | `/api/jobs/{id}`        | `JobDto`: `status` (`Queued/Running/AwaitingReview/Succeeded/Failed/Cancelled`), `currentStep`, `steps[]` (статус, время, последнее сообщение, `artifactUrl`/`artifactFileName` — результат шага после успеха, `summary` — отчёт шага о сделанном), `error{step, message, details}`, `pdfUrl`, `fileName`, `reviewUrl` (только в `AwaitingReview`) |
 | GET   | `/api/jobs/{id}/review` | `{ baseCv, proposedCv }` — строки, сериализованные одинаково (`CvJson.Serialize`), чтобы построчный diff показывал только смысловые изменения; `409` вне `AwaitingReview` |
 | POST  | `/api/jobs/{id}/approve`| Тело: `{ cv (объект или строка с JSON) }` → `202`; задача снова в очереди и продолжает с `render-latex`. `400` — некорректное CV (задача ждёт дальше), `409` — задача не ожидает проверки, `503` — очередь полна (задача остаётся в `AwaitingReview`) |
@@ -280,8 +316,8 @@ Modern эталона, плюс кириллица; Latin Modern кирилли�
 | GET   | `/api/jobs/{id}/pdf`    | `application/pdf` (inline; `?download=1` → attachment), имя `cv-<company>-<date>.pdf` |
 | GET   | `/api/jobs/{id}/steps/{step}/artifact` | Результат шага (attachment): `adapt`/`review` — CV `.json`, `render-latex` — `.tex`, `export-pdf` — `.pdf`; имя `cv-<company>-<date>.<ext>`. `404`, пока шаг не сохранил результат (не выполнен, упал или скрыт) |
 | POST  | `/api/applications`     | «Отправлено»: тело `{ jobId, comment? }` (комментарий до 4000 символов, иначе `400`) → `201 { id }` + `Location`. `404` — задачи нет (истёк TTL), `409` — задача не `Succeeded` или уже отправлена. В `JobDto` после этого `applicationId` |
-| GET   | `/api/applications`     | История подач: избранные сверху, дальше новые сверху. `ApplicationDto` (`companyName`, `vacancyUrl`, `agentId`, `modelId`, `adaptedAt`, `submittedAt`, `pdfFileName`, `pdfUrl`, `cvUrl`, `comment`, `color`, `isFavorite`, `isRejected`, `isAnswered`) |
-| GET   | `/api/applications/export` | Вся история в CSV (attachment `applications-YYYY-MM-DD.csv`): разделитель — запятая, RFC 4180, UTF-8 с BOM, даты в локальном часовом поясе сервера; колонки — даты подачи и адаптации, компания, ссылка, агент, модель, PDF, избранное, отказ, ответили, цвет, комментарий, текст вакансии |
+| GET   | `/api/applications`     | История подач: избранные сверху, дальше новые сверху. `ApplicationDto` (`companyName`, `vacancyUrl`, `providerId`, `agentId` (`null` у провайдера без агентов), `modelId`, `adaptedAt`, `submittedAt`, `pdfFileName`, `pdfUrl`, `cvUrl`, `comment`, `color`, `isFavorite`, `isRejected`, `isAnswered`) |
+| GET   | `/api/applications/export` | Вся история в CSV (attachment `applications-YYYY-MM-DD.csv`): разделитель — запятая, RFC 4180, UTF-8 с BOM, даты в локальном часовом поясе сервера; колонки — даты подачи и адаптации, компания, ссылка, провайдер, агент, модель, PDF, избранное, отказ, ответили, цвет, комментарий, текст вакансии |
 | GET   | `/api/applications/{id}`| То же + `vacancyText` |
 | GET   | `/api/applications/{id}/pdf` | PDF подачи (inline; `?download=1` → attachment) |
 | GET   | `/api/applications/{id}/cv`  | Итоговое CV (JSON, attachment) |
@@ -291,7 +327,7 @@ Modern эталона, плюс кириллица; Latin Modern кирилли�
 | GET   | `/api/prompts/{id}`     | Один промпт / `404` |
 | PUT   | `/api/prompts/{id}`     | Тело `{ text }` — сохранить свой текст (действует на задачи, запущенные после); пустой или длиннее 100 000 символов → `400`; текст, равный встроенному, — сброс. `200` + `PromptDto` / `404` |
 | POST  | `/api/prompts/{id}/reset` | Вернуть встроенный текст. `200` + `PromptDto` / `404` |
-| GET   | `/health`               | `{ status, checks: [{ name: orca/tectonic, status, description, durationMs }] }`; 503 при Unhealthy |
+| GET   | `/health`               | `{ status, checks: [{ name: orca/openrouter/tectonic, status, description, durationMs }] }`; 503 при Unhealthy |
 
 - Задачи: `IJobQueue` (`ChannelJobQueue`, bounded `Channel<JobId>`, `Jobs:QueueCapacity`) + `JobProcessor :
   BackgroundService` (`Parallel.ForEachAsync`, `Jobs:MaxConcurrency`, по умолчанию 1), `IJobStore`
@@ -300,7 +336,7 @@ Modern эталона, плюс кириллица; Latin Modern кирилли�
 - История подач — `IApplicationStore` (`SqliteApplicationStore`: `Microsoft.Data.Sqlite` + Dapper, файл
   `Applications:DatabasePath`, WAL). Одна таблица `applications` (`job_id` UNIQUE — одна подача на задачу; компания и
   ссылка — NULL, если не указаны; даты — ISO 8601 UTC текстом). Схема создаётся при старте
-  (`ApplicationsDatabaseInitializer`), версия — `PRAGMA user_version` (сейчас 4: v2 добавила `comment`, `color`, `is_favorite`, v3 — `is_rejected`, v4 — `is_answered`). Итоговое CV задачи сохраняется
+  (`ApplicationsDatabaseInitializer`), версия — `PRAGMA user_version` (сейчас 5: v2 добавила `comment`, `color`, `is_favorite`, v3 — `is_rejected`, v4 — `is_answered`, v5 — `provider_id` со значением `orca` для старых записей; `agent_id` остаётся NOT NULL, у провайдера без агентов в нём пустая строка, в API — `null`). Итоговое CV задачи сохраняется
   в `IJobStore.SaveResultCvAsync` при успехе, чтобы попасть в историю.
 - Изменённые промпты — `IPromptStore` (`FilePromptStore`, папка `Prompts:Directory`, по умолчанию
   `~/.cv-accelerator/prompts`, создаётся при первом сохранении; файл `<id>.md` — текст пользователя, нет файла —
@@ -308,7 +344,7 @@ Modern эталона, плюс кириллица; Latin Modern кирилли�
 - Временные папки задач — `IWorkspaceFactory` (`Workspace:Root`, по умолчанию `<temp>/cv-accelerator/jobs`),
   удаляются после задачи; осиротевшие старше `OrphanMaxAge` чистит `WorkspaceJanitorService` при старте.
 - Входные данные отдельно не валидируются: если `baseCv` не десериализуется — `400 ProblemDetails` с текстом ошибки
-  парсинга (позиция в `LineNumber`/`BytePositionInLine`); пустая вакансия, неизвестный агент/модель — тоже 400.
+  парсинга (позиция в `LineNumber`/`BytePositionInLine`); неизвестный провайдер/агент/модель — тоже 400.
 - Логи — `ILogger` + Serilog (консоль), скоуп `JobId`. Успешные `GET` (поллинг UI) — уровень Debug, остальные
   запросы — Information, 5xx — Error.
 - Итоговый HTTP-контракт (поля DTO, коды ответов, тексты ошибок) — запись части 6 в `docs/plan/PROGRESS.md`.
@@ -316,17 +352,17 @@ Modern эталона, плюс кириллица; Latin Modern кирилли�
 ### Обработка ошибок
 
 - Каждая подсистема бросает своё исключение, наследник `PipelineException`
-  (`AdaptationException`, `OrcaInvocationException`, `LatexRenderException`,
+  (`AdaptationException`, `OrcaInvocationException`, `OpenRouterException`, `LatexRenderException`,
   `LatexCompilationException`, `OnePageFitException`): `Step`, понятное `Message` по-русски с подсказкой, что делать,
   `Details` (stderr Orca/Tectonic, выдержка из лога, хвост транскрипта воркера).
 - `PipelineRunner` не перехватывает исключения ради повтора: ловит один раз на верхнем уровне,
   пишет в лог и сохраняет в задачу `{ status: "Failed", error: { step, message, details } }`; непредвиденное
   исключение — «Внутренняя ошибка шага '…'».
 - `GET /api/jobs/{id}` отдаёт эту ошибку; `GET /api/jobs/{id}/pdf` для упавшей задачи — `409 ProblemDetails`.
-- Синхронные ошибки запроса (некорректный JSON, неизвестный агент/модель) — `400 ProblemDetails`
+- Синхронные ошибки запроса (некорректный JSON, неизвестный провайдер/агент/модель) — `400 ProblemDetails`
   через глобальный exception handler (`ApiExceptionHandler` + `AddProblemDetails`); неизвестный `/api/**` — 404.
-- Все внешние зависимости — через Options (`OrcaOptions`, `TectonicOptions`, `FitOptions`, `LatexOptions`,
-  `PipelineOptions`, `AgentsOptions`, `JobsOptions`, `WorkspaceOptions`); `Agents`, `Orca` и `Jobs` валидируются при
+- Все внешние зависимости — через Options (`OrcaOptions`, `OpenRouterOptions`, `TectonicOptions`, `FitOptions`,
+  `LatexOptions`, `PipelineOptions`, `JobsOptions`, `WorkspaceOptions`); `Orca` (с `Agents`), `OpenRouter` и `Jobs` валидируются при
   старте (`ValidateOnStart`), порядок шагов — `PipelineRunner.Validate()`.
 
 ## 9. Frontend (Vite + React + TypeScript)
@@ -342,9 +378,14 @@ Modern эталона, плюс кириллица; Latin Modern кирилли�
   центр (`scrollIntoView`) и подсвечивает её CSS-анимацией; после `animationend` подсветка снимается и при повторном
   показе строки не возвращается. Переключатель «История» в шапке открывает историю без подсветки.
 - `BaseCvInput` — загрузка `.json` / вставка текста, клиентская проверка JSON, последний CV в `localStorage`.
-- `AgentSelector` + `useAgentSelection` — агент → модели (из `GET /api/agents`), выбор в `localStorage`.
+- `LlmSelector` + `useLlmSelection` — провайдер → агент → модель (из `GET /api/providers`), выбор в `localStorage`
+  (`cvacc.provider`, `cvacc.agent`, `cvacc.model`; выбор без провайдера — первый провайдер, Orca). У провайдера без
+  агентов (OpenRouter) селекта агента нет, модель — поле с `<datalist>` из `GET /api/providers/{id}/models`
+  (`useProviderModels`, кэш на час): подсказки с ценой и контекстом, id не из каталога — «Модели нет в каталоге»
+  и кнопка неактивна (если каталог не загрузился — проверяет сервер). Смена провайдера или агента сбрасывает модель
+  на модель по умолчанию; агент Orca при переключении на OpenRouter запоминается.
 - Галочка «Проверить изменения перед генерацией PDF» (по умолчанию вкл., `localStorage`) → `review` в POST.
-- `AdaptButton` — POST `/api/jobs`; неактивна при невалидном CV, во время обработки и после успешной генерации, пока исходные данные (вакансия, компания, ссылка, CV, проверка, агент, модель) не изменятся. Без вакансии собирает PDF из базового CV.
+- `AdaptButton` — POST `/api/jobs`; неактивна при невалидном CV, во время обработки и после успешной генерации, пока исходные данные (вакансия, компания, ссылка, CV, проверка, провайдер, агент, модель) не изменятся. Без вакансии собирает PDF из базового CV.
 - Вкладка «Комментарий» (`CommentInput`) — последний шаг после пайплайна: заметка к подаче, уходит в
   `POST /api/applications` при нажатии «Отправлено» (пустая не отправляется). После подачи поле только для чтения,
   изменить комментарий можно в «Истории». «Сброс» очищает его.
@@ -358,7 +399,7 @@ Modern эталона, плюс кириллица; Latin Modern кирилли�
 - `JobProgress` — шаги пайплайна, их статус, время и последнее сообщение (поллинг раз в 1 с; id задачи в
   `sessionStorage`, поэтому перезагрузка страницы продолжает показывать прогресс).
 - `ErrorPanel` — при `Failed` или `400` показывает шаг, сообщение и раскрываемые детали; кнопка снова активна.
-- `HealthBanner` — поллинг `/health` раз в 30 с, баннер с Unhealthy-проверками («orca: Orca не запущена…»).
+- `HealthBanner` — поллинг `/health` раз в 30 с, баннер с Unhealthy-проверками («orca: Orca не запущена…», «openrouter: не задан API-ключ…»). Проверки провайдеров, кроме выбранного, не показываются: при выбранной Orca отсутствие ключа OpenRouter баннер не вызывает.
 - `PdfPreview` — `<iframe>` на blob URL (`/api/jobs/{id}/pdf`).
 - `StepPanel` — в шапке каждого шага ссылка «Скачать …» на `artifactUrl` шага (CV JSON, LaTeX, PDF); под сообщением —
   `StepSummary` («Что сделано») из `summary` шага (у `adapt` — отчёт агента).
@@ -387,7 +428,8 @@ Modern эталона, плюс кириллица; Latin Modern кирилли�
   (нужен общий job store).
 - Будущий образ: .NET + Tectonic с прогретым кэшем (`TECTONIC_CACHE_DIR`, `OnlyCached=true`); `docker-compose`:
   `api` + опционально `web` (nginx со сборкой React).
-- **Orca в контейнере не требуется**: в контейнере доступен офлайн-режим (`copy-base-cv`) либо нужен внешний Orca.
+- **Orca в контейнере не требуется**: в контейнере адаптация доступна через OpenRouter (нужен только ключ), доступен
+  офлайн-режим (`copy-base-cv`) либо нужен внешний Orca.
 
 ## 11. Статус реализации
 

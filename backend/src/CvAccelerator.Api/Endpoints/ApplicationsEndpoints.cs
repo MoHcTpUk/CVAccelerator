@@ -74,6 +74,7 @@ public static class ApplicationsEndpoints
                     request.CompanyName,
                     request.VacancyUrl,
                     request.VacancyText,
+                    request.ProviderId,
                     request.AgentId,
                     request.ModelId,
                     job.FinishedAt ?? now,

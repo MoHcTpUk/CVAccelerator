@@ -84,7 +84,7 @@ public sealed partial class JobProcessor(
                 throw new InvalidOperationException($"Job resumes after '{resumeAfter}' but has no approved CV.");
 
             if (resumeAfter is null)
-                LogJobStarted(request.AgentId, request.ModelId);
+                LogJobStarted(request.ProviderId, request.AgentId ?? "-", request.ModelId);
             else
                 LogJobResumed(resumeAfter);
 
@@ -260,8 +260,8 @@ public sealed partial class JobProcessor(
     [LoggerMessage(Level = LogLevel.Warning, Message = "Job {JobId} not found in the store (expired?); skipped")]
     private partial void LogJobMissing(JobId jobId);
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "Job started: agent {AgentId}, model {ModelId}")]
-    private partial void LogJobStarted(string agentId, string modelId);
+    [LoggerMessage(Level = LogLevel.Information, Message = "Job started: provider {ProviderId}, agent {AgentId}, model {ModelId}")]
+    private partial void LogJobStarted(string providerId, string agentId, string modelId);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Job is {Status}, not queued; skipped")]
     private partial void LogJobSkipped(JobStatus status);

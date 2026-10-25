@@ -13,6 +13,7 @@ import {
   MAX_COMMENT_LENGTH,
   sortApplications,
 } from '../lib/applications'
+import { formatLlm } from '../lib/format'
 import { vacancyLinkHref } from '../lib/vacancyUrl'
 import { ErrorPanel } from './ErrorPanel'
 
@@ -85,7 +86,7 @@ export function ApplicationsHistory({ highlightId = null }: Props) {
                 <th>Дата подачи</th>
                 <th>Компания</th>
                 <th>Вакансия</th>
-                <th>Агент · модель</th>
+                <th>Провайдер · агент · модель</th>
                 <th aria-label="Действия" />
               </tr>
             </thead>
@@ -217,7 +218,7 @@ function HistoryRow({
           <VacancyLink text={a.vacancyUrl} />
         </td>
         <td className="hint">
-          {a.agentId} · {a.modelId}
+          {formatLlm(a)}
         </td>
         <td>
           <div className="history-actions">

@@ -19,8 +19,11 @@ public sealed record LlmRequest
     /// </summary>
     public string? SummaryFileName { get; init; }
 
-    /// <summary>Agent id from the catalog, e.g. "claude-code".</summary>
-    public required string AgentId { get; init; }
+    /// <summary>Provider id from <see cref="LlmProviderCatalog"/>, e.g. "orca".</summary>
+    public required string ProviderId { get; init; }
+
+    /// <summary>Agent id of the provider, e.g. "claude-code"; <c>null</c> for a provider without agents.</summary>
+    public string? AgentId { get; init; }
 
     public required string ModelId { get; init; }
 

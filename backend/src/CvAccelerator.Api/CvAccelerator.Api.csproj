@@ -8,6 +8,7 @@
     <ProjectReference Include="..\CvAccelerator.Core\CvAccelerator.Core.csproj" />
     <ProjectReference Include="..\CvAccelerator.Adaptation\CvAccelerator.Adaptation.csproj" />
     <ProjectReference Include="..\CvAccelerator.Llm.Orca\CvAccelerator.Llm.Orca.csproj" />
+    <ProjectReference Include="..\CvAccelerator.Llm.OpenRouter\CvAccelerator.Llm.OpenRouter.csproj" />
     <ProjectReference Include="..\CvAccelerator.Rendering.Latex\CvAccelerator.Rendering.Latex.csproj" />
     <ProjectReference Include="..\CvAccelerator.Export.Pdf\CvAccelerator.Export.Pdf.csproj" />
     <ProjectReference Include="..\CvAccelerator.Infrastructure\CvAccelerator.Infrastructure.csproj" />

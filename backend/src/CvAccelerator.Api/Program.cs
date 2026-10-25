@@ -7,6 +7,7 @@ using CvAccelerator.Api.Logging;
 using CvAccelerator.Core;
 using CvAccelerator.Export.Pdf;
 using CvAccelerator.Infrastructure;
+using CvAccelerator.Llm.OpenRouter;
 using CvAccelerator.Llm.Orca;
 using CvAccelerator.Rendering.Latex;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
@@ -24,7 +25,9 @@ builder.Services.AddSerilog((services, configuration) => configuration
 builder.Services.AddCvCore(builder.Configuration);
 builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddCvAdaptation(builder.Configuration);
+// LLM providers, listed in the UI in this order.
 builder.Services.AddOrcaLlmClient(builder.Configuration);
+builder.Services.AddOpenRouterLlmClient(builder.Configuration);
 builder.Services.AddLatexRendering(builder.Configuration);
 builder.Services.AddPdfExport(builder.Configuration);
 
@@ -50,6 +53,7 @@ builder.Services.AddExceptionHandler<ApiExceptionHandler>();
 
 builder.Services.AddHealthChecks()
     .AddCheck<OrcaHealthCheck>("orca")
+    .AddCheck<OpenRouterHealthCheck>("openrouter")
     .AddCheck<TectonicHealthCheck>("tectonic");
 
 var app = builder.Build();
@@ -64,7 +68,7 @@ app.UseDefaultFiles();
 app.UseStaticFiles();
 
 var api = app.MapGroup("/api");
-api.MapAgentsEndpoints();
+api.MapProvidersEndpoints();
 api.MapJobsEndpoints();
 api.MapApplicationsEndpoints();
 api.MapPromptsEndpoints();

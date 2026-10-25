@@ -6,6 +6,7 @@
     <Project Path="src/CvAccelerator.Export.Pdf/CvAccelerator.Export.Pdf.csproj" />
     <Project Path="src/CvAccelerator.Infrastructure/CvAccelerator.Infrastructure.csproj" />
     <Project Path="src/CvAccelerator.Llm.Orca/CvAccelerator.Llm.Orca.csproj" />
+    <Project Path="src/CvAccelerator.Llm.OpenRouter/CvAccelerator.Llm.OpenRouter.csproj" />
     <Project Path="src/CvAccelerator.Rendering.Latex/CvAccelerator.Rendering.Latex.csproj" />
   </Folder>
 </Solution>

@@ -1,7 +1,6 @@
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
-using CvAccelerator.Adaptation.Agents;
 using CvAccelerator.Adaptation.Llm;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -9,18 +8,32 @@ using Microsoft.Extensions.Options;
 namespace CvAccelerator.Llm.Orca;
 
 /// <summary>
-/// <see cref="ILlmClient"/> over an Orca supervised worker (docs/orca-integration.md §3): the request goes to an exchange
-/// folder, a Claude Code (or another catalog agent) worker writes the output file and reports <c>worker_done</c>.
-/// Every job gets its own coordinator terminal and Run; everything is cleaned up in <c>finally</c>. No retries.
+/// Provider "orca": <see cref="ILlmClient"/> over an Orca supervised worker (docs/orca-integration.md §3). The request
+/// goes to an exchange folder, a Claude Code (or another <see cref="OrcaOptions.Agents"/> agent) worker writes the
+/// output file and reports <c>worker_done</c>. Every job gets its own coordinator terminal and Run; everything is
+/// cleaned up in <c>finally</c>. No retries.
 /// </summary>
 public sealed partial class OrcaLlmClient(
     OrcaCli cli,
-    IAgentCatalog agentCatalog,
     IOptions<OrcaOptions> options,
     TimeProvider timeProvider,
-    ILogger<OrcaLlmClient> logger) : ILlmClient
+    ILogger<OrcaLlmClient> logger) : ILlmProvider
 {
+    public const string ProviderId = "orca";
+
     public const string InstructionsFileName = "instructions.md";
+
+    public string Id => ProviderId;
+
+    public string DisplayName => "Orca";
+
+    public IReadOnlyList<LlmAgentInfo>? Agents =>
+        [.. options.Value.Agents.Select(a => new LlmAgentInfo(a.Id, a.DisplayName, [.. a.Models]))];
+
+    public string? DefaultModelId => null;
+
+    public Task<IReadOnlyList<LlmModelInfo>> GetModelsAsync(CancellationToken ct) =>
+        Task.FromResult<IReadOnlyList<LlmModelInfo>>([]);
 
     private const int MaxCorrelationLength = 64;
     private const int MaxMessageTailLength = 300;
@@ -31,11 +44,13 @@ public sealed partial class OrcaLlmClient(
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        if (!agentCatalog.TryResolve(request.AgentId, request.ModelId, out var agent))
-            throw new OrcaInvocationException(
-                $"Неизвестный агент '{request.AgentId}' или модель '{request.ModelId}': их нет в каталоге агентов (Agents).");
-
         var o = options.Value;
+        var agent = o.Agents.FirstOrDefault(a =>
+            string.Equals(a.Id, request.AgentId, StringComparison.Ordinal)
+            && a.Models.Contains(request.ModelId, StringComparer.Ordinal))
+            ?? throw new OrcaInvocationException(
+                $"Неизвестный агент '{request.AgentId}' или модель '{request.ModelId}': их нет в каталоге агентов (Orca:Agents).");
+
         var correlation = SanitizeCorrelationId(request.CorrelationId);
         var jobDirectory = Path.Combine(
             o.GetJobsPath(), $"{correlation}-{Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(4))}");

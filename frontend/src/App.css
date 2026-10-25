@@ -208,7 +208,12 @@ h3 {
 
 .app-footer .field-row {
   flex: 1 1 360px;
-  max-width: 640px;
+  max-width: 860px;
+}
+
+/* A catalog model id (e.g. "anthropic/claude-sonnet-5.5") needs more room than a select. */
+.field-row .model-field {
+  flex: 2 1 280px;
 }
 
 .footer-actions {
@@ -285,7 +290,8 @@ h3 {
     font-size: 0.85em;
   }
 
-  .app-footer select {
+  .app-footer select,
+  .app-footer input {
     padding: 6px 8px;
   }
 

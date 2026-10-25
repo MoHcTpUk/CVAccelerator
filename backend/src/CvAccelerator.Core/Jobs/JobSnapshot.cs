@@ -48,7 +48,8 @@ public sealed record JobSnapshot
     public required DateTimeOffset CreatedAt { get; init; }
     public DateTimeOffset? StartedAt { get; init; }
     public DateTimeOffset? FinishedAt { get; init; }
-    public required string AgentId { get; init; }
+    public required string ProviderId { get; init; }
+    public string? AgentId { get; init; }
     public required string ModelId { get; init; }
     public string? CompanyName { get; init; }
     public string? VacancyUrl { get; init; }
@@ -80,6 +81,7 @@ public sealed record JobSnapshot
             Id = id,
             Status = JobStatus.Queued,
             CreatedAt = now,
+            ProviderId = request.ProviderId,
             AgentId = request.AgentId,
             ModelId = request.ModelId,
             CompanyName = request.CompanyName,

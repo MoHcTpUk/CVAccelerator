@@ -31,7 +31,7 @@ PIDS+=($!)
 PIDS+=($!)
 
 echo
-echo "API:      http://localhost:5080 (GET /api/agents, /health)"
+echo "API:      http://localhost:5080 (GET /api/providers, /health)"
 echo "Frontend: http://localhost:5173"
 echo "Ctrl+C stops both."
 echo

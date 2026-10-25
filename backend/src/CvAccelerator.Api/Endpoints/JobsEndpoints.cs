@@ -1,6 +1,6 @@
 using System.Text.Json;
 using CvAccelerator.Adaptation;
-using CvAccelerator.Adaptation.Agents;
+using CvAccelerator.Adaptation.Llm;
 using CvAccelerator.Api.Contracts;
 using CvAccelerator.Api.Errors;
 using CvAccelerator.Core.Cv;
@@ -46,21 +46,18 @@ public static class JobsEndpoints
 
     private static async Task<IResult> CreateAsync(
         CreateJobRequest body,
-        IAgentCatalog catalog,
+        LlmProviderCatalog providers,
         IPipelineRunner pipeline,
         IJobStore store,
         IJobQueue queue,
         TimeProvider timeProvider,
         CancellationToken ct)
     {
-        var agentId = body.AgentId ?? "";
+        var providerId = body.ProviderId ?? "";
+        var agentId = string.IsNullOrEmpty(body.AgentId) ? null : body.AgentId;
         var modelId = body.ModelId ?? "";
-        if (!catalog.TryResolve(agentId, modelId, out _))
-        {
-            throw new BadRequestException(catalog.Agents.Any(a => string.Equals(a.Id, agentId, StringComparison.Ordinal))
-                ? $"Модель '{modelId}' недоступна для агента '{agentId}'"
-                : $"Неизвестный агент '{agentId}'");
-        }
+        if (await providers.ValidateAsync(providerId, agentId, modelId, ct).ConfigureAwait(false) is { } problem)
+            throw new BadRequestException(problem);
 
         var baseCv = ParseCv(body.BaseCv, "baseCv");
         var companyName = ParseCompanyName(body.CompanyName);
@@ -70,7 +67,8 @@ public static class JobsEndpoints
         var review = body.Review ?? false;
         // Without a vacancy text the base CV is used as is: the "adapt" step does not call the LLM.
         var vacancyText = string.IsNullOrWhiteSpace(body.VacancyText) ? "" : body.VacancyText;
-        var request = new AdaptationRequest(vacancyText, baseCv, agentId, modelId, review, companyName, vacancyUrl);
+        var request = new AdaptationRequest(
+            vacancyText, baseCv, providerId, agentId, modelId, review, companyName, vacancyUrl);
         // Without a review the "review" step passes instantly: it is not shown.
         var stepNames = review
             ? pipeline.StepNames

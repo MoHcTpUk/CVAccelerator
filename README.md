@@ -1,11 +1,12 @@
 # CV Accelerator
 
-Утилита адаптирует базовое CV (JSON Resume) под текст вакансии с помощью LLM-агента (Claude Code через
-Orca CLI) и выдаёт одностраничный PDF A4, рассчитанный на прохождение ATS-фильтров.
+Утилита адаптирует базовое CV (JSON Resume) под текст вакансии с помощью LLM — через провайдера Orca (агент
+Claude Code через Orca CLI) или OpenRouter (любая модель его каталога) — и выдаёт одностраничный PDF A4,
+рассчитанный на прохождение ATS-фильтров.
 
 ```
 React UI ──HTTP──▶ ASP.NET Core API ──▶ очередь задач ──▶ Pipeline
-                                                           ├─ adapt         JSON → JSON (воркер Claude Code через Orca)
+                                                           ├─ adapt         JSON → JSON (провайдер: воркер Claude Code через Orca или модель OpenRouter)
                                                            ├─ review        пауза: diff и правка JSON в UI (по галочке)
                                                            ├─ render-latex  JSON → LaTeX (Scriban-шаблон)
                                                            └─ export-pdf    LaTeX → PDF (Tectonic, подгонка под 1 стр. A4)
@@ -24,10 +25,12 @@ UI и API в production — один процесс (`out/app`). Задачи х
 | [.NET SDK](https://dotnet.microsoft.com/download) | 10.0.100+ (`global.json`) | backend, `scripts/check-pdf.cs` |
 | [Node.js](https://nodejs.org) | 24+ (npm 11) | сборка frontend |
 | [Tectonic](https://tectonic-typesetting.github.io) | 0.17 | LaTeX → PDF (`brew install tectonic`) |
-| Orca с агентом Claude Code | 1.4.221+ | шаг `adapt`; приложение Orca должно быть запущено |
+| Orca с агентом Claude Code | 1.4.221+ | провайдер `orca` шага `adapt`; приложение Orca должно быть запущено |
+| API-ключ [OpenRouter](https://openrouter.ai/settings/keys) | — | провайдер `openrouter` шага `adapt` (необязательно) |
 | `python3`, `curl`, `git` | — | скрипты |
 
-Без Orca продукт работает в офлайн-режиме (CV без адаптации, см. ниже).
+Для адаптации нужен хотя бы один провайдер: запущенная Orca или ключ OpenRouter. Без них продукт работает в
+офлайн-режиме (CV без адаптации, см. ниже).
 
 ## Разовая настройка
 
@@ -42,6 +45,10 @@ scripts/orca-setup-workspace.sh
 mkdir -p /tmp/cvacc-warmup && cp templates/latex/default/resume.cls /tmp/cvacc-warmup/ \
   && printf '\\documentclass{resume}\n\\begin{document}\nwarm-up\n\\end{document}\n' > /tmp/cvacc-warmup/w.tex \
   && tectonic -X compile /tmp/cvacc-warmup/w.tex && rm -rf /tmp/cvacc-warmup
+
+# 3. OpenRouter (необязательно): ключ — в переменной окружения процесса API, не в appsettings.json и не в git.
+#    Например, в ~/.zshrc, затем перезапустите scripts/dev.sh / serve-dev.sh:
+export OPENROUTER_API_KEY=sk-or-v1-...
 ```
 
 ## Запуск
@@ -70,7 +77,7 @@ cd out/app && ASPNETCORE_URLS=http://localhost:5080 dotnet CvAccelerator.Api.dll
 ```
 
 Запускать нужно **из `out/app`**: content root = текущая папка, иначе не найдутся `appsettings.json` и `wwwroot`
-(ошибка «Agents: the agent catalog is empty»). Шаблоны LaTeX ищутся относительно папки приложения.
+(ошибка «Orca:Agents: the agent catalog is empty»). Шаблоны LaTeX ищутся относительно папки приложения.
 
 ## Как пользоваться
 
@@ -81,8 +88,10 @@ cd out/app && ASPNETCORE_URLS=http://localhost:5080 dotnet CvAccelerator.Api.dll
 2. Загрузите базовое CV (`.json` в формате [JSON Resume](https://jsonresume.org/schema), пример —
    [`samples/base-cv.json`](samples/base-cv.json)) или вставьте JSON. Ошибка разбора показывается сразу, CV
    запоминается в браузере.
-3. Выберите агента и модель, нажмите «Адаптировать». Прогресс шагов обновляется раз в секунду; перезагрузка
-   страницы не прерывает задачу.
+3. В футере выберите провайдера, агента и модель, нажмите «Адаптировать». У Orca — агент (Claude Code) и его
+   модели из конфига. У OpenRouter агентов нет: модель вводится с подсказками из всего каталога OpenRouter (под
+   полем — цена за 1M токенов и контекст; id не из каталога подсвечивается). Выбор запоминается в браузере.
+   Прогресс шагов обновляется раз в секунду; перезагрузка страницы не прерывает задачу.
 4. С галочкой «Проверить изменения перед генерацией PDF» (по умолчанию включена) после адаптации задача
    останавливается: справа — diff базового и адаптированного JSON в стиле Git (красное — было, зелёное — стало,
    изменённые слова выделены; вид «Построчно» или «Рядом»). Отдельные изменения можно принять или откатить, JSON —
@@ -91,7 +100,7 @@ cd out/app && ASPNETCORE_URLS=http://localhost:5080 dotnet CvAccelerator.Api.dll
 5. Результат — предпросмотр PDF и кнопка «Скачать PDF» (`cv-<компания>-<дата>.pdf`). При ошибке — шаг, сообщение
    и раскрываемые подробности.
 6. Отправили CV работодателю — при желании оставьте заметку на последнем шаге «Комментарий» и нажмите в футере
-   «Отправлено»: компания, ссылка, текст вакансии, комментарий, агент и модель, итоговое CV (JSON), PDF, дата
+   «Отправлено»: компания, ссылка, текст вакансии, комментарий, провайдер, агент и модель, итоговое CV (JSON), PDF, дата
    адаптации и дата подачи сохраняются в БД. Кнопка доступна, пока задача жива
    (`Jobs:Ttl`). Раздел «История» в шапке — все подачи (новые сверху), поиск по компании, PDF, JSON, текст вакансии,
    удаление. Подач в одну компанию и на одну вакансию может быть сколько угодно.
@@ -99,8 +108,9 @@ cd out/app && ASPNETCORE_URLS=http://localhost:5080 dotnet CvAccelerator.Api.dll
    на следующие запуски) или «Сбросить по умолчанию» — вернуть встроенный текст. Плейсхолдеры вида
    `{{OUTPUT_FILE}}` при запуске заменяются именами файлов; под редактором видно, каких из них нет в тексте.
 
-Сквозной сценарий занимает 30–60 с на `claude-sonnet-5-5`/`claude-opus-5-5` и 2–3 мин на
-`claude-haiku-4-5-20251001` (почти всё — работа модели). Пример вакансии — [`samples/vacancy-example.txt`](samples/vacancy-example.txt).
+Сквозной сценарий через Orca занимает 30–60 с на `claude-sonnet-5-5`/`claude-opus-5-5` и 2–3 мин на
+`claude-haiku-4-5-20251001` (почти всё — работа модели); через OpenRouter — один запрос к модели, обычно быстрее
+(OpenRouter платный: стоимость запроса — в логе API). Пример вакансии — [`samples/vacancy-example.txt`](samples/vacancy-example.txt).
 
 ## Конфигурация
 
@@ -127,16 +137,23 @@ cd out/app && ASPNETCORE_URLS=http://localhost:5080 dotnet CvAccelerator.Api.dll
 | | `CompileTimeout` | `00:02:00` | таймаут одной компиляции |
 | | `WarmUpOnStartup` | `true` | прогрев кэша в фоне при старте |
 | `Latex:Fit` | `MaxAttempts` | `10` | предел компиляций при подгонке под 1 страницу (цепочка — 7) |
-| `Agents` | `[]` | Claude Code: `claude-opus-5-5`, `claude-sonnet-5-5`, `claude-haiku-4-5-20251001` | каталог агентов/моделей для UI; `orcaAgentId` — id агента Orca |
-| `Orca` | `ExecutablePath` | `orca` | Orca CLI |
+| `Orca` | `Agents` | Claude Code: `claude-opus-5-5`, `claude-sonnet-5-5`, `claude-haiku-4-5-20251001` | агенты провайдера `orca` и их модели для UI; `orcaAgentId` — id агента Orca |
+| | `ExecutablePath` | `orca` | Orca CLI |
 | | `WorkspacePath` | `~/.cv-accelerator/orca-workspace` | папка воркеров (`scripts/orca-setup-workspace.sh`) |
 | | `WorktreeSelector` | `""` → `path:<WorkspacePath>` | селектор `--worktree` |
 | | `WorkerTimeout` | `00:15:00` | дедлайн работы агента |
 | | `CommandTimeout`, `WorkerStartTimeout`, `WaitSlice`, `IdleRecheckSlice`, `CleanupTimeout` | `1 мин`, `3 мин`, `1 мин`, `10 с`, `30 с` | см. [docs/orca-integration.md §9](docs/orca-integration.md) |
 | | `KeepExchangeDirectories` | `false` | не удалять `jobs/<id>/` в папке воркеров |
+| `OpenRouter` | `ApiKey` | `""` → `OPENROUTER_API_KEY` | ключ провайдера `openrouter`; задавайте переменной окружения |
+| | `DefaultModel` | `anthropic/claude-sonnet-5.5` | модель, предлагаемая в UI при выборе OpenRouter |
+| | `MaxTokens` | `16000` | `max_tokens` ответа; ограничивает и резерв кредитов на время запроса |
+| | `RequestTimeout` | `00:05:00` | дедлайн одного запроса к модели |
+| | `ResponseHealing` | `true` | плагин OpenRouter, чинящий некорректный JSON в ответе |
+| | `ModelsCacheDuration` / `CatalogTimeout` | `01:00:00` / `00:00:15` | кэш каталога моделей; таймаут запросов каталога и health check |
+| | `BaseUrl`, `AppTitle` | `https://openrouter.ai/api/v1/`, `CV Accelerator` | адрес API; имя приложения в статистике OpenRouter |
 | `Serilog` | `MinimumLevel` | `Information` (`Debug` в Development) | успешные `GET` (поллинг) пишутся на уровне Debug |
 
-Часто нужные переменные: `ASPNETCORE_URLS`, `Orca__ExecutablePath`, `Latex__Tectonic__ExecutablePath`,
+Часто нужные переменные: `ASPNETCORE_URLS`, `OPENROUTER_API_KEY`, `Orca__ExecutablePath`, `Latex__Tectonic__ExecutablePath`,
 `Latex__Tectonic__CacheDirectory`, `Workspace__Root`, `Jobs__MaxConcurrency`, `Pipeline__Steps__0`, `Applications__DatabasePath`.
 
 ### Офлайн-режим (без LLM)
@@ -147,8 +164,8 @@ Pipeline__Steps__0=copy-base-cv scripts/dev.sh
 cd out/app && Pipeline__Steps__0=copy-base-cv ASPNETCORE_URLS=http://localhost:5080 dotnet CvAccelerator.Api.dll
 ```
 
-Базовое CV без изменений проходит `render-latex` и `export-pdf`; Orca не вызывается (health check `orca` при этом
-может быть Unhealthy — на работу не влияет).
+Базовое CV без изменений проходит `render-latex` и `export-pdf`; провайдеры не вызываются (health checks `orca` и
+`openrouter` при этом могут быть Unhealthy — на работу не влияет).
 
 Без API и без адаптации — скомпилировать CV шаблоном из `templates/latex/` как есть (тот же рендер, Tectonic и
 подгонка под одну страницу, что в `render-latex` + `export-pdf`):
@@ -172,6 +189,7 @@ dotnet run scripts/render-cv.cs -- my-cv.json --template default --out out/my --
 dotnet build backend/CvAccelerator.slnx                       # 0 warnings (TreatWarningsAsErrors)
 (cd frontend && npm ci && npm run lint && npm run build)
 scripts/smoke-api.sh [--model claude-sonnet-5-5]              # сквозной прогон против запущенного API, PDF → out/
+scripts/smoke-api.sh --provider openrouter --model google/gemini-3.8-flash   # то же через OpenRouter
 dotnet run scripts/check-pdf.cs -- out/<файл>.pdf --expect-pages 1 --expect-a4 --contains "Kafka"
 ```
 
@@ -187,11 +205,17 @@ dotnet run scripts/check-pdf.cs -- out/<файл>.pdf --expect-pages 1 --expect-
 | «Рабочая папка воркеров не настроена/не зарегистрирована» | `scripts/orca-setup-workspace.sh` |
 | Шаг `adapt` долго «Агент работает: N мин» | Откройте вкладку воркера в Orca: агент мог ждать действия пользователя (диалог доверия, лимиты подписки). Задача остановится по `Orca:WorkerTimeout` (15 мин) с сообщением «Агент не завершил работу…»; «Агент ожидает действия пользователя в Orca» — то же, обнаруженное раньше. Не кликайте во вкладку воркера: Orca передаст терминал вам, и бэкенд оставит его открытым |
 | «Агент завершил работу, не сообщив результат» | Обычно неверный id модели (Orca его не проверяет) или сбой агента; текст последнего ответа — в «Подробностях» |
+| Баннер «openrouter: не задан API-ключ» / «Не задан API-ключ OpenRouter» на `adapt` | Задайте `OPENROUTER_API_KEY` в окружении процесса API и перезапустите его. Если OpenRouter не нужен — баннер можно игнорировать |
+| «OpenRouter отклонил API-ключ (401)» / баннер «API-ключ недействителен» | Ключ отозван или с опечаткой — создайте новый на openrouter.ai/settings/keys |
+| «Недостаточно кредитов OpenRouter (402)» | Пополните баланс или поднимите лимит ключа; остаток лимита ключа виден в `/health` |
+| «Модели нет в каталоге OpenRouter» в UI / 400 «Модель … не найдена в каталоге OpenRouter» | Выберите id из подсказок (каталог обновляется раз в `OpenRouter:ModelsCacheDuration`) |
+| «Ответ модели обрезан: достигнут лимит OpenRouter:MaxTokens» | Рассуждающие модели тратят токены на размышления — увеличьте `OpenRouter__MaxTokens` или выберите другую модель |
+| «Ответ модели не является корректным JSON» / «В ответе модели нет файла adapted-cv.json» | Модель не следует формату ответа — выберите другую; ответ — в «Подробностях» |
 | «Tectonic не смог скачать пакеты LaTeX» / «Кэш пакетов Tectonic пуст…» | Нет сети при холодном кэше или включён `OnlyCached` без прогрева — прогрейте кэш (раздел «Разовая настройка») |
 | «Компиляция LaTeX не уложилась в 120 с» на первой задаче | Холодный кэш Tectonic: дождитесь окончания прогрева (лог «Tectonic package cache warmed up») или увеличьте `Latex__Tectonic__CompileTimeout` |
 | «CV не помещается на одну страницу даже при минимальных параметрах вёрстки» | Сократите базовое CV (пункты опыта, навыки). Подгонка уменьшает интервалы, поля (до 0.3in) и шрифт (до 10pt) |
 | `Failed to bind to address http://127.0.0.1:5080: address already in use` | Порт занят (часто — забытый процесс API): `lsof -nP -iTCP:5080 -sTCP:LISTEN`, остановите его или задайте другой `ASPNETCORE_URLS` (в dev ещё и proxy в `frontend/vite.config.ts`) |
-| Production не стартует: «the agent catalog is empty», «WebRootPath was not found» | Запуск не из `out/app` — см. «Запуск» |
+| Production не стартует: «Orca:Agents: the agent catalog is empty», «WebRootPath was not found» | Запуск не из `out/app` — см. «Запуск» |
 
 ## Docker (на будущее)
 
@@ -202,15 +226,16 @@ Dockerfile в этой итерации не пишется; код к нему 
   `Latex__Tectonic__CacheDirectory=/opt/tectonic-cache`, `Latex__Tectonic__OnlyCached=true`.
 - `WORKDIR` = папка приложения (content root), `Workspace__Root` — volume или tmpfs.
 - Абсолютных и машинно-специфичных путей в коде и конфиге нет; всё переопределяется переменными окружения.
-  Health check `/health` проверяет `orca` и `tectonic`; состояние — только `IJobStore` (in-memory).
-- **Orca в контейнере не требуется и не запускается**: в контейнере доступен офлайн-режим
-  (`Pipeline__Steps__0=copy-base-cv`) либо нужен внешний Orca (удалённый runtime) — это задача следующих итераций.
+  Health check `/health` проверяет `orca`, `openrouter` и `tectonic`; состояние — только `IJobStore` (in-memory).
+- **Orca в контейнере не требуется и не запускается**: в контейнере адаптация доступна через OpenRouter
+  (`OPENROUTER_API_KEY`), доступен офлайн-режим (`Pipeline__Steps__0=copy-base-cv`) либо нужен внешний Orca
+  (удалённый runtime) — это задача следующих итераций.
 - Frontend можно отдавать тем же процессом (`wwwroot`) или отдельным nginx-контейнером.
 
 ## Структура репозитория
 
 ```
-backend/                     .NET 10: CvAccelerator.slnx, src/ (Api, Core, Adaptation, Llm.Orca,
+backend/                     .NET 10: CvAccelerator.slnx, src/ (Api, Core, Adaptation, Llm.Orca, Llm.OpenRouter,
                              Rendering.Latex, Export.Pdf, Infrastructure)
 frontend/                    Vite + React + TypeScript (сборка → backend/src/CvAccelerator.Api/wwwroot)
 templates/latex/default/     LaTeX-шаблон CV: cv.tex.scriban + resume.cls (README внутри)

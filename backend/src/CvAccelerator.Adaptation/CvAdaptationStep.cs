@@ -1,5 +1,4 @@
 using System.Text;
-using CvAccelerator.Adaptation.Agents;
 using CvAccelerator.Adaptation.Llm;
 using CvAccelerator.Adaptation.Prompts;
 using CvAccelerator.Core.Cv;
@@ -14,7 +13,7 @@ namespace CvAccelerator.Adaptation;
 /// </summary>
 public sealed partial class CvAdaptationStep(
     PromptBuilder promptBuilder,
-    IAgentCatalog agentCatalog,
+    LlmProviderCatalog providerCatalog,
     ILlmClient llmClient,
     ILogger<CvAdaptationStep> logger) : IPipelineStep
 {
@@ -53,18 +52,16 @@ public sealed partial class CvAdaptationStep(
         }
 
         var prompt = await promptBuilder.BuildAsync(request, cancellationToken).ConfigureAwait(false);
-        LogPromptBuilt(prompt.Version, request.AgentId, request.ModelId);
+        LogPromptBuilt(prompt.Version, request.ProviderId, request.AgentId ?? "-", request.ModelId);
 
         var directory = Directory.CreateDirectory(Path.Combine(context.WorkDir.FullName, DirectoryName));
         await WriteAsync(directory, PromptFileName, prompt.Text, cancellationToken).ConfigureAwait(false);
         foreach (var attachment in prompt.Attachments)
             await WriteAsync(directory, attachment.FileName, attachment.Content, cancellationToken).ConfigureAwait(false);
 
-        var displayName = agentCatalog.TryResolve(request.AgentId, request.ModelId, out var agent)
-            ? agent.DisplayName
-            : request.AgentId;
+        var displayName = providerCatalog.Describe(request.ProviderId, request.AgentId);
         context.Progress.Report(new StepProgress(
-            StepName, StepState.Running, $"Агент {displayName} ({request.ModelId}) адаптирует CV…"));
+            StepName, StepState.Running, $"{displayName} ({request.ModelId}) адаптирует CV…"));
 
         var response = await llmClient.CompleteAsync(
             new LlmRequest
@@ -73,6 +70,7 @@ public sealed partial class CvAdaptationStep(
                 Attachments = prompt.Attachments,
                 OutputFileName = prompt.OutputFileName,
                 SummaryFileName = prompt.SummaryFileName,
+                ProviderId = request.ProviderId,
                 AgentId = request.AgentId,
                 ModelId = request.ModelId,
                 CorrelationId = context.JobId.ToString(),
@@ -137,8 +135,8 @@ public sealed partial class CvAdaptationStep(
         public void Report(string value) => progress.Report(new StepProgress(StepName, StepState.Running, value));
     }
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "Prompt {PromptVersion} built for agent {AgentId}, model {ModelId}")]
-    private partial void LogPromptBuilt(string promptVersion, string agentId, string modelId);
+    [LoggerMessage(Level = LogLevel.Information, Message = "Prompt {PromptVersion} built for provider {ProviderId}, agent {AgentId}, model {ModelId}")]
+    private partial void LogPromptBuilt(string promptVersion, string providerId, string agentId, string modelId);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "No vacancy text: the base CV is used without adaptation")]
     private partial void LogNoVacancy();

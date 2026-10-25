@@ -1,6 +1,7 @@
 namespace CvAccelerator.Core.Applications;
 
 /// <summary>A CV sent to an employer, as listed in the history (without the CV and PDF themselves).</summary>
+/// <param name="AgentId">Agent of the provider; <c>null</c> for a provider without agents.</param>
 /// <param name="AdaptedAt">When the job that produced the CV finished.</param>
 /// <param name="SubmittedAt">When the user marked the CV as sent.</param>
 /// <param name="Comment">The user's note, or null.</param>
@@ -14,7 +15,8 @@ public sealed record ApplicationRecord(
     string? CompanyName,
     string? VacancyUrl,
     string VacancyText,
-    string AgentId,
+    string ProviderId,
+    string? AgentId,
     string ModelId,
     DateTimeOffset AdaptedAt,
     DateTimeOffset SubmittedAt,
@@ -43,7 +45,8 @@ public sealed record NewApplication(
     string? CompanyName,
     string? VacancyUrl,
     string VacancyText,
-    string AgentId,
+    string ProviderId,
+    string? AgentId,
     string ModelId,
     DateTimeOffset AdaptedAt,
     DateTimeOffset SubmittedAt,

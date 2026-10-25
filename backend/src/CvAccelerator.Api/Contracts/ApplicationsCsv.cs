@@ -11,7 +11,7 @@ namespace CvAccelerator.Api.Contracts;
 public static class ApplicationsCsv
 {
     private static readonly string[] Headers =
-        ["Дата подачи", "CV адаптировано", "Компания", "Вакансия", "Агент", "Модель", "PDF", "Избранное", "Отказ", "Ответили", "Цвет", "Комментарий", "Текст вакансии"];
+        ["Дата подачи", "CV адаптировано", "Компания", "Вакансия", "Провайдер", "Агент", "Модель", "PDF", "Избранное", "Отказ", "Ответили", "Цвет", "Комментарий", "Текст вакансии"];
 
     public static string Write(IEnumerable<ApplicationRecord> records, TimeZoneInfo timeZone)
     {
@@ -24,6 +24,7 @@ public static class ApplicationsCsv
                 FormatDate(r.AdaptedAt, timeZone),
                 r.CompanyName,
                 r.VacancyUrl,
+                r.ProviderId,
                 r.AgentId,
                 r.ModelId,
                 r.PdfFileName,
