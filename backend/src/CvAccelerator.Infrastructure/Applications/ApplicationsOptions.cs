@@ -20,12 +20,6 @@ public sealed class ApplicationsOptions
     /// "~" is the home directory, a relative path is relative to the application.
     /// </summary>
     public string SqlitePath { get; set; } = "~/.cv-accelerator/applications.db";
-
-    /// <summary>
-    /// SQLite file of the former store; imported once into an empty PostgreSQL database. Empty or a missing file — no
-    /// import. "~" is the home directory, a relative path is relative to the application.
-    /// </summary>
-    public string ImportSqlitePath { get; set; } = "";
 }
 
 public enum ApplicationDatabase

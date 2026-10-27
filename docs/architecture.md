@@ -340,10 +340,7 @@ Modern эталона, плюс кириллица; Latin Modern кирилли�
   `applications` (`job_id` UNIQUE — одна подача на задачу; компания, ссылка и `agent_id` у провайдера без агентов —
   NULL; даты — `timestamptz`; PDF — `bytea`). Схема создаётся при старте (`ApplicationsDatabaseInitializer`)
   миграциями из `PostgresApplicationStore.Migrations`, применённые версии — в `schema_migrations`, несколько экземпляров
-  сериализуются `pg_advisory_xact_lock`. В той же транзакции один раз импортируется прежнее SQLite-хранилище
-  (`Applications:ImportSqlitePath`, `SqliteApplicationReader`: схемы v1–v5 по `PRAGMA user_version`, недостающие
-  колонки — значения по умолчанию, `provider_id` — `orca`): только в пустую таблицу, id сохраняются, identity
-  продолжается после них, факт импорта — в `sqlite_imports`. Итоговое CV задачи сохраняется
+  сериализуются `pg_advisory_xact_lock`. Итоговое CV задачи сохраняется
   в `IJobStore.SaveResultCvAsync` при успехе, чтобы попасть в историю.
 - Изменённые промпты — `IPromptStore` (`FilePromptStore`, папка `Prompts:Directory`, по умолчанию
   `~/.cv-accelerator/prompts`, создаётся при первом сохранении; файл `<id>.md` — текст пользователя, нет файла —

@@ -56,8 +56,7 @@ mkdir -p /tmp/cvacc-warmup && cp templates/latex/default/resume.cls /tmp/cvacc-w
 #    в .env (шаблон — .env.example); API читает .env сам, так что работает и запуск из Rider.
 cp -n .env.example .env    # затем впишите POSTGRES_PASSWORD (и OPENROUTER_API_KEY, если нужен)
 docker compose up -d postgres
-#    При первом старте API схема создаётся сама, а ~/.cv-accelerator/applications.db прежнего SQLite-хранилища
-#    (если есть) один раз импортируется — см. «Переход с SQLite».
+#    При первом старте API схема создаётся сама.
 
 # 4. OpenRouter (необязательно): ключ — в переменной окружения процесса API, не в appsettings.json и не в git.
 #    Например, в ~/.zshrc, затем перезапустите scripts/dev.sh / serve-dev.sh:
@@ -141,7 +140,6 @@ cd out/app && ASPNETCORE_URLS=http://localhost:5080 dotnet CvAccelerator.Api.dll
 | `Applications` | `Database` | `PostgreSql` | где хранится история подач: `PostgreSql` или `Sqlite` (выбирается один — второе не используется) |
 | | `ConnectionString` | `""` | PostgreSQL истории подач (Npgsql), при `Database=PostgreSql`; пустая — хост, порт, база, логин и пароль берутся из `PG*` (Npgsql), которые API заполняет из `.env`: `POSTGRES_HOST` (`localhost`), `POSTGRES_PORT` (`5433`), `POSTGRES_DB` (`cv_accelerator`), `POSTGRES_USER` (`cv_accelerator`), `POSTGRES_PASSWORD`. Схема создаётся/мигрирует при старте |
 | | `SqlitePath` | `~/.cv-accelerator/applications.db` | файл SQLite истории подач, при `Database=Sqlite`; создаётся при старте, если нет |
-| | `ImportSqlitePath` | `~/.cv-accelerator/applications.db` | файл прежнего SQLite-хранилища: импортируется один раз в пустую базу; `""` — без импорта |
 | `Prompts` | `Directory` | `~/.cv-accelerator/prompts` | изменённые в UI промпты (`<id>.md`; нет файла — встроенный текст) |
 | `Workspace` | `Root` | `""` → `<temp>/cv-accelerator/jobs` | временные папки задач |
 | | `KeepWorkDirs` | `false` | не удалять папки задач (отладка: промпт, ответ модели, `cv.tex`) |
@@ -234,7 +232,6 @@ dotnet run scripts/check-pdf.cs -- out/<файл>.pdf --expect-pages 1 --expect-
 | `Failed to bind to address http://127.0.0.1:5080: address already in use` | Порт занят (часто — забытый процесс API): `lsof -nP -iTCP:5080 -sTCP:LISTEN`, остановите его или задайте другой `ASPNETCORE_URLS` (в dev ещё и proxy в `frontend/vite.config.ts`) |
 | Production не стартует: «Orca:Agents: the agent catalog is empty», «WebRootPath was not found» | Запуск не из `out/app` — см. «Запуск» |
 | API не стартует: `Failed to connect to …:5433` / `password authentication failed for user "cv_accelerator"` | Не запущен контейнер `postgres` (`docker compose up -d postgres`) или не передан пароль: `POSTGRES_PASSWORD` в `.env` (dev-скрипты читают его сами) либо `PGPASSWORD` / `Applications__ConnectionString` с `Password=…` |
-| В логе «SQLite application history … is not imported: the PostgreSQL database already has applications» | Импорт идёт только в пустую базу. Чтобы перенести заново: остановите API, `docker compose down -v` (удалит данные PostgreSQL!) или `TRUNCATE applications; DELETE FROM sqlite_imports;`, затем старт |
 
 ## Docker
 
@@ -266,16 +263,6 @@ docker run -d -p 5080:8080 -e OPENROUTER_API_KEY=sk-or-v1-... -v cv-accelerator-
   cv-accelerator
 ```
 
-### Переход с SQLite
-
-Раньше история подач хранилась в SQLite (`~/.cv-accelerator/applications.db`, в Docker — `/data/applications.db`).
-При первом старте с PostgreSQL API сам переносит её: если файл `Applications:ImportSqlitePath` существует, а таблица
-`applications` пуста и импорта ещё не было, все записи копируются (с теми же id, PDF, CV, отметками; файлы схем
-v1–v5) в одной транзакции вместе с созданием схемы. В лог пишется «Imported N applications from SQLite …», в
-таблицу `sqlite_imports` — путь и число записей, так что удалённые позже подачи не вернутся. Файл SQLite не
-меняется и остаётся резервной копией — после проверки его можно удалить. Для Docker ничего делать не нужно: volume
-`/data` тот же, файл подхватывается автоматически.
-
 Что внутри (`Dockerfile`):
 
 - Сборка — та же, что `scripts/build.sh`: `npm ci && npm run build` (frontend → `wwwroot`) и `dotnet publish` API.
@@ -285,8 +272,8 @@ v1–v5) в одной транзакции вместе с созданием �
 - Кэш пакетов Tectonic прогревается при сборке образа: `scripts/render-cv.cs` компилирует `samples/base-cv.json`
   настоящим шаблоном (`/opt/tectonic-cache`, `Latex__Tectonic__CacheDirectory`). Первая задача не качает ~42 МБ, а
   компиляция работает и без доступа в сеть; `OnlyCached` выключен, так что недостающий пакет докачается.
-- Данные — volume `/data`: изменённые промпты `/data/prompts` (и `/data/applications.db` прежнего SQLite-хранилища
-  для импорта). При bind mount папка хоста должна быть доступна на запись UID 1654 (пользователь `app`). История
+- Данные — volume `/data`: изменённые промпты `/data/prompts` (и `/data/applications.db` — только при
+  `Applications__Database=Sqlite`). При bind mount папка хоста должна быть доступна на запись UID 1654 (пользователь `app`). История
   подач — в PostgreSQL (`Applications__ConnectionString`).
 - Временные папки задач — `/tmp/cv-accelerator/jobs` внутри контейнера, задачи и PDF живут в памяти процесса
   (`Jobs:Ttl`) и не переживают перезапуск.

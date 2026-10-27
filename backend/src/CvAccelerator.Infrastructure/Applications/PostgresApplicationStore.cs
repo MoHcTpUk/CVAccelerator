@@ -1,8 +1,6 @@
 using System.Data.Common;
 using CvAccelerator.Core.Applications;
-using CvAccelerator.Core.IO;
 using Dapper;
-using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Npgsql;
 
@@ -10,8 +8,7 @@ namespace CvAccelerator.Infrastructure.Applications;
 
 /// <summary>
 /// Application history in PostgreSQL (<see cref="ApplicationsOptions.ConnectionString"/>). A pooled connection per
-/// operation; the schema is created on the first use, and then the former SQLite store
-/// (<see cref="ApplicationsOptions.ImportSqlitePath"/>) is imported once. Dates are <c>timestamptz</c>.
+/// operation; the schema is created on the first use. Dates are <c>timestamptz</c>.
 /// </summary>
 public sealed class PostgresApplicationStore : IApplicationStore, IAsyncDisposable, IDisposable
 {
@@ -44,10 +41,6 @@ public sealed class PostgresApplicationStore : IApplicationStore, IAsyncDisposab
                 is_rejected boolean NOT NULL DEFAULT false,
                 is_answered boolean NOT NULL DEFAULT false);
             CREATE INDEX ix_applications_submitted_at ON applications (submitted_at);
-            CREATE TABLE sqlite_imports (
-                source_path text NOT NULL,
-                imported_count integer NOT NULL,
-                imported_at timestamptz NOT NULL DEFAULT now());
             """),
     ];
 
@@ -70,12 +63,10 @@ public sealed class PostgresApplicationStore : IApplicationStore, IAsyncDisposab
     ];
 
     private readonly NpgsqlDataSource _dataSource;
-    private readonly string? _importSqlitePath;
-    private readonly ILogger<PostgresApplicationStore> _logger;
     private readonly SemaphoreSlim _initLock = new(1, 1);
     private volatile bool _initialized;
 
-    public PostgresApplicationStore(IOptions<ApplicationsOptions> options, ILogger<PostgresApplicationStore> logger)
+    public PostgresApplicationStore(IOptions<ApplicationsOptions> options)
     {
         var value = options.Value;
         var connectionString = new NpgsqlConnectionStringBuilder(value.ConnectionString);
@@ -92,8 +83,6 @@ public sealed class PostgresApplicationStore : IApplicationStore, IAsyncDisposab
                 connectionString[keyword] = fromEnvironment;
         }
         _dataSource = NpgsqlDataSource.Create(connectionString);
-        _importSqlitePath = string.IsNullOrWhiteSpace(value.ImportSqlitePath) ? null : PathResolver.Resolve(value.ImportSqlitePath);
-        _logger = logger;
     }
 
     public async Task InitializeAsync(CancellationToken ct = default)
@@ -124,8 +113,8 @@ public sealed class PostgresApplicationStore : IApplicationStore, IAsyncDisposab
         await using var connection = await OpenAsync(ct).ConfigureAwait(false);
         try
         {
-            return await InsertAsync(connection, null, id: null, application, isFavorite: false, isRejected: false,
-                isAnswered: false, color: null, ct).ConfigureAwait(false);
+            return await InsertAsync(connection, application, isFavorite: false, isRejected: false, isAnswered: false,
+                color: null, ct).ConfigureAwait(false);
         }
         catch (PostgresException ex) when (ex.SqlState == PostgresErrorCodes.UniqueViolation)
         {
@@ -231,23 +220,20 @@ public sealed class PostgresApplicationStore : IApplicationStore, IAsyncDisposab
         return await _dataSource.OpenConnectionAsync(ct).ConfigureAwait(false);
     }
 
-    /// <param name="id">Explicit id (import keeps the SQLite ids), or null for the next one.</param>
     private static Task<long> InsertAsync(
-        NpgsqlConnection connection, NpgsqlTransaction? transaction, long? id, NewApplication application,
-        bool isFavorite, bool isRejected, bool isAnswered, string? color, CancellationToken ct) =>
+        NpgsqlConnection connection, NewApplication application, bool isFavorite, bool isRejected, bool isAnswered,
+        string? color, CancellationToken ct) =>
         connection.ExecuteScalarAsync<long>(new CommandDefinition(
             """
-            INSERT INTO applications (id, job_id, company_name, vacancy_url, vacancy_text, provider_id, agent_id,
+            INSERT INTO applications (job_id, company_name, vacancy_url, vacancy_text, provider_id, agent_id,
                                       model_id, adapted_at, submitted_at, cv_json, pdf, pdf_file_name, comment,
                                       color, is_favorite, is_rejected, is_answered)
-            VALUES (COALESCE(@Id, nextval(pg_get_serial_sequence('applications', 'id'))), @JobId, @CompanyName,
-                    @VacancyUrl, @VacancyText, @ProviderId, @AgentId, @ModelId, @AdaptedAt, @SubmittedAt, @CvJson,
-                    @Pdf, @PdfFileName, @Comment, @Color, @IsFavorite, @IsRejected, @IsAnswered)
+            VALUES (@JobId, @CompanyName, @VacancyUrl, @VacancyText, @ProviderId, @AgentId, @ModelId, @AdaptedAt,
+                    @SubmittedAt, @CvJson, @Pdf, @PdfFileName, @Comment, @Color, @IsFavorite, @IsRejected, @IsAnswered)
             RETURNING id
             """,
             new
             {
-                Id = id,
                 application.JobId,
                 application.CompanyName,
                 application.VacancyUrl,
@@ -267,7 +253,6 @@ public sealed class PostgresApplicationStore : IApplicationStore, IAsyncDisposab
                 IsRejected = isRejected,
                 IsAnswered = isAnswered,
             },
-            transaction,
             cancellationToken: ct));
 
     private async Task MigrateAsync(NpgsqlConnection connection, CancellationToken ct)
@@ -300,51 +285,7 @@ public sealed class PostgresApplicationStore : IApplicationStore, IAsyncDisposab
                 new { migrationVersion }, transaction, cancellationToken: ct)).ConfigureAwait(false);
         }
 
-        await ImportSqliteAsync(connection, transaction, ct).ConfigureAwait(false);
         await transaction.CommitAsync(ct).ConfigureAwait(false);
-    }
-
-    /// <summary>
-    /// One-time data migration from the former SQLite store: only into an empty table and only if nothing was imported
-    /// before, so applications deleted later never come back. The SQLite file is left as is.
-    /// </summary>
-    private async Task ImportSqliteAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, CancellationToken ct)
-    {
-        if (_importSqlitePath is null || !File.Exists(_importSqlitePath))
-            return;
-
-        var state = await connection.QuerySingleAsync<(bool Imported, bool HasApplications)>(new CommandDefinition(
-            """
-            SELECT EXISTS (SELECT 1 FROM sqlite_imports), EXISTS (SELECT 1 FROM applications)
-            """,
-            transaction: transaction, cancellationToken: ct)).ConfigureAwait(false);
-        if (state.Imported)
-            return;
-        if (state.HasApplications)
-        {
-            _logger.LogWarning(
-                "SQLite application history {Path} is not imported: the PostgreSQL database already has applications",
-                _importSqlitePath);
-            return;
-        }
-
-        var count = 0;
-        await foreach (var row in SqliteApplicationReader.ReadAsync(_importSqlitePath, ct).ConfigureAwait(false))
-        {
-            await InsertAsync(connection, transaction, row.Id, row.Application, row.IsFavorite, row.IsRejected,
-                row.IsAnswered, row.Color, ct).ConfigureAwait(false);
-            count++;
-        }
-
-        // Identity continues after the imported ids.
-        await connection.ExecuteAsync(new CommandDefinition(
-            """
-            SELECT setval(pg_get_serial_sequence('applications', 'id'), MAX(id)) FROM applications HAVING MAX(id) IS NOT NULL;
-            INSERT INTO sqlite_imports (source_path, imported_count) VALUES (@path, @count);
-            """,
-            new { path = _importSqlitePath, count }, transaction, cancellationToken: ct)).ConfigureAwait(false);
-
-        _logger.LogInformation("Imported {Count} applications from SQLite {Path} into PostgreSQL", count, _importSqlitePath);
     }
 
     private static string? NullIfEmpty(string? value) => string.IsNullOrEmpty(value) ? null : value;
