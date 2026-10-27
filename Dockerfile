@@ -60,6 +60,7 @@ COPY --from=frontend /src/backend/src/CvAccelerator.Api/wwwroot ./wwwroot
 
 ENV ASPNETCORE_HTTP_PORTS=8080 \
     Orca__Enabled=false \
+    Applications__SqlitePath=/data/applications.db \
     Applications__ImportSqlitePath=/data/applications.db \
     Prompts__Directory=/data/prompts \
     Latex__Tectonic__CacheDirectory=/opt/tectonic-cache

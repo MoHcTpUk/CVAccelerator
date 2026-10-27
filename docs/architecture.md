@@ -333,7 +333,9 @@ Modern эталона, плюс кириллица; Latin Modern кирилли�
   BackgroundService` (`Parallel.ForEachAsync`, `Jobs:MaxConcurrency`, по умолчанию 1), `IJobStore`
   (`InMemoryJobStore`, TTL `Jobs:Ttl` 2 ч + `JobStoreCleanupService`; позже Redis/БД без изменения API). Задача и
   PDF живут только в памяти: перезапуск процесса их теряет.
-- История подач — `IApplicationStore` (`PostgresApplicationStore`: Npgsql + Dapper, `Applications:ConnectionString`;
+- История подач — `IApplicationStore`; реализация выбирается `Applications:Database` (`PostgreSql` по умолчанию, либо
+  `Sqlite` → `SqliteApplicationStore` по `Applications:SqlitePath`, та же схема v1–v5, что у прежнего хранилища).
+  `PostgresApplicationStore`: Npgsql + Dapper, `Applications:ConnectionString;
   PostgreSQL 18 — контейнер `postgres` в `docker-compose.yml`, порт 5433 опубликован наружу). Одна таблица
   `applications` (`job_id` UNIQUE — одна подача на задачу; компания, ссылка и `agent_id` у провайдера без агентов —
   NULL; даты — `timestamptz`; PDF — `bytea`). Схема создаётся при старте (`ApplicationsDatabaseInitializer`)

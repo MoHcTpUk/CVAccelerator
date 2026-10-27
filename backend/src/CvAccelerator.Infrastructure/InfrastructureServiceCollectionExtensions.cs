@@ -11,6 +11,7 @@ using CvAccelerator.Infrastructure.Workspaces;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Options;
 
 namespace CvAccelerator.Infrastructure;
 
@@ -40,7 +41,13 @@ public static class InfrastructureServiceCollectionExtensions
         services.TryAddSingleton<RunningJobs>();
         services.TryAddSingleton<IJobCanceller>(sp => sp.GetRequiredService<RunningJobs>());
 
-        services.TryAddSingleton<IApplicationStore, PostgresApplicationStore>();
+        services.TryAddSingleton<PostgresApplicationStore>();
+        services.TryAddSingleton<SqliteApplicationStore>();
+        services.TryAddSingleton<IApplicationStore>(sp => sp.GetRequiredService<IOptions<ApplicationsOptions>>().Value.Database switch
+        {
+            ApplicationDatabase.Sqlite => sp.GetRequiredService<SqliteApplicationStore>(),
+            _ => sp.GetRequiredService<PostgresApplicationStore>(),
+        });
         services.TryAddSingleton<IPromptStore, FilePromptStore>();
 
         services.AddHostedService<ApplicationsDatabaseInitializer>();

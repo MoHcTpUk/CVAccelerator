@@ -138,7 +138,9 @@ cd out/app && ASPNETCORE_URLS=http://localhost:5080 dotnet CvAccelerator.Api.dll
 | `Jobs` | `MaxConcurrency` | `1` | одновременно выполняемые задачи (Orca проверена на 2) |
 | | `QueueCapacity` | `100` | очередь; сверх — `503` |
 | | `Ttl` / `CleanupInterval` | `02:00:00` / `00:05:00` | сколько живёт завершённая задача и PDF (и задача, ожидающая проверки) |
-| `Applications` | `ConnectionString` | `Host=localhost;Port=5433;Database=cv_accelerator;Username=cv_accelerator` | PostgreSQL истории подач (Npgsql); без `Password` пароль берётся из `PGPASSWORD`. Схема создаётся/мигрирует при старте |
+| `Applications` | `Database` | `PostgreSql` | где хранится история подач: `PostgreSql` или `Sqlite` (выбирается один — второе не используется) |
+| | `ConnectionString` | `Host=localhost;Port=5433;Database=cv_accelerator;Username=cv_accelerator` | PostgreSQL истории подач (Npgsql), при `Database=PostgreSql`; без `Password` пароль берётся из `PGPASSWORD`. Схема создаётся/мигрирует при старте |
+| | `SqlitePath` | `~/.cv-accelerator/applications.db` | файл SQLite истории подач, при `Database=Sqlite`; создаётся при старте, если нет |
 | | `ImportSqlitePath` | `~/.cv-accelerator/applications.db` | файл прежнего SQLite-хранилища: импортируется один раз в пустую базу; `""` — без импорта |
 | `Prompts` | `Directory` | `~/.cv-accelerator/prompts` | изменённые в UI промпты (`<id>.md`; нет файла — встроенный текст) |
 | `Workspace` | `Root` | `""` → `<temp>/cv-accelerator/jobs` | временные папки задач |
