@@ -19,6 +19,7 @@ import { VacancyInput } from './components/VacancyInput'
 import { VacancyMetaInput } from './components/VacancyMetaInput'
 import { useSubmitApplication } from './hooks/useApplications'
 import { useCancelJob } from './hooks/useCancelJob'
+import { useCompletionSound } from './hooks/useCompletionSound'
 import { useCreateJob } from './hooks/useCreateJob'
 import { isNotFound, useJob } from './hooks/useJob'
 import { useLlmSelection } from './hooks/useLlmSelection'
@@ -27,6 +28,7 @@ import { useNow } from './hooks/useNow'
 import { usePdfBlob } from './hooks/usePdfBlob'
 import { useProviders } from './hooks/useProviders'
 import { validateCv } from './lib/cvValidation'
+import { primeSounds } from './lib/sounds'
 import { formatDuration } from './lib/format'
 import { COMMENT_TAB, focusStep, INPUT_TAB, jobLabels, panelId, plannedSteps, tabId } from './lib/pipeline'
 import { stepLabel } from './lib/stepLabels'
@@ -97,12 +99,14 @@ export default function App() {
   const submit = () => {
     const request = buildRequest()
     if (!request) return
+    primeSounds()
     cancelJob.reset()
     submitApplication.reset()
     createJob.mutate(request, { onSuccess: response => setJobId(response.jobId) })
   }
 
   const current = jobId !== null && !jobNotFound ? job.data : undefined
+  useCompletionSound(current)
   // A rejected POST is about the latest attempt, so it hides the previous job's failure.
   const jobError = !createJob.error && current?.status === 'Failed' ? current.error : null
   const apiError =

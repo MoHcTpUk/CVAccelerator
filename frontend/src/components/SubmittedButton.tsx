@@ -1,4 +1,5 @@
 import type { JobStatus } from '../api/types'
+import { playSent } from '../lib/sounds'
 
 interface Props {
   jobStatus: JobStatus | null
@@ -17,7 +18,10 @@ export function SubmittedButton({ jobStatus, applicationId, submitting, onClick 
       className="button success"
       disabled={jobStatus !== 'Succeeded' || submitted || submitting}
       title={submitted ? 'CV записано в историю подач' : 'Записать CV в историю подач'}
-      onClick={onClick}
+      onClick={() => {
+        playSent()
+        onClick()
+      }}
     >
       {submitted ? 'Отправлено ✓' : submitting ? 'Отправлено…' : 'Отправлено'}
     </button>
