@@ -59,6 +59,16 @@ public sealed class PostgresApplicationStore : IApplicationStore, IAsyncDisposab
         is_answered AS IsAnswered
         """;
 
+    /// <summary>Connection string keyword and the standard PostgreSQL environment variable it falls back to.</summary>
+    private static readonly (string Keyword, string Variable)[] EnvironmentKeywords =
+    [
+        ("Host", "PGHOST"),
+        ("Port", "PGPORT"),
+        ("Database", "PGDATABASE"),
+        ("Username", "PGUSER"),
+        ("Password", "PGPASSWORD"),
+    ];
+
     private readonly NpgsqlDataSource _dataSource;
     private readonly string? _importSqlitePath;
     private readonly ILogger<PostgresApplicationStore> _logger;
@@ -68,15 +78,19 @@ public sealed class PostgresApplicationStore : IApplicationStore, IAsyncDisposab
     public PostgresApplicationStore(IOptions<ApplicationsOptions> options, ILogger<PostgresApplicationStore> logger)
     {
         var value = options.Value;
-        if (string.IsNullOrWhiteSpace(value.ConnectionString))
-            throw new InvalidOperationException("Applications:ConnectionString is not set.");
-
         var connectionString = new NpgsqlConnectionStringBuilder(value.ConnectionString);
         // Npgsql prefers GSS encryption by default and then loads libgssapi_krb5, which the aspnet image lacks.
         // NpgsqlConnectionStringBuilder.ContainsKey is true for every known keyword, so the raw string is checked.
         var specified = new DbConnectionStringBuilder { ConnectionString = value.ConnectionString };
         if (!specified.ContainsKey("GSS Encryption Mode") && !specified.ContainsKey("GssEncryptionMode"))
             connectionString.GssEncryptionMode = GssEncryptionMode.Disable;
+        // Parts the connection string leaves out come from the PG* variables (the API sets them from .env).
+        foreach (var (keyword, variable) in EnvironmentKeywords)
+        {
+            var fromEnvironment = Environment.GetEnvironmentVariable(variable);
+            if (!string.IsNullOrEmpty(fromEnvironment) && !specified.ContainsKey(keyword))
+                connectionString[keyword] = fromEnvironment;
+        }
         _dataSource = NpgsqlDataSource.Create(connectionString);
         _importSqlitePath = string.IsNullOrWhiteSpace(value.ImportSqlitePath) ? null : PathResolver.Resolve(value.ImportSqlitePath);
         _logger = logger;

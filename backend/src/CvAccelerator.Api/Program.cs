@@ -1,6 +1,7 @@
 using System.Text.Json.Serialization;
 using CvAccelerator.Adaptation;
 using CvAccelerator.Api.Endpoints;
+using CvAccelerator.Api.Configuration;
 using CvAccelerator.Api.Errors;
 using CvAccelerator.Api.Health;
 using CvAccelerator.Api.Logging;
@@ -13,6 +14,9 @@ using CvAccelerator.Rendering.Latex;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Options;
 using Serilog;
+
+// Before the builder: its configuration reads environment variables when it is created.
+DotEnvLoader.Load();
 
 var builder = WebApplication.CreateBuilder(args);
 

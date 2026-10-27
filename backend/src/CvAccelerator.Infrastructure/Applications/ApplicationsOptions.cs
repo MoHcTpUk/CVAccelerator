@@ -10,7 +10,8 @@ public sealed class ApplicationsOptions
 
     /// <summary>
     /// PostgreSQL connection string (Npgsql), used when <see cref="Database"/> is <see cref="ApplicationDatabase.PostgreSql"/>.
-    /// Without a password Npgsql takes it from <c>PGPASSWORD</c> or <c>.pgpass</c>.
+    /// Empty — host, port, database, login and password come from the <c>PG*</c> variables (set from <c>.env</c>, see
+    /// <c>POSTGRES_*</c> there), or <c>.pgpass</c>.
     /// </summary>
     public string ConnectionString { get; set; } = "";
 

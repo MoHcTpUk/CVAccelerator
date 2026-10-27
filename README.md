@@ -52,8 +52,8 @@ mkdir -p /tmp/cvacc-warmup && cp templates/latex/default/resume.cls /tmp/cvacc-w
   && tectonic -X compile /tmp/cvacc-warmup/w.tex && rm -rf /tmp/cvacc-warmup
 
 # 3. PostgreSQL для истории подач: контейнер из docker-compose.yml на localhost:5433 (снаружи — тоже 5433).
-#    Пароль — POSTGRES_PASSWORD в .env (шаблон — .env.example); scripts/dev.sh и serve-dev.sh передают его API
-#    как PGPASSWORD.
+#    Хост, порт, база, логин и пароль — POSTGRES_HOST, POSTGRES_PORT, POSTGRES_DB, POSTGRES_USER, POSTGRES_PASSWORD
+#    в .env (шаблон — .env.example); API читает .env сам, так что работает и запуск из Rider.
 cp -n .env.example .env    # затем впишите POSTGRES_PASSWORD (и OPENROUTER_API_KEY, если нужен)
 docker compose up -d postgres
 #    При первом старте API схема создаётся сама, а ~/.cv-accelerator/applications.db прежнего SQLite-хранилища
@@ -139,7 +139,7 @@ cd out/app && ASPNETCORE_URLS=http://localhost:5080 dotnet CvAccelerator.Api.dll
 | | `QueueCapacity` | `100` | очередь; сверх — `503` |
 | | `Ttl` / `CleanupInterval` | `02:00:00` / `00:05:00` | сколько живёт завершённая задача и PDF (и задача, ожидающая проверки) |
 | `Applications` | `Database` | `PostgreSql` | где хранится история подач: `PostgreSql` или `Sqlite` (выбирается один — второе не используется) |
-| | `ConnectionString` | `Host=localhost;Port=5433;Database=cv_accelerator;Username=cv_accelerator` | PostgreSQL истории подач (Npgsql), при `Database=PostgreSql`; без `Password` пароль берётся из `PGPASSWORD`. Схема создаётся/мигрирует при старте |
+| | `ConnectionString` | `""` | PostgreSQL истории подач (Npgsql), при `Database=PostgreSql`; пустая — хост, порт, база, логин и пароль берутся из `PG*` (Npgsql), которые API заполняет из `.env`: `POSTGRES_HOST` (`localhost`), `POSTGRES_PORT` (`5433`), `POSTGRES_DB` (`cv_accelerator`), `POSTGRES_USER` (`cv_accelerator`), `POSTGRES_PASSWORD`. Схема создаётся/мигрирует при старте |
 | | `SqlitePath` | `~/.cv-accelerator/applications.db` | файл SQLite истории подач, при `Database=Sqlite`; создаётся при старте, если нет |
 | | `ImportSqlitePath` | `~/.cv-accelerator/applications.db` | файл прежнего SQLite-хранилища: импортируется один раз в пустую базу; `""` — без импорта |
 | `Prompts` | `Directory` | `~/.cv-accelerator/prompts` | изменённые в UI промпты (`<id>.md`; нет файла — встроенный текст) |
