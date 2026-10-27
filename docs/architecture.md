@@ -53,7 +53,7 @@ CVAccelerator/
 │     ├─ CvAccelerator.Rendering.Latex/  # Шаг render-latex: Scriban, LatexEscaper, CvTemplateModelBuilder
 │     ├─ CvAccelerator.Export.Pdf/       # Шаг export-pdf: TectonicCompiler, OnePageFitter, стратегии, health, warm-up
 │     └─ CvAccelerator.Infrastructure/   # CliWrapProcessRunner, рабочие папки, InMemoryJobStore, очередь, JobProcessor,
-│                                        #   SqliteApplicationStore, FilePromptStore
+│                                        #   PostgresApplicationStore, FilePromptStore
 ├─ frontend/                             # Vite + React 19 + TypeScript, TanStack Query, oxlint
 ├─ templates/latex/default/              # cv.tex.scriban + resume.cls + README.md (правила шаблона)
 ├─ samples/                              # base-cv.json, vacancy-example.txt
@@ -333,10 +333,15 @@ Modern эталона, плюс кириллица; Latin Modern кирилли�
   BackgroundService` (`Parallel.ForEachAsync`, `Jobs:MaxConcurrency`, по умолчанию 1), `IJobStore`
   (`InMemoryJobStore`, TTL `Jobs:Ttl` 2 ч + `JobStoreCleanupService`; позже Redis/БД без изменения API). Задача и
   PDF живут только в памяти: перезапуск процесса их теряет.
-- История подач — `IApplicationStore` (`SqliteApplicationStore`: `Microsoft.Data.Sqlite` + Dapper, файл
-  `Applications:DatabasePath`, WAL). Одна таблица `applications` (`job_id` UNIQUE — одна подача на задачу; компания и
-  ссылка — NULL, если не указаны; даты — ISO 8601 UTC текстом). Схема создаётся при старте
-  (`ApplicationsDatabaseInitializer`), версия — `PRAGMA user_version` (сейчас 5: v2 добавила `comment`, `color`, `is_favorite`, v3 — `is_rejected`, v4 — `is_answered`, v5 — `provider_id` со значением `orca` для старых записей; `agent_id` остаётся NOT NULL, у провайдера без агентов в нём пустая строка, в API — `null`). Итоговое CV задачи сохраняется
+- История подач — `IApplicationStore` (`PostgresApplicationStore`: Npgsql + Dapper, `Applications:ConnectionString`;
+  PostgreSQL 18 — контейнер `postgres` в `docker-compose.yml`, порт 5433 опубликован наружу). Одна таблица
+  `applications` (`job_id` UNIQUE — одна подача на задачу; компания, ссылка и `agent_id` у провайдера без агентов —
+  NULL; даты — `timestamptz`; PDF — `bytea`). Схема создаётся при старте (`ApplicationsDatabaseInitializer`)
+  миграциями из `PostgresApplicationStore.Migrations`, применённые версии — в `schema_migrations`, несколько экземпляров
+  сериализуются `pg_advisory_xact_lock`. В той же транзакции один раз импортируется прежнее SQLite-хранилище
+  (`Applications:ImportSqlitePath`, `SqliteApplicationReader`: схемы v1–v5 по `PRAGMA user_version`, недостающие
+  колонки — значения по умолчанию, `provider_id` — `orca`): только в пустую таблицу, id сохраняются, identity
+  продолжается после них, факт импорта — в `sqlite_imports`. Итоговое CV задачи сохраняется
   в `IJobStore.SaveResultCvAsync` при успехе, чтобы попасть в историю.
 - Изменённые промпты — `IPromptStore` (`FilePromptStore`, папка `Prompts:Directory`, по умолчанию
   `~/.cv-accelerator/prompts`, создаётся при первом сохранении; файл `<id>.md` — текст пользователя, нет файла —

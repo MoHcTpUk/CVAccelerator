@@ -1,5 +1,6 @@
-# docker compose up -d --build → http://localhost:5080
-# OPENROUTER_API_KEY is read from the environment or from .env next to this file (not in git).
+# docker compose up -d --build → http://localhost:5080, PostgreSQL on localhost:${POSTGRES_PORT:-5433}
+# OPENROUTER_API_KEY and POSTGRES_PASSWORD are read from the environment or from .env next to this file (not in git).
+# The PostgreSQL port is published on all interfaces: use a strong password (no ";" — it goes into a connection string).
 services:
   cv-accelerator:
     build: .
@@ -8,9 +9,33 @@ services:
       - "5080:8080"
     environment:
       OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      Applications__ConnectionString: Host=postgres;Port=5432;Database=cv_accelerator;Username=cv_accelerator;Password=${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
     volumes:
+      # Prompts; applications.db of the former SQLite store is imported from here on the first start.
       - data:/data
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
+  postgres:
+    image: postgres:18
+    ports:
+      - "${POSTGRES_PORT:-5433}:5432"
+    environment:
+      POSTGRES_DB: cv_accelerator
+      POSTGRES_USER: cv_accelerator
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    volumes:
+      # PostgreSQL 18 images keep the cluster under /var/lib/postgresql/18/docker.
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cv_accelerator -d cv_accelerator"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
     restart: unless-stopped
 
 volumes:
   data:
+  pgdata:

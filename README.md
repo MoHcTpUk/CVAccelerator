@@ -15,7 +15,7 @@ React UI ──HTTP──▶ ASP.NET Core API ──▶ очередь зада�
 ```
 
 UI и API в production — один процесс (`out/app`). Задачи хранятся в памяти, прогресс UI получает поллингом;
-история отправленных CV — в SQLite (`~/.cv-accelerator/applications.db`), изменённые промпты — в
+история отправленных CV — в PostgreSQL (отдельный контейнер из `docker-compose.yml`), изменённые промпты — в
 `~/.cv-accelerator/prompts/`.
 Подробности — [docs/architecture.md](docs/architecture.md).
 
@@ -27,6 +27,7 @@ UI и API в production — один процесс (`out/app`). Задачи х
 | [.NET SDK](https://dotnet.microsoft.com/download) | 10.0.100+ (`global.json`) | backend, `scripts/check-pdf.cs` |
 | [Node.js](https://nodejs.org) | 24+ (npm 11) | сборка frontend |
 | [Tectonic](https://tectonic-typesetting.github.io) | 0.17 | LaTeX → PDF (`brew install tectonic`) |
+| PostgreSQL | 18 (контейнер `postgres` из `docker-compose.yml`) | история подач |
 | Orca с агентом Claude Code | 1.4.221+ | провайдер `orca` шага `adapt`; приложение Orca должно быть запущено |
 | API-ключ [OpenRouter](https://openrouter.ai/settings/keys) | — | провайдер `openrouter` шага `adapt` (необязательно) |
 | `python3`, `curl`, `git` | — | скрипты |
@@ -50,7 +51,14 @@ mkdir -p /tmp/cvacc-warmup && cp templates/latex/default/resume.cls /tmp/cvacc-w
   && printf '\\documentclass{resume}\n\\begin{document}\nwarm-up\n\\end{document}\n' > /tmp/cvacc-warmup/w.tex \
   && tectonic -X compile /tmp/cvacc-warmup/w.tex && rm -rf /tmp/cvacc-warmup
 
-# 3. OpenRouter (необязательно): ключ — в переменной окружения процесса API, не в appsettings.json и не в git.
+# 3. PostgreSQL для истории подач: контейнер из docker-compose.yml на localhost:5433 (снаружи — тоже 5433).
+#    Пароль — в .env; scripts/dev.sh и serve-dev.sh передают его API как PGPASSWORD.
+echo 'POSTGRES_PASSWORD=<надёжный пароль без ";">' >> .env
+docker compose up -d postgres
+#    При первом старте API схема создаётся сама, а ~/.cv-accelerator/applications.db прежнего SQLite-хранилища
+#    (если есть) один раз импортируется — см. «Переход с SQLite».
+
+# 4. OpenRouter (необязательно): ключ — в переменной окружения процесса API, не в appsettings.json и не в git.
 #    Например, в ~/.zshrc, затем перезапустите scripts/dev.sh / serve-dev.sh:
 export OPENROUTER_API_KEY=sk-or-v1-...
 ```
@@ -129,7 +137,8 @@ cd out/app && ASPNETCORE_URLS=http://localhost:5080 dotnet CvAccelerator.Api.dll
 | `Jobs` | `MaxConcurrency` | `1` | одновременно выполняемые задачи (Orca проверена на 2) |
 | | `QueueCapacity` | `100` | очередь; сверх — `503` |
 | | `Ttl` / `CleanupInterval` | `02:00:00` / `00:05:00` | сколько живёт завершённая задача и PDF (и задача, ожидающая проверки) |
-| `Applications` | `DatabasePath` | `~/.cv-accelerator/applications.db` | SQLite-файл истории подач (создаётся при старте) |
+| `Applications` | `ConnectionString` | `Host=localhost;Port=5433;Database=cv_accelerator;Username=cv_accelerator` | PostgreSQL истории подач (Npgsql); без `Password` пароль берётся из `PGPASSWORD`. Схема создаётся/мигрирует при старте |
+| | `ImportSqlitePath` | `~/.cv-accelerator/applications.db` | файл прежнего SQLite-хранилища: импортируется один раз в пустую базу; `""` — без импорта |
 | `Prompts` | `Directory` | `~/.cv-accelerator/prompts` | изменённые в UI промпты (`<id>.md`; нет файла — встроенный текст) |
 | `Workspace` | `Root` | `""` → `<temp>/cv-accelerator/jobs` | временные папки задач |
 | | `KeepWorkDirs` | `false` | не удалять папки задач (отладка: промпт, ответ модели, `cv.tex`) |
@@ -221,24 +230,51 @@ dotnet run scripts/check-pdf.cs -- out/<файл>.pdf --expect-pages 1 --expect-
 | «CV не помещается на одну страницу даже при минимальных параметрах вёрстки» | Сократите базовое CV (пункты опыта, навыки). Подгонка уменьшает интервалы, поля (до 0.3in) и шрифт (до 10pt) |
 | `Failed to bind to address http://127.0.0.1:5080: address already in use` | Порт занят (часто — забытый процесс API): `lsof -nP -iTCP:5080 -sTCP:LISTEN`, остановите его или задайте другой `ASPNETCORE_URLS` (в dev ещё и proxy в `frontend/vite.config.ts`) |
 | Production не стартует: «Orca:Agents: the agent catalog is empty», «WebRootPath was not found» | Запуск не из `out/app` — см. «Запуск» |
+| API не стартует: `Failed to connect to …:5433` / `password authentication failed for user "cv_accelerator"` | Не запущен контейнер `postgres` (`docker compose up -d postgres`) или не передан пароль: `POSTGRES_PASSWORD` в `.env` (dev-скрипты читают его сами) либо `PGPASSWORD` / `Applications__ConnectionString` с `Password=…` |
+| В логе «SQLite application history … is not imported: the PostgreSQL database already has applications» | Импорт идёт только в пустую базу. Чтобы перенести заново: остановите API, `docker compose down -v` (удалит данные PostgreSQL!) или `TRUNCATE applications; DELETE FROM sqlite_imports;`, затем старт |
 
 ## Docker
 
-Один образ — UI и API в одном процессе, как `out/app`. **Orca в контейнере отключена** (`Orca__Enabled=false`):
-единственный провайдер — OpenRouter, ему нужен только `OPENROUTER_API_KEY`. Без ключа работает офлайн-режим.
+Два контейнера: `cv-accelerator` (UI и API в одном процессе, как `out/app`) и `postgres` (PostgreSQL 18, история
+подач). **Orca в контейнере отключена** (`Orca__Enabled=false`): единственный провайдер — OpenRouter, ему нужен
+только `OPENROUTER_API_KEY`. Без ключа работает офлайн-режим.
 
 ```bash
-echo 'OPENROUTER_API_KEY=sk-or-v1-...' > .env    # .env — в .gitignore и .dockerignore
+cat >> .env <<'ENV'                              # .env — в .gitignore и .dockerignore
+OPENROUTER_API_KEY=sk-or-v1-...
+POSTGRES_PASSWORD=<надёжный пароль без ";">
+ENV
 docker compose up -d --build                     # откройте http://localhost:5080
 docker compose logs -f                           # логи (Serilog, консоль)
 ```
 
-Или без compose:
+PostgreSQL опубликован на всех интерфейсах хоста, порт `5433` (другой — `POSTGRES_PORT=…` в `.env`):
+
+```bash
+psql "host=<хост> port=5433 dbname=cv_accelerator user=cv_accelerator"   # пароль — POSTGRES_PASSWORD
+```
+
+Порт открыт наружу — пароль должен быть надёжным; при необходимости ограничьте доступ файрволом или замените
+`"${POSTGRES_PORT:-5433}:5432"` на `"127.0.0.1:…"`. Данные PostgreSQL — volume `pgdata`.
+
+Или без compose (PostgreSQL — свой):
 
 ```bash
 docker build -t cv-accelerator .
-docker run -d -p 5080:8080 -e OPENROUTER_API_KEY=sk-or-v1-... -v cv-accelerator-data:/data cv-accelerator
+docker run -d -p 5080:8080 -e OPENROUTER_API_KEY=sk-or-v1-... -v cv-accelerator-data:/data \
+  -e 'Applications__ConnectionString=Host=<хост>;Port=5432;Database=cv_accelerator;Username=cv_accelerator;Password=…' \
+  cv-accelerator
 ```
+
+### Переход с SQLite
+
+Раньше история подач хранилась в SQLite (`~/.cv-accelerator/applications.db`, в Docker — `/data/applications.db`).
+При первом старте с PostgreSQL API сам переносит её: если файл `Applications:ImportSqlitePath` существует, а таблица
+`applications` пуста и импорта ещё не было, все записи копируются (с теми же id, PDF, CV, отметками; файлы схем
+v1–v5) в одной транзакции вместе с созданием схемы. В лог пишется «Imported N applications from SQLite …», в
+таблицу `sqlite_imports` — путь и число записей, так что удалённые позже подачи не вернутся. Файл SQLite не
+меняется и остаётся резервной копией — после проверки его можно удалить. Для Docker ничего делать не нужно: volume
+`/data` тот же, файл подхватывается автоматически.
 
 Что внутри (`Dockerfile`):
 
@@ -249,8 +285,9 @@ docker run -d -p 5080:8080 -e OPENROUTER_API_KEY=sk-or-v1-... -v cv-accelerator-
 - Кэш пакетов Tectonic прогревается при сборке образа: `scripts/render-cv.cs` компилирует `samples/base-cv.json`
   настоящим шаблоном (`/opt/tectonic-cache`, `Latex__Tectonic__CacheDirectory`). Первая задача не качает ~42 МБ, а
   компиляция работает и без доступа в сеть; `OnlyCached` выключен, так что недостающий пакет докачается.
-- Данные — volume `/data`: история подач `/data/applications.db` и изменённые промпты `/data/prompts`. При
-  bind mount папка хоста должна быть доступна на запись UID 1654 (пользователь `app`).
+- Данные — volume `/data`: изменённые промпты `/data/prompts` (и `/data/applications.db` прежнего SQLite-хранилища
+  для импорта). При bind mount папка хоста должна быть доступна на запись UID 1654 (пользователь `app`). История
+  подач — в PostgreSQL (`Applications__ConnectionString`).
 - Временные папки задач — `/tmp/cv-accelerator/jobs` внутри контейнера, задачи и PDF живут в памяти процесса
   (`Jobs:Ttl`) и не переживают перезапуск.
 
@@ -264,7 +301,7 @@ backend/                     .NET 10: CvAccelerator.slnx, src/ (Api, Core, Adapt
                              Rendering.Latex, Export.Pdf, Infrastructure)
 frontend/                    Vite + React + TypeScript (сборка → backend/src/CvAccelerator.Api/wwwroot)
 Dockerfile                   образ UI + API без Orca (раздел «Docker»)
-docker-compose.yml           запуск образа: порт 5080, volume /data, ключ OpenRouter из .env
+docker-compose.yml           образ (порт 5080, volume /data) + PostgreSQL (порт 5433); ключ и пароль из .env
 templates/latex/default/     LaTeX-шаблон CV: cv.tex.scriban + resume.cls (README внутри)
 samples/                     base-cv.json, vacancy-example.txt
 scripts/                     dev.sh, serve-dev.sh, build.sh, smoke-api.sh, check-pdf.cs, render-cv.cs,

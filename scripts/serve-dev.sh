@@ -10,6 +10,12 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 FRONTEND="$ROOT/frontend"
 
+# PostgreSQL password for the API (Npgsql reads PGPASSWORD): from .env, as docker compose does.
+if [[ -z "${PGPASSWORD:-}" && -f "$ROOT/.env" ]]; then
+  PGPASSWORD="$(sed -n 's/^POSTGRES_PASSWORD=//p' "$ROOT/.env" | tail -n 1)"
+  export PGPASSWORD
+fi
+
 if [[ ! -d "$FRONTEND/node_modules" ]]; then
   (cd "$FRONTEND" && npm ci)
 fi

@@ -3,7 +3,10 @@ using Microsoft.Extensions.Hosting;
 
 namespace CvAccelerator.Infrastructure.Applications;
 
-/// <summary>Creates the application database on startup, so a bad path or missing permissions stop the start.</summary>
+/// <summary>
+/// Migrates the application database (and imports the former SQLite store) on startup, so an unreachable database or
+/// wrong credentials stop the start.
+/// </summary>
 public sealed class ApplicationsDatabaseInitializer(IApplicationStore store) : IHostedService
 {
     public Task StartAsync(CancellationToken cancellationToken) => store.InitializeAsync(cancellationToken);

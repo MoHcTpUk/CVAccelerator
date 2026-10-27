@@ -40,7 +40,7 @@ public static class InfrastructureServiceCollectionExtensions
         services.TryAddSingleton<RunningJobs>();
         services.TryAddSingleton<IJobCanceller>(sp => sp.GetRequiredService<RunningJobs>());
 
-        services.TryAddSingleton<IApplicationStore, SqliteApplicationStore>();
+        services.TryAddSingleton<IApplicationStore, PostgresApplicationStore>();
         services.TryAddSingleton<IPromptStore, FilePromptStore>();
 
         services.AddHostedService<ApplicationsDatabaseInitializer>();
