@@ -52,8 +52,9 @@ mkdir -p /tmp/cvacc-warmup && cp templates/latex/default/resume.cls /tmp/cvacc-w
   && tectonic -X compile /tmp/cvacc-warmup/w.tex && rm -rf /tmp/cvacc-warmup
 
 # 3. PostgreSQL для истории подач: контейнер из docker-compose.yml на localhost:5433 (снаружи — тоже 5433).
-#    Пароль — в .env; scripts/dev.sh и serve-dev.sh передают его API как PGPASSWORD.
-echo 'POSTGRES_PASSWORD=<надёжный пароль без ";">' >> .env
+#    Пароль — POSTGRES_PASSWORD в .env (шаблон — .env.example); scripts/dev.sh и serve-dev.sh передают его API
+#    как PGPASSWORD.
+cp -n .env.example .env    # затем впишите POSTGRES_PASSWORD (и OPENROUTER_API_KEY, если нужен)
 docker compose up -d postgres
 #    При первом старте API схема создаётся сама, а ~/.cv-accelerator/applications.db прежнего SQLite-хранилища
 #    (если есть) один раз импортируется — см. «Переход с SQLite».
@@ -240,10 +241,7 @@ dotnet run scripts/check-pdf.cs -- out/<файл>.pdf --expect-pages 1 --expect-
 только `OPENROUTER_API_KEY`. Без ключа работает офлайн-режим.
 
 ```bash
-cat >> .env <<'ENV'                              # .env — в .gitignore и .dockerignore
-OPENROUTER_API_KEY=sk-or-v1-...
-POSTGRES_PASSWORD=<надёжный пароль без ";">
-ENV
+cp -n .env.example .env                          # впишите OPENROUTER_API_KEY и POSTGRES_PASSWORD; .env — в .gitignore
 docker compose up -d --build                     # откройте http://localhost:5080
 docker compose logs -f                           # логи (Serilog, консоль)
 ```
