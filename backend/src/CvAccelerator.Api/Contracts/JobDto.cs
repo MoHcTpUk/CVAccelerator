@@ -18,7 +18,7 @@ public sealed record JobErrorDto(string Step, string Message, string? Details);
 
 /// <summary>
 /// Job status for the UI. <see cref="PdfUrl"/> and <see cref="FileName"/> are set only when succeeded,
-/// <see cref="ReviewUrl"/> only when awaiting review, <see cref="ApplicationId"/> once the CV is marked as sent.
+/// <see cref="ReviewUrl"/> only when the CV can be checked (<see cref="JobsEndpoints.CanReview"/>), <see cref="ApplicationId"/> once the CV is marked as sent.
 /// </summary>
 public sealed record JobDto(
     string Id,
@@ -66,7 +66,7 @@ public sealed record JobDto(
             job.Error is { } error ? From(error) : null,
             succeeded ? JobsEndpoints.PdfPath(job.Id) : null,
             succeeded ? job.PdfFileName : null,
-            job.Status == JobStatus.AwaitingReview ? JobsEndpoints.ReviewPath(job.Id) : null,
+            JobsEndpoints.CanReview(job) ? JobsEndpoints.ReviewPath(job.Id) : null,
             job.ApplicationId);
     }
 

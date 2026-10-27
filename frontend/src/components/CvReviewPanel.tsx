@@ -18,7 +18,7 @@ export default function CvReviewPanel({ job }: { job: JobDto }) {
   return (
     <section className="review-panel" aria-label="Проверка изменений">
       {review.data ? (
-        <ReviewEditor key={job.id} jobId={job.id} review={review.data} />
+        <ReviewEditor key={job.id} jobId={job.id} review={review.data} regenerate={job.status === 'Succeeded'} />
       ) : review.error ? (
         <div className="field-error" role="alert">
           Не удалось загрузить изменения: {review.error.message}
@@ -30,7 +30,7 @@ export default function CvReviewPanel({ job }: { job: JobDto }) {
   )
 }
 
-function ReviewEditor({ jobId, review }: { jobId: string; review: JobReviewDto }) {
+function ReviewEditor({ jobId, review, regenerate }: { jobId: string; review: JobReviewDto; regenerate: boolean }) {
   const [storedMode, setStoredMode] = useLocalStorage(MODE_STORAGE_KEY)
   const mode: DiffMode = storedMode === 'split' ? 'split' : 'unified'
   const [text, setText] = useState(() => readStorage('sessionStorage', reviewDraftKey(jobId)) ?? review.proposedCv)
@@ -113,7 +113,7 @@ function ReviewEditor({ jobId, review }: { jobId: string; review: JobReviewDto }
           disabled={validation.status !== 'valid' || approve.isPending}
           onClick={submit}
         >
-          {approve.isPending ? 'Отправка…' : 'Подтвердить и собрать PDF'}
+          {approve.isPending ? 'Отправка…' : regenerate ? 'Пересобрать PDF' : 'Подтвердить и собрать PDF'}
         </button>
       </div>
     </>

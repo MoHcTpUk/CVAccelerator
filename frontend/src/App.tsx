@@ -249,10 +249,14 @@ export default function App() {
           {step.status === 'Pending' && current.status !== 'Failed' && current.status !== 'Cancelled' && (
             <div className="placeholder">Шаг начнётся после завершения предыдущих.</div>
           )}
-          {current.status === 'AwaitingReview' && focusStep(current) === step.name && (
+          {/* Open while the job awaits the review and after success, until the CV is marked as sent. */}
+          {step.name === 'review' && current.reviewUrl && (
             <Suspense fallback={<div className="hint">Загрузка редактора…</div>}>
               <CvReviewPanel job={current} />
             </Suspense>
+          )}
+          {step.name === 'review' && current.status === 'Succeeded' && !current.reviewUrl && (
+            <p className="hint">CV отмечено как отправленное: изменить и пересобрать PDF уже нельзя.</p>
           )}
           {errorTab === step.name && <ErrorPanel jobError={jobError} />}
           {step.name === 'export-pdf' && current.status === 'Succeeded' && (

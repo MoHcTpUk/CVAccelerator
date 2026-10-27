@@ -102,6 +102,31 @@ public sealed record JobSnapshot
             : s)],
     };
 
+    /// <summary>
+    /// Sends a succeeded job back to its review checkpoint: the checkpoint is open again and the steps after it start
+    /// over, so the PDF is built anew once the CV is approved. Used by the approval of a succeeded job.
+    /// </summary>
+    public JobSnapshot ReopenReview(string reviewStep, string reviewMessage, DateTimeOffset now)
+    {
+        var reviewIndex = Steps.Select(s => s.Name).ToList().IndexOf(reviewStep);
+        if (reviewIndex < 0)
+            throw new InvalidOperationException($"Job has no '{reviewStep}' step.");
+
+        return this with
+        {
+            Status = JobStatus.AwaitingReview,
+            FinishedAt = null,
+            CurrentStep = reviewStep,
+            PausedAtStep = reviewStep,
+            ReviewRequestedAt = now,
+            Steps = [.. Steps.Select((s, i) => i == reviewIndex
+                ? s with { Status = JobStepStatus.Running, FinishedAt = null, Message = reviewMessage }
+                : i > reviewIndex
+                    ? s with { Status = JobStepStatus.Pending, StartedAt = null, FinishedAt = null, Message = null, Summary = null, ArtifactFileName = null }
+                    : s)],
+        };
+    }
+
     /// <summary>Applies step progress. Pure function; progress for an unknown step is ignored.</summary>
     public JobSnapshot Apply(StepProgress progress, DateTimeOffset now)
     {

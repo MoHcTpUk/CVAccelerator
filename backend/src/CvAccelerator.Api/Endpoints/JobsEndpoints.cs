@@ -190,11 +190,14 @@ public static class JobsEndpoints
         var job = JobId.TryParse(id, out var jobId) ? await store.GetAsync(jobId, ct).ConfigureAwait(false) : null;
         if (job is null)
             return NotFound();
-        if (job.Status != JobStatus.AwaitingReview)
+        if (!CanReview(job))
             return NotAwaitingReview();
 
         var request = await store.GetRequestAsync(jobId, ct).ConfigureAwait(false);
-        var proposed = await store.GetProposedCvAsync(jobId, ct).ConfigureAwait(false);
+        // A succeeded job is checked again from the CV its PDF was built from.
+        var proposed = job.Status == JobStatus.Succeeded
+            ? await store.GetResultCvAsync(jobId, ct).ConfigureAwait(false)
+            : await store.GetProposedCvAsync(jobId, ct).ConfigureAwait(false);
         if (request is null || proposed is null)
             return NotFound();
 
@@ -212,11 +215,14 @@ public static class JobsEndpoints
         var job = JobId.TryParse(id, out var jobId) ? await store.GetAsync(jobId, ct).ConfigureAwait(false) : null;
         if (job is null)
             return NotFound();
-        if (job.Status != JobStatus.AwaitingReview)
+        if (!CanReview(job))
             return NotAwaitingReview();
 
         var approved = ParseCv(body.Cv, "cv");
-        var proposed = await store.GetProposedCvAsync(jobId, ct).ConfigureAwait(false);
+        // A succeeded job is compared with the CV its PDF was built from.
+        var proposed = job.Status == JobStatus.Succeeded
+            ? await store.GetResultCvAsync(jobId, ct).ConfigureAwait(false)
+            : await store.GetProposedCvAsync(jobId, ct).ConfigureAwait(false);
         var edited = proposed is null || CvJson.Serialize(proposed) != CvJson.Serialize(approved);
         var step = job.PausedAtStep ?? ReviewStep.StepName;
 
@@ -226,14 +232,8 @@ public static class JobsEndpoints
         {
             await store.UpdateAsync(
                 jobId,
-                s => s.Status == JobStatus.AwaitingReview
-                    ? s.Apply(
-                        new StepProgress(step, StepState.Succeeded, edited ? ApprovedWithEditsMessage : ApprovedMessage),
-                        timeProvider.GetUtcNow()) with
-                    {
-                        Status = JobStatus.Queued,
-                        ReviewRequestedAt = null,
-                    }
+                s => CanReview(s)
+                    ? ApproveReview(s, step, edited, timeProvider.GetUtcNow())
                     : throw new ReviewConflictException(),
                 CancellationToken.None).ConfigureAwait(false);
         }
@@ -290,8 +290,31 @@ public static class JobsEndpoints
         return TypedResults.Accepted(JobPath(jobId), new CreateJobResponse(jobId.ToString()));
     }
 
-    private static IResult NotAwaitingReview() =>
-        TypedResults.Problem(statusCode: StatusCodes.Status409Conflict, detail: NotAwaitingReviewDetail);
+    /// <summary>
+    /// A job whose CV can be checked and approved: one awaiting the review, or a succeeded one not yet marked as sent
+    /// (its CV is checked again and the PDF rebuilt).
+    /// </summary>
+    public static bool CanReview(JobSnapshot job) =>
+        job.Status == JobStatus.AwaitingReview
+        || job.Status == JobStatus.Succeeded && job.ApplicationId is null && job.Steps.Any(s => s.Name == ReviewStep.StepName);
+
+    /// <summary>Approves the review and queues the job; a succeeded job first goes back to the review checkpoint.</summary>
+    private static JobSnapshot ApproveReview(JobSnapshot job, string step, bool edited, DateTimeOffset now)
+    {
+        var reviewing = job.Status == JobStatus.Succeeded ? job.ReopenReview(step, ReviewStep.AwaitingMessage, now) : job;
+        return reviewing.Apply(
+            new StepProgress(step, StepState.Succeeded, edited ? ApprovedWithEditsMessage : ApprovedMessage),
+            now) with
+        {
+            Status = JobStatus.Queued,
+            ReviewRequestedAt = null,
+        };
+    }
+
+    private static IResult NotAwaitingReview() => Conflict(NotAwaitingReviewDetail);
+
+    private static IResult Conflict(string detail) =>
+        TypedResults.Problem(statusCode: StatusCodes.Status409Conflict, detail: detail);
 
     private sealed class ReviewConflictException : Exception;
 
