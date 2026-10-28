@@ -50,6 +50,7 @@ public static class JobsEndpoints
     private static async Task<IResult> CreateAsync(
         CreateJobRequest body,
         LlmProviderCatalog providers,
+        DefaultAchievements defaultAchievements,
         IPipelineRunner pipeline,
         IJobStore store,
         IJobQueue queue,
@@ -70,8 +71,12 @@ public static class JobsEndpoints
         var review = body.Review ?? false;
         // Without a vacancy text the base CV is used as is: the "adapt" step does not call the LLM.
         var vacancyText = string.IsNullOrWhiteSpace(body.VacancyText) ? "" : body.VacancyText;
+        // An empty field falls back to the configured file; it is read once, so a refinement gets the same text.
+        var achievements = string.IsNullOrWhiteSpace(body.Achievements)
+            ? await defaultAchievements.ReadAsync(ct).ConfigureAwait(false)
+            : body.Achievements.Trim();
         var request = new AdaptationRequest(
-            vacancyText, baseCv, providerId, agentId, modelId, review, companyName, vacancyUrl);
+            vacancyText, baseCv, providerId, agentId, modelId, review, companyName, vacancyUrl, achievements);
         // Without a review the "review" step passes instantly: it is not shown.
         var stepNames = review
             ? pipeline.StepNames

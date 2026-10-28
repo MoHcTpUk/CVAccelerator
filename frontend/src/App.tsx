@@ -1,6 +1,7 @@
 import { lazy, Suspense, useState } from 'react'
 import { asApiError } from './api/client'
 import type { CreateJobRequest, JobStepDto } from './api/types'
+import { ACHIEVEMENTS_STORAGE_KEY, AchievementsInput } from './components/AchievementsInput'
 import { AdaptButton } from './components/AdaptButton'
 import { ApplicationsHistory } from './components/ApplicationsHistory'
 import { BASE_CV_STORAGE_KEY, BaseCvInput } from './components/BaseCvInput'
@@ -21,6 +22,7 @@ import { useSubmitApplication } from './hooks/useApplications'
 import { useCancelJob } from './hooks/useCancelJob'
 import { useCompletionSound } from './hooks/useCompletionSound'
 import { useCreateJob } from './hooks/useCreateJob'
+import { useDefaultAchievements } from './hooks/useDefaultAchievements'
 import { isNotFound, useJob } from './hooks/useJob'
 import { useLlmSelection } from './hooks/useLlmSelection'
 import { readStorage, useLocalStorage, writeStorage } from './hooks/useLocalStorage'
@@ -60,6 +62,11 @@ export default function App() {
   const [comment, setComment] = useState('')
   const [cvText, setCvText] = useState(() => readStorage('localStorage', BASE_CV_STORAGE_KEY) ?? '')
   const cv = validateCv(cvText)
+  // Like the base CV, the achievements belong to the candidate, not to a vacancy: «Сбросить» keeps them.
+  // Until the user changes them they follow the server's default file; only the user's text is stored.
+  const defaultAchievements = useDefaultAchievements().data?.text ?? ''
+  const [savedAchievements, setSavedAchievements] = useLocalStorage(ACHIEVEMENTS_STORAGE_KEY)
+  const achievements = savedAchievements ?? defaultAchievements
 
   const providers = useProviders()
   const llm = useLlmSelection(providers.data)
@@ -93,6 +100,7 @@ export default function App() {
       // Empty fields are left out: they are optional.
       ...(companyName.trim() && { companyName: companyName.trim() }),
       ...(vacancyUrl.trim() && { vacancyUrl: vacancyUrl.trim() }),
+      ...(achievements.trim() && { achievements: achievements.trim() }),
     }
   }
 
@@ -143,7 +151,7 @@ export default function App() {
       label: 'Исходные данные',
       status: inputReady ? 'Succeeded' : 'Pending',
       statusLabel: inputReady ? 'Заполнено' : 'Не заполнено',
-      hint: 'Вакансия и CV',
+      hint: 'Вакансия, CV и достижения',
     },
     ...steps.map(step => ({
       id: step.name,
@@ -208,6 +216,13 @@ export default function App() {
         />
         <VacancyInput value={vacancyText} onChange={setVacancyText} />
         <BaseCvInput value={cvText} onChange={text => setCvText(text)} />
+        <AchievementsInput
+          value={achievements}
+          defaultText={defaultAchievements}
+          edited={savedAchievements !== null}
+          onChange={text => setSavedAchievements(text === defaultAchievements ? null : text)}
+          onUseDefault={() => setSavedAchievements(null)}
+        />
         <label className="checkbox">
           <input type="checkbox" checked={review} onChange={e => setReviewSetting(String(e.target.checked))} />
           Проверить изменения перед генерацией PDF

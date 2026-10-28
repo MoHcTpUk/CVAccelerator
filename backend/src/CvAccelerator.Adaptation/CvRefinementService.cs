@@ -30,7 +30,7 @@ public sealed class CvRefinementService(PromptBuilder promptBuilder, ILlmClient 
         ArgumentNullException.ThrowIfNull(workDir);
 
         var prompt = await promptBuilder
-            .BuildRefineAsync(request.VacancyText, currentCv, instructions, cancellationToken)
+            .BuildRefineAsync(request.VacancyText, currentCv, instructions, request.Achievements, cancellationToken)
             .ConfigureAwait(false);
 
         var directory = Directory.CreateDirectory(Path.Combine(workDir.FullName, DirectoryName));

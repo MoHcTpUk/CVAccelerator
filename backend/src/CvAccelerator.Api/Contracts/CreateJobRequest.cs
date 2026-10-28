@@ -7,8 +7,9 @@ namespace CvAccelerator.Api.Contracts;
 /// all fields are checked by the endpoint, not by the binder. <see cref="AgentId"/> is left out for a provider without
 /// agents. <see cref="Review"/> pauses the job after adaptation
 /// until <c>POST /api/jobs/{id}/approve</c> (default: no pause). <see cref="CompanyName"/> and <see cref="VacancyUrl"/>
-/// are optional and go to the application history. An empty <see cref="VacancyText"/> makes a PDF of the base CV
-/// without adaptation.
+/// are optional and go to the application history. <see cref="Achievements"/> — the user's optional notes on their
+/// achievements and completed tasks, the agent's source material for work highlights; left out, it is taken from
+/// <c>Achievements:DefaultFile</c>. An empty <see cref="VacancyText"/> makes a PDF of the base CV without adaptation.
 /// </summary>
 public sealed record CreateJobRequest(
     string? VacancyText,
@@ -18,7 +19,8 @@ public sealed record CreateJobRequest(
     string? ModelId,
     bool? Review = null,
     string? CompanyName = null,
-    string? VacancyUrl = null);
+    string? VacancyUrl = null,
+    string? Achievements = null);
 
 public sealed record CreateJobResponse(string JobId);
 

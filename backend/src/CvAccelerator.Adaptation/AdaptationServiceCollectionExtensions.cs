@@ -12,8 +12,8 @@ public static class AdaptationServiceCollectionExtensions
 {
     /// <summary>
     /// Registers <see cref="LlmProviderCatalog"/>, <see cref="ILlmClient"/> → <see cref="LlmRouter"/>,
-    /// <see cref="PromptLibrary"/>, <see cref="PromptBuilder"/>, <see cref="CvRefinementService"/> and the "adapt",
-    /// "copy-base-cv" and "review" steps.
+    /// <see cref="PromptLibrary"/>, <see cref="PromptBuilder"/>, <see cref="CvRefinementService"/>,
+    /// <see cref="DefaultAchievements"/> and the "adapt", "copy-base-cv" and "review" steps.
     /// Each <see cref="ILlmProvider"/> is registered by its implementation, <see cref="Core.Prompts.IPromptStore"/> by
     /// the infrastructure.
     /// </summary>
@@ -21,6 +21,8 @@ public static class AdaptationServiceCollectionExtensions
     {
         ArgumentNullException.ThrowIfNull(configuration);
 
+        services.Configure<AchievementsOptions>(configuration.GetSection(AchievementsOptions.SectionName));
+        services.TryAddSingleton<DefaultAchievements>();
         services.TryAddSingleton<LlmProviderCatalog>();
         services.TryAddSingleton<ILlmClient, LlmRouter>();
         services.TryAddSingleton<PromptLibrary>();

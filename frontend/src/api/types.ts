@@ -12,6 +12,8 @@ export interface CreateJobRequest {
   vacancyText: string; baseCv: unknown; providerId: string; agentId?: string; modelId: string; review?: boolean;
   /** Optional; recorded in the application history. */
   companyName?: string; vacancyUrl?: string;
+  /** Optional; the agent's source material for work highlights. */
+  achievements?: string;
 }
 export interface CreateJobResponse { jobId: string }
 export interface JobStepDto {
@@ -61,3 +63,5 @@ export interface PromptDto {
   id: string; title: string; description: string; text: string; defaultText: string;
   isCustomized: boolean; version: string; placeholders: PromptPlaceholderDto[]
 }
+/** The text of the server's default achievements file; empty when none is configured. */
+export interface DefaultAchievementsDto { text: string }

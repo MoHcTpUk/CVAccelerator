@@ -20,7 +20,7 @@ GET {{baseUrl}}/api/providers
 ### OpenRouter model catalog (cached for OpenRouter:ModelsCacheDuration)
 GET {{baseUrl}}/api/providers/openrouter/models
 
-### Create a job: base CV from samples/base-cv.json (as a JSON object), vacancy as text
+### Create a job: base CV from samples/base-cv.json (as a JSON object), vacancy as text, optional achievements
 # @name createJob
 POST {{baseUrl}}/api/jobs
 Content-Type: application/json
@@ -28,6 +28,7 @@ Content-Type: application/json
 {
   "vacancyText": "Northwind Health is hiring a Senior .NET Engineer (Platform Team). Kafka, Terraform, GitHub Actions, Kubernetes, PostgreSQL.",
   "baseCv": < ../../../samples/base-cv.json,
+  "achievements": "Navi Group:\n- Moved report generation to Hangfire background jobs, reports build 3x faster\n- Set up CI in GitHub Actions for 12 services",
   "providerId": "orca",
   "agentId": "claude-code",
   "modelId": "claude-haiku-4-5-20251001"

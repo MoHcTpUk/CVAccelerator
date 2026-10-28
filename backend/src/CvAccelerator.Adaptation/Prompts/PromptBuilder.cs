@@ -21,6 +21,7 @@ public sealed class PromptBuilder(PromptLibrary library)
 {
     public const string VacancyFileName = "vacancy.txt";
     public const string BaseCvFileName = "base-cv.json";
+    public const string AchievementsFileName = "achievements.md";
     public const string CurrentCvFileName = "current-cv.json";
     public const string InstructionsFileName = "instructions.txt";
     public const string OutputFileName = "adapted-cv.json";
@@ -34,24 +35,31 @@ public sealed class PromptBuilder(PromptLibrary library)
         var prompt = await library.GetAsync(library.AdaptCv, ct).ConfigureAwait(false);
         var text = ApplyPlaceholders(prompt);
 
+        // The achievements file is attached even when empty: the prompt refers to it.
         LlmAttachment[] attachments =
         [
             new(VacancyFileName, request.VacancyText),
             new(BaseCvFileName, CvJson.Serialize(request.BaseCv)),
+            new(AchievementsFileName, request.Achievements),
         ];
 
         return new AdaptationPrompt(text, attachments, OutputFileName, SummaryFileName, prompt.Version);
     }
 
-    /// <summary>The "refine-cv" prompt: the already adapted (and possibly hand-edited) CV plus the user's instructions.</summary>
+    /// <summary>
+    /// The "refine-cv" prompt: the already adapted (and possibly hand-edited) CV plus the user's instructions and
+    /// achievements.
+    /// </summary>
     public async Task<AdaptationPrompt> BuildRefineAsync(
         string vacancyText,
         CvDocument currentCv,
         string instructions,
+        string achievements,
         CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(currentCv);
         ArgumentNullException.ThrowIfNull(instructions);
+        ArgumentNullException.ThrowIfNull(achievements);
 
         var prompt = await library.GetAsync(library.RefineCv, ct).ConfigureAwait(false);
         var text = ApplyPlaceholders(prompt);
@@ -61,6 +69,7 @@ public sealed class PromptBuilder(PromptLibrary library)
             new(VacancyFileName, vacancyText),
             new(CurrentCvFileName, CvJson.Serialize(currentCv)),
             new(InstructionsFileName, instructions),
+            new(AchievementsFileName, achievements),
         ];
 
         return new AdaptationPrompt(text, attachments, RefinedCvFileName, SummaryFileName, prompt.Version);
