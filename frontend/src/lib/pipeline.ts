@@ -6,8 +6,9 @@ export const INPUT_TAB = 'input'
 /** The last tab: the user's comment, saved in the history with «Отправлено». */
 export const COMMENT_TAB = 'comment'
 
-export const tabId = (id: string) => `tab-${id}`
-export const panelId = (id: string) => `panel-${id}`
+/** DOM ids of a step tab and its panel; `scope` tells apart the steps of different vacancies. */
+export const tabId = (scope: string, id: string) => `${scope}tab-${id}`
+export const panelId = (scope: string, id: string) => `${scope}panel-${id}`
 
 export const stepIcons: Record<StepStatus, { icon: string; label: string }> = {
   Pending: { icon: '○', label: 'Ожидание' },
@@ -25,6 +26,19 @@ export const jobLabels: Record<JobStatus, string> = {
   Cancelled: 'Отменено',
 }
 
+/** Icons of the vacancy tabs; a vacancy without a job shows the `Pending` step icon. */
+export const jobIcons: Record<JobStatus, string> = {
+  Queued: '◌',
+  Running: '◐',
+  AwaitingReview: '!',
+  Succeeded: '✓',
+  Failed: '✕',
+  Cancelled: '–',
+}
+
+/** The job is not over yet: it is queued, running or waits for the user's review. */
+export const isJobActive = (status: JobStatus | null | undefined) =>
+  status === 'Queued' || status === 'Running' || status === 'AwaitingReview'
 /** Steps shown before any job exists; the real list comes from the server with the job. */
 export function plannedSteps(review: boolean): JobStepDto[] {
   return ['adapt', ...(review ? ['review'] : []), 'render-latex', 'export-pdf'].map(name => ({

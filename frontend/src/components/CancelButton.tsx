@@ -1,4 +1,5 @@
 import type { JobStatus } from '../api/types'
+import { isJobActive } from '../lib/pipeline'
 
 interface Props {
   jobStatus: JobStatus | null
@@ -9,7 +10,7 @@ interface Props {
 
 /** «Отмена» is enabled while the job is queued, running or waiting for review. */
 export function CancelButton({ jobStatus, cancelling, onClick }: Props) {
-  const active = jobStatus === 'Queued' || jobStatus === 'Running' || jobStatus === 'AwaitingReview'
+  const active = isJobActive(jobStatus)
   return (
     <button type="button" className="button danger" disabled={!active || cancelling} onClick={onClick}>
       {cancelling ? 'Отмена…' : 'Отмена'}

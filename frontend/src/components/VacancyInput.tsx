@@ -1,14 +1,17 @@
+import { useId } from 'react'
+
 interface Props {
   value: string
   onChange: (value: string) => void
 }
 
 export function VacancyInput({ value, onChange }: Props) {
+  const id = useId()
   return (
     <div className="field">
-      <label htmlFor="vacancy-text">Текст вакансии</label>
+      <label htmlFor={id}>Текст вакансии</label>
       <textarea
-        id="vacancy-text"
+        id={id}
         rows={12}
         value={value}
         placeholder="Вставьте описание вакансии"

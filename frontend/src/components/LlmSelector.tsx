@@ -1,3 +1,4 @@
+import { useId } from 'react'
 import type { ProviderDto } from '../api/types'
 import type { LlmSelectionState } from '../hooks/useLlmSelection'
 import { formatModelInfo } from '../lib/format'
@@ -16,13 +17,14 @@ export function LlmSelector({ providers, llm, disabled }: Props) {
   const { provider } = llm
   const agents = provider?.agents ?? null
   const models = agents?.find(a => a.id === llm.agentId)?.models ?? []
+  const id = useId()
 
   return (
     <div className="field-row">
       <div className="field">
-        <label htmlFor="provider-select">Провайдер</label>
+        <label htmlFor={`${id}provider`}>Провайдер</label>
         <select
-          id="provider-select"
+          id={`${id}provider`}
           value={llm.providerId ?? ''}
           disabled={disabled || providers.length === 0}
           onChange={e => llm.selectProvider(e.target.value)}
@@ -37,9 +39,9 @@ export function LlmSelector({ providers, llm, disabled }: Props) {
       {agents ? (
         <>
           <div className="field">
-            <label htmlFor="agent-select">Агент</label>
+            <label htmlFor={`${id}agent`}>Агент</label>
             <select
-              id="agent-select"
+              id={`${id}agent`}
               value={llm.agentId ?? ''}
               disabled={disabled || agents.length === 0}
               onChange={e => llm.selectAgent(e.target.value)}
@@ -52,9 +54,9 @@ export function LlmSelector({ providers, llm, disabled }: Props) {
             </select>
           </div>
           <div className="field">
-            <label htmlFor="model-select">Модель</label>
+            <label htmlFor={`${id}model`}>Модель</label>
             <select
-              id="model-select"
+              id={`${id}model`}
               value={llm.modelId ?? ''}
               disabled={disabled || models.length === 0}
               onChange={e => llm.selectModel(e.target.value)}
@@ -86,6 +88,7 @@ function CatalogModelInput({
 }) {
   const catalog = llm.models.data
   const model = catalog?.find(m => m.id === llm.modelId)
+  const id = useId()
 
   let note = null
   if (llm.models.isPending) note = <span className="hint">Загрузка каталога моделей…</span>
@@ -97,11 +100,11 @@ function CatalogModelInput({
 
   return (
     <div className="field model-field">
-      <label htmlFor="model-input">Модель</label>
+      <label htmlFor={`${id}model`}>Модель</label>
       <input
-        id="model-input"
+        id={`${id}model`}
         type="text"
-        list="model-options"
+        list={`${id}options`}
         value={llm.modelId ?? ''}
         disabled={disabled}
         placeholder="Поиск: anthropic/, openai/, gemini…"
@@ -109,7 +112,7 @@ function CatalogModelInput({
         autoComplete="off"
         onChange={e => llm.selectModel(e.target.value.trim())}
       />
-      <datalist id="model-options">
+      <datalist id={`${id}options`}>
         {catalog?.map(m => (
           <option key={m.id} value={m.id} label={[m.name, formatModelInfo(m)].filter(Boolean).join(' · ')} />
         ))}

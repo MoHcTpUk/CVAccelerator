@@ -1,4 +1,4 @@
-import type { ChangeEvent } from 'react'
+import { type ChangeEvent, useId } from 'react'
 import type { AutosavedText } from '../hooks/useAutosavedText'
 import { validateCv } from '../lib/cvValidation'
 import { AutosaveHint } from './AutosaveHint'
@@ -6,6 +6,7 @@ import { AutosaveHint } from './AutosaveHint'
 /** JSON Resume from a `.json` file or pasted text; a valid CV is saved on the server as the user types. */
 export function BaseCvInput({ text }: { text: AutosavedText }) {
   const validation = validateCv(text.value)
+  const id = useId()
 
   const loadFile = async (e: ChangeEvent<HTMLInputElement>) => {
     const input = e.currentTarget
@@ -17,7 +18,7 @@ export function BaseCvInput({ text }: { text: AutosavedText }) {
 
   return (
     <div className="field">
-      <label htmlFor="base-cv-text">Базовое CV (JSON Resume)</label>
+      <label htmlFor={id}>Базовое CV (JSON Resume)</label>
       <div className="file-row">
         <label className="button secondary file-button">
           Загрузить .json
@@ -33,7 +34,7 @@ export function BaseCvInput({ text }: { text: AutosavedText }) {
         <AutosaveHint text={text} />
       </div>
       <textarea
-        id="base-cv-text"
+        id={id}
         rows={10}
         className="mono"
         value={text.value}
@@ -41,11 +42,11 @@ export function BaseCvInput({ text }: { text: AutosavedText }) {
         disabled={!text.ready}
         placeholder={text.ready ? '{ "basics": { "name": "…" }, "work": [ … ] }' : 'Загрузка…'}
         aria-invalid={validation.status === 'invalid'}
-        aria-describedby={validation.status === 'invalid' ? 'base-cv-error' : undefined}
+        aria-describedby={validation.status === 'invalid' ? `${id}error` : undefined}
         onChange={e => text.edit(e.target.value)}
       />
       {validation.status === 'invalid' && (
-        <div id="base-cv-error" role="alert" className="field-error">
+        <div id={`${id}error`} role="alert" className="field-error">
           {validation.error} — CV не сохраняется, пока JSON некорректен
         </div>
       )}

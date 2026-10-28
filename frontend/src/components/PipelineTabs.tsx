@@ -13,6 +13,8 @@ export interface PipelineTab {
 }
 
 interface Props {
+  /** Prefix of the tab and panel ids (see `tabId`). */
+  scope: string
   tabs: PipelineTab[]
   selected: string
   onSelect: (id: string) => void
@@ -21,7 +23,7 @@ interface Props {
 }
 
 /** Vertical tabs, one per pipeline step; arrows / Home / End move between them (WAI-ARIA tabs pattern). */
-export function PipelineTabs({ tabs, selected, onSelect, header }: Props) {
+export function PipelineTabs({ scope, tabs, selected, onSelect, header }: Props) {
   const move = (e: KeyboardEvent<HTMLDivElement>) => {
     const index = tabs.findIndex(t => t.id === selected)
     const next = { ArrowDown: index + 1, ArrowUp: index - 1, Home: 0, End: tabs.length - 1 }[e.key]
@@ -29,7 +31,7 @@ export function PipelineTabs({ tabs, selected, onSelect, header }: Props) {
     e.preventDefault()
     const tab = tabs[(next + tabs.length) % tabs.length]
     onSelect(tab.id)
-    document.getElementById(tabId(tab.id))?.focus()
+    document.getElementById(tabId(scope, tab.id))?.focus()
   }
 
   return (
@@ -42,11 +44,11 @@ export function PipelineTabs({ tabs, selected, onSelect, header }: Props) {
           return (
             <button
               key={tab.id}
-              id={tabId(tab.id)}
+              id={tabId(scope, tab.id)}
               type="button"
               role="tab"
               aria-selected={active}
-              aria-controls={active ? panelId(tab.id) : undefined}
+              aria-controls={active ? panelId(scope, tab.id) : undefined}
               tabIndex={active ? 0 : -1}
               className={`pipeline-tab status-${tab.status.toLowerCase()}`}
               onClick={() => onSelect(tab.id)}

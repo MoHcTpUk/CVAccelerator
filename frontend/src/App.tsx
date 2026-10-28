@@ -1,46 +1,22 @@
-import { lazy, Suspense, useState } from 'react'
-import { asApiError } from './api/client'
-import type { CreateJobRequest, JobStepDto } from './api/types'
-import { AchievementsInput } from './components/AchievementsInput'
-import { AdaptButton } from './components/AdaptButton'
+import { useState } from 'react'
+import type { JobDto } from './api/types'
 import { ApplicationsHistory } from './components/ApplicationsHistory'
-import { BaseCvInput } from './components/BaseCvInput'
-import { CancelButton } from './components/CancelButton'
-import { CommentInput } from './components/CommentInput'
-import { ErrorPanel } from './components/ErrorPanel'
 import { HealthBanner } from './components/HealthBanner'
-import { LlmSelector } from './components/LlmSelector'
-import { PdfPreview } from './components/PdfPreview'
-import { PipelineTabs, type PipelineTab } from './components/PipelineTabs'
 import { PromptsEditor } from './components/PromptsEditor'
-import { ResetButton } from './components/ResetButton'
-import { StepPanel } from './components/StepPanel'
-import { SubmittedButton } from './components/SubmittedButton'
-import { VacancyInput } from './components/VacancyInput'
-import { VacancyMetaInput } from './components/VacancyMetaInput'
-import { useSubmitApplication } from './hooks/useApplications'
-import { useCancelJob } from './hooks/useCancelJob'
-import { useCompletionSound } from './hooks/useCompletionSound'
-import { useCreateJob } from './hooks/useCreateJob'
+import { VacancyTabs } from './components/VacancyTabs'
+import { type SharedInput, VacancyWorkspace } from './components/VacancyWorkspace'
 import { useAutosavedText } from './hooks/useAutosavedText'
-import { isNotFound, useJob } from './hooks/useJob'
+import { useCancelJob } from './hooks/useCancelJob'
 import { useLlmSelection } from './hooks/useLlmSelection'
-import { readStorage, useLocalStorage, writeStorage } from './hooks/useLocalStorage'
-import { useNow } from './hooks/useNow'
-import { usePdfBlob } from './hooks/usePdfBlob'
+import { useLocalStorage } from './hooks/useLocalStorage'
 import { useProfile, useSaveAchievements, useSaveBaseCv } from './hooks/useProfile'
 import { useProviders } from './hooks/useProviders'
+import { useVacancyTabs } from './hooks/useVacancyTabs'
 import { validateCv } from './lib/cvValidation'
-import { primeSounds } from './lib/sounds'
-import { formatDuration } from './lib/format'
-import { COMMENT_TAB, focusStep, INPUT_TAB, jobLabels, panelId, plannedSteps, tabId } from './lib/pipeline'
-import { stepLabel } from './lib/stepLabels'
+import { isJobActive } from './lib/pipeline'
+import { vacancyLabel, type VacancyTab } from './lib/vacancyTabs'
 import './App.css'
 
-// CodeMirror is loaded only when a review is shown.
-const CvReviewPanel = lazy(() => import('./components/CvReviewPanel'))
-
-const JOB_ID_STORAGE_KEY = 'cvacc.jobId'
 const REVIEW_STORAGE_KEY = 'cvacc.review'
 const VIEW_STORAGE_KEY = 'cvacc.view'
 
@@ -59,235 +35,46 @@ export default function App() {
     setHighlightedApplication(applicationId)
     setView('history')
   }
-  const [vacancyText, setVacancyText] = useState('')
-  const [companyName, setCompanyName] = useState('')
-  const [vacancyUrl, setVacancyUrl] = useState('')
-  const [comment, setComment] = useState('')
-  // The base CV and the achievements belong to the candidate, not to a vacancy: they are kept on the server and saved
-  // as the user types. «Сбросить» drops only an unsaved (invalid) CV and keeps the achievements.
+
+  // Shared by all vacancies; «Сброс» of a vacancy drops only an unsaved (invalid) CV and keeps the achievements.
   const profile = useProfile()
   const savedBaseCv = profile.data && (profile.data.baseCv ?? '')
   const baseCv = useAutosavedText(savedBaseCv, useSaveBaseCv(), isValidCv)
   const achievements = useAutosavedText(profile.data?.achievements, useSaveAchievements())
-  const cv = validateCv(baseCv.value)
 
   const providers = useProviders()
   const llm = useLlmSelection(providers.data)
   const [reviewSetting, setReviewSetting] = useLocalStorage(REVIEW_STORAGE_KEY)
-  const review = reviewSetting !== 'false'
 
-  // The current job survives a page reload (same tab) so its progress keeps showing.
-  const [jobId, setJobIdState] = useState(() => readStorage('sessionStorage', JOB_ID_STORAGE_KEY))
-  const setJobId = (id: string | null) => {
-    setJobIdState(id)
-    writeStorage('sessionStorage', JOB_ID_STORAGE_KEY, id)
+  const shared: SharedInput = {
+    baseCv,
+    savedBaseCv,
+    achievements,
+    profileError: profile.error,
+    providers: providers.data,
+    providersError: providers.error,
+    llm,
+    review: reviewSetting !== 'false',
+    onReviewChange: review => setReviewSetting(String(review)),
   }
 
-  const createJob = useCreateJob()
+  // Each vacancy runs its own job, so several agents work side by side (up to the server's Jobs:MaxConcurrency).
+  const vacancies = useVacancyTabs()
   const cancelJob = useCancelJob()
-  const submitApplication = useSubmitApplication()
-  // A saved job that no longer exists (expired after Jobs:Ttl) is forgotten and not shown.
-  const job = useJob(jobId, () => writeStorage('sessionStorage', JOB_ID_STORAGE_KEY, null))
-  const jobNotFound = isNotFound(job.error)
-  const pdf = usePdfBlob(job.data)
 
-  const buildRequest = (): CreateJobRequest | null => {
-    if (cv.status !== 'valid' || !llm.complete || !llm.providerId || !llm.modelId) return null
-    return {
-      vacancyText,
-      baseCv: cv.cv,
-      providerId: llm.providerId,
-      ...(llm.agentId && { agentId: llm.agentId }),
-      modelId: llm.modelId,
-      review,
-      // Empty fields are left out: they are optional.
-      ...(companyName.trim() && { companyName: companyName.trim() }),
-      ...(vacancyUrl.trim() && { vacancyUrl: vacancyUrl.trim() }),
-      // Always sent, an empty one too: the field may be ahead of the saved text the server would use instead.
-      achievements: achievements.value.trim(),
-    }
+  // A job in progress is cancelled with its tab; a CV marked as sent is in the history, so it closes without asking.
+  const closeVacancy = (tab: VacancyTab, job: JobDto | undefined) => {
+    const label = vacancyLabel(tab)
+    const active = job && isJobActive(job.status)
+    const entered = tab.vacancyText !== '' || tab.companyName !== '' || tab.vacancyUrl !== '' || tab.comment !== ''
+    const ask = active || (job ? job.applicationId === null : entered)
+    const question = active
+      ? `Адаптация «${label}» ещё не завершена. Отменить её и закрыть вкладку?`
+      : `Закрыть «${label}»? Введённые данные${job ? ' и результат адаптации' : ''} будут потеряны.`
+    if (ask && !window.confirm(question)) return
+    if (active) cancelJob.mutate(job.id)
+    vacancies.close(tab.id)
   }
-
-  const submit = () => {
-    const request = buildRequest()
-    if (!request) return
-    primeSounds()
-    cancelJob.reset()
-    submitApplication.reset()
-    createJob.mutate(request, { onSuccess: response => setJobId(response.jobId) })
-  }
-
-  const current = jobId !== null && !jobNotFound ? job.data : undefined
-  useCompletionSound(current)
-  // A rejected POST is about the latest attempt, so it hides the previous job's failure.
-  const jobError = !createJob.error && current?.status === 'Failed' ? current.error : null
-  const apiError =
-    asApiError(createJob.error) ??
-    asApiError(cancelJob.error) ??
-    asApiError(submitApplication.error) ??
-    (jobNotFound ? null : asApiError(job.error)) ??
-    asApiError(pdf.error) ??
-    asApiError(profile.error)
-  // A running job stops at its processor, so it stays Running for a moment after the request is accepted.
-  const cancelling = cancelJob.isPending || (cancelJob.isSuccess && cancelJob.variables === current?.id)
-  const now = useNow(current?.status === 'Queued' || current?.status === 'Running')
-
-  const conditions = {
-    vacancyText,
-    cvValid: cv.status === 'valid',
-    llmReady: llm.complete,
-    submitting: createJob.isPending,
-    jobStatus: current?.status ?? null,
-    // The request is known only for a job started in this page; after a reload the form is empty anyway.
-    alreadyGenerated:
-      current?.status === 'Succeeded' &&
-      createJob.data?.jobId === current.id &&
-      JSON.stringify(createJob.variables) === JSON.stringify(buildRequest()),
-  }
-  // The vacancy is optional: without it the base CV is exported as is.
-  const inputReady = cv.status === 'valid' && llm.complete
-  const applicationId = current?.applicationId ?? null
-  const hasComment = comment.trim() !== ''
-
-  const steps = current?.steps ?? plannedSteps(review)
-  const tabs: PipelineTab[] = [
-    {
-      id: INPUT_TAB,
-      label: 'Исходные данные',
-      status: inputReady ? 'Succeeded' : 'Pending',
-      statusLabel: inputReady ? 'Заполнено' : 'Не заполнено',
-      hint: 'Вакансия, CV и достижения',
-    },
-    ...steps.map(step => ({
-      id: step.name,
-      label: stepLabel(step.name),
-      status: step.status,
-      hint: formatDuration(step.startedAt, step.finishedAt, now),
-    })),
-    {
-      id: COMMENT_TAB,
-      label: 'Комментарий',
-      status: hasComment ? 'Succeeded' : 'Pending',
-      statusLabel: hasComment ? 'Заполнено' : 'Не заполнено',
-      hint: applicationId !== null ? 'Сохранён в истории' : hasComment ? 'Сохранится с «Отправлено»' : 'Необязательно',
-    },
-  ]
-
-  // The selected tab follows the pipeline: to the first step of a new job, from step to step while the user
-  // watches the current one, and always to a failure or a review that waits for the user.
-  const focus = current ? { job: current.id, step: focusStep(current) } : null
-  const [selectedTab, setSelectedTab] = useState(INPUT_TAB)
-  const [followed, setFollowed] = useState(focus)
-  if (focus?.job !== followed?.job || focus?.step !== followed?.step) {
-    setFollowed(focus)
-    const follow =
-      focus !== null &&
-      (focus.job !== followed?.job ||
-        selectedTab === followed.step ||
-        current?.status === 'Failed' ||
-        current?.status === 'AwaitingReview')
-    if (follow) setSelectedTab(focus.step)
-  }
-  const selected = tabs.some(t => t.id === selectedTab) ? selectedTab : INPUT_TAB
-  const errorTab = jobError && steps.some(s => s.name === jobError.step) ? jobError.step : INPUT_TAB
-
-  // Starts over for a new vacancy: the base CV goes back to the saved one, agent, model and review stay.
-  const reset = () => {
-    setVacancyText('')
-    setCompanyName('')
-    setVacancyUrl('')
-    setComment('')
-    baseCv.discard()
-    setJobId(null)
-    createJob.reset()
-    cancelJob.reset()
-    submitApplication.reset()
-    setSelectedTab(INPUT_TAB)
-  }
-
-  const renderInput = () => (
-    <>
-      <div className="panel-header">
-        <h2>Исходные данные</h2>
-      </div>
-      <div className="form">
-        <VacancyMetaInput
-          companyName={companyName}
-          vacancyUrl={vacancyUrl}
-          jobId={current?.id ?? null}
-          onCompanyNameChange={setCompanyName}
-          onVacancyUrlChange={setVacancyUrl}
-          onOpenApplication={openHistory}
-        />
-        <VacancyInput value={vacancyText} onChange={setVacancyText} />
-        <BaseCvInput text={baseCv} />
-        <AchievementsInput text={achievements} />
-        <label className="checkbox">
-          <input type="checkbox" checked={review} onChange={e => setReviewSetting(String(e.target.checked))} />
-          Проверить изменения перед генерацией PDF
-        </label>
-        {errorTab === INPUT_TAB && <ErrorPanel jobError={jobError} />}
-      </div>
-    </>
-  )
-
-  const renderComment = () => (
-    <>
-      <div className="panel-header">
-        <h2>Комментарий</h2>
-      </div>
-      <div className="form">
-        <CommentInput
-          value={comment}
-          onChange={setComment}
-          applicationId={applicationId}
-          onOpenApplication={openHistory}
-        />
-      </div>
-    </>
-  )
-
-  const renderStep = (step: JobStepDto) => (
-    <StepPanel step={step} now={now} refinementPrompt={current?.refinementPrompt}>
-      {!current ? (
-        <div className="placeholder">Шаг выполнится после запуска адаптации.</div>
-      ) : (
-        <>
-          {step.name === 'adapt' && (
-            <p className="hint">
-              Провайдер: {current.providerId}
-              {current.agentId && <> · агент: {current.agentId}</>} · модель: {current.modelId}
-              {current.companyName && <> · компания: {current.companyName}</>}
-            </p>
-          )}
-          {step.status === 'Pending' && current.status !== 'Failed' && current.status !== 'Cancelled' && (
-            <div className="placeholder">Шаг начнётся после завершения предыдущих.</div>
-          )}
-          {/* Open while the job awaits the review and after success, until the CV is marked as sent. */}
-          {step.name === 'review' && current.reviewUrl && (
-            <Suspense fallback={<div className="hint">Загрузка редактора…</div>}>
-              <CvReviewPanel job={current} />
-            </Suspense>
-          )}
-          {step.name === 'review' && current.status === 'Succeeded' && !current.reviewUrl && (
-            <p className="hint">CV отмечено как отправленное: изменить и пересобрать PDF уже нельзя.</p>
-          )}
-          {errorTab === step.name && <ErrorPanel jobError={jobError} />}
-          {step.name === 'export-pdf' && current.status === 'Succeeded' && (
-            <section className="preview-panel" aria-label="Результат PDF">
-              <div className="panel-header">
-                <h3>Предпросмотр</h3>
-              </div>
-              {pdf.blobUrl ? <PdfPreview blobUrl={pdf.blobUrl} /> : pdf.isLoading && <div className="hint">Загрузка PDF…</div>}
-            </section>
-          )}
-        </>
-      )}
-    </StepPanel>
-  )
-
-  const selectedStep = steps.find(s => s.name === selected)
-  const total = current && formatDuration(current.startedAt ?? current.createdAt, current.finishedAt, now)
 
   return (
     <div className="app">
@@ -311,83 +98,31 @@ export default function App() {
           <PromptsEditor />
         </main>
       )}
-      {showHistory ? (
+      {showHistory && (
         <main className="history">
           <ApplicationsHistory highlightId={highlightedApplication} />
         </main>
-      ) : showPrompts ? null : (
-        <>
-          <main className="workspace">
-            <PipelineTabs
-              tabs={tabs}
-              selected={selected}
-              onSelect={setSelectedTab}
-              header={
-                <div className="pipeline-summary">
-                  {current && (
-                    <span className={`badge status-${current.status.toLowerCase()}`}>{jobLabels[current.status]}</span>
-                  )}
-                  <span className="hint">Общее время: {total || '—'}</span>
-                </div>
-              }
-            />
-            <section
-              className="panel step-panel"
-              role="tabpanel"
-              id={panelId(selected)}
-              aria-labelledby={tabId(selected)}
-              tabIndex={0}
-            >
-              <ErrorPanel apiError={apiError} />
-              {selected === COMMENT_TAB ? renderComment() : selectedStep ? renderStep(selectedStep) : renderInput()}
-            </section>
-          </main>
-          {/* Provider, agent, model and the start, cancel and reset buttons stay in reach on every tab. */}
-          <footer className="app-footer" aria-label="Запуск">
-            {providers.error ? (
-              <div className="field-error" role="alert">
-                Не удалось загрузить список провайдеров: {providers.error.message}
-              </div>
-            ) : (
-              <LlmSelector providers={providers.data ?? []} llm={llm} />
-            )}
-            <div className="footer-actions">
-              <ResetButton
-                jobStatus={current?.status ?? null}
-                dirty={
-                  vacancyText !== '' ||
-                  companyName !== '' ||
-                  vacancyUrl !== '' ||
-                  comment !== '' ||
-                  baseCv.value !== (savedBaseCv ?? '') ||
-                  jobId !== null ||
-                  !!createJob.error
-                }
-                onClick={reset}
-              />
-              <CancelButton
-                jobStatus={current?.status ?? null}
-                cancelling={cancelling}
-                onClick={() => current && cancelJob.mutate(current.id)}
-              />
-              <SubmittedButton
-                jobStatus={current?.status ?? null}
-                applicationId={applicationId}
-                submitting={submitApplication.isPending}
-                onClick={() =>
-                  current &&
-                  submitApplication.mutate({
-                    jobId: current.id,
-                    // An empty comment is left out: it is optional.
-                    ...(comment.trim() && { comment: comment.trim() }),
-                  })
-                }
-              />
-              <AdaptButton {...conditions} onClick={submit} />
-            </div>
-          </footer>
-        </>
       )}
+      {/* Stays mounted under the other views: the jobs keep polling and the unsent edits stay. */}
+      <div className="vacancies" hidden={showHistory || showPrompts}>
+        <VacancyTabs
+          tabs={vacancies.tabs}
+          selected={vacancies.activeId}
+          onSelect={vacancies.select}
+          onAdd={vacancies.add}
+          onClose={closeVacancy}
+        />
+        {vacancies.tabs.map(tab => (
+          <VacancyWorkspace
+            key={tab.id}
+            tab={tab}
+            hidden={tab.id !== vacancies.activeId}
+            onChange={changes => vacancies.update(tab.id, changes)}
+            shared={shared}
+            onOpenApplication={openHistory}
+          />
+        ))}
+      </div>
     </div>
   )
 }

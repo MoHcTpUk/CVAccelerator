@@ -29,3 +29,12 @@ export function useJob(jobId: string | null, onNotFound?: () => void) {
     retry: (failureCount, error) => !isNotFound(error) && failureCount < 2,
   })
 }
+
+/** The job as `useJob` elsewhere last fetched it (e.g. for a tab's status); does not fetch by itself. */
+export function useCachedJob(jobId: string | null) {
+  return useQuery({
+    queryKey: ['job', jobId],
+    queryFn: ({ signal }) => getJob(jobId!, signal),
+    enabled: false,
+  }).data
+}

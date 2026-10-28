@@ -1,3 +1,4 @@
+import { useId } from 'react'
 import { MAX_COMMENT_LENGTH } from '../lib/applications'
 
 interface Props {
@@ -11,11 +12,12 @@ interface Props {
 /** The note to the application; it is saved in the history when «Отправлено» is pressed. */
 export function CommentInput({ value, onChange, applicationId, onOpenApplication }: Props) {
   const submitted = applicationId !== null
+  const id = useId()
   return (
     <div className="field">
-      <label htmlFor="application-comment">Комментарий к подаче</label>
+      <label htmlFor={id}>Комментарий к подаче</label>
       <textarea
-        id="application-comment"
+        id={id}
         rows={6}
         value={value}
         maxLength={MAX_COMMENT_LENGTH}

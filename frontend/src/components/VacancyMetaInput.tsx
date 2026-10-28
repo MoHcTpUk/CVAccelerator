@@ -1,4 +1,4 @@
-import { Fragment, useDeferredValue } from 'react'
+import { Fragment, useDeferredValue, useId } from 'react'
 import { useApplications } from '../hooks/useApplications'
 import { formatDate, MIN_COMPANY_MATCH_LENGTH, sentBefore } from '../lib/applications'
 import { MAX_VACANCY_URL_LENGTH } from '../lib/vacancyUrl'
@@ -26,12 +26,13 @@ export function VacancyMetaInput({
   onVacancyUrlChange,
   onOpenApplication,
 }: Props) {
+  const id = useId()
   return (
     <div className="field-row">
       <div className="field">
-        <label htmlFor="company-name">Компания</label>
+        <label htmlFor={`${id}company`}>Компания</label>
         <input
-          id="company-name"
+          id={`${id}company`}
           type="text"
           maxLength={200}
           value={companyName}
@@ -41,9 +42,9 @@ export function VacancyMetaInput({
         <SentBeforeNotice companyName={companyName} jobId={jobId} onOpen={onOpenApplication} />
       </div>
       <div className="field">
-        <label htmlFor="vacancy-url">Ссылка на вакансию</label>
+        <label htmlFor={`${id}url`}>Ссылка на вакансию</label>
         <input
-          id="vacancy-url"
+          id={`${id}url`}
           type="text"
           maxLength={MAX_VACANCY_URL_LENGTH}
           value={vacancyUrl}

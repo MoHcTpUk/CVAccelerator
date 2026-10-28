@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import type { JobDto, JobReviewDto } from '../api/types'
 import { readStorage, useLocalStorage, writeStorage } from '../hooks/useLocalStorage'
 import { useApproveJob, useRefineJob, useReview } from '../hooks/useReview'
@@ -46,6 +46,7 @@ function ReviewEditor({ jobId, review, regenerate }: { jobId: string; review: Jo
   const refine = useRefineJob(jobId)
   const refining = instructions.trim() !== ''
   const busy = approve.isPending || refine.isPending
+  const instructionsId = useId()
 
   const validation = validateCv(text)
   const stats = diffStats(review.baseCv, text)
@@ -126,9 +127,9 @@ function ReviewEditor({ jobId, review, regenerate }: { jobId: string; review: Jo
         </div>
       )}
       <div className="field">
-        <label htmlFor="review-instructions">Описание правок</label>
+        <label htmlFor={instructionsId}>Описание правок</label>
         <textarea
-          id="review-instructions"
+          id={instructionsId}
           rows={3}
           value={instructions}
           maxLength={MAX_INSTRUCTIONS_LENGTH}

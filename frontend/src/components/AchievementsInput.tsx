@@ -1,16 +1,18 @@
+import { useId } from 'react'
 import type { AutosavedText } from '../hooks/useAutosavedText'
 import { AutosaveHint } from './AutosaveHint'
 
 /** The user's notes on achievements and completed tasks: the agent's source material for work highlights. */
 export function AchievementsInput({ text }: { text: AutosavedText }) {
+  const id = useId()
   return (
     <div className="field">
       <div className="file-row">
-        <label htmlFor="achievements-text">Достижения по работе</label>
+        <label htmlFor={id}>Достижения по работе</label>
         <AutosaveHint text={text} />
       </div>
       <textarea
-        id="achievements-text"
+        id={id}
         rows={8}
         value={text.value}
         disabled={!text.ready}
