@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { JobDto } from './api/types'
 import { ApplicationsHistory } from './components/ApplicationsHistory'
 import { HealthBanner } from './components/HealthBanner'
@@ -19,6 +19,7 @@ import './App.css'
 
 const REVIEW_STORAGE_KEY = 'cvacc.review'
 const VIEW_STORAGE_KEY = 'cvacc.view'
+const APP_TITLE = 'CV Accelerator'
 
 const isValidCv = (text: string) => validateCv(text).status === 'valid'
 
@@ -61,6 +62,13 @@ export default function App() {
   // Each vacancy runs its own job, so several agents work side by side (up to the server's Jobs:MaxConcurrency).
   const vacancies = useVacancyTabs()
   const cancelJob = useCancelJob()
+
+  // The browser tab is named after the open vacancy, as its tab is labelled («Вакансия N» until the company is entered).
+  const activeVacancy = vacancies.tabs.find(t => t.id === vacancies.activeId)
+  const title = showHistory || showPrompts || !activeVacancy ? APP_TITLE : vacancyLabel(activeVacancy)
+  useEffect(() => {
+    document.title = title
+  }, [title])
 
   // A job in progress is cancelled with its tab; a CV marked as sent is in the history, so it closes without asking.
   const closeVacancy = (tab: VacancyTab, job: JobDto | undefined) => {
