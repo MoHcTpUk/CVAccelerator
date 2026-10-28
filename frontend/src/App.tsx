@@ -234,7 +234,7 @@ export default function App() {
   )
 
   const renderStep = (step: JobStepDto) => (
-    <StepPanel step={step} now={now}>
+    <StepPanel step={step} now={now} refinementPrompt={current?.refinementPrompt}>
       {!current ? (
         <div className="placeholder">Шаг выполнится после запуска адаптации.</div>
       ) : (

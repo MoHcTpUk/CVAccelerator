@@ -13,14 +13,18 @@ public sealed record AdaptationPrompt(
     string Version);
 
 /// <summary>
-/// Builds the "adapt-cv" prompt from its current text in <see cref="PromptLibrary"/> (the user's edit or the embedded
-/// template <c>Prompts/adapt-cv.md</c>). The text starts with the version line, so the debug prompt.md shows it.
+/// Builds the "adapt-cv" and "refine-cv" prompts from their current texts in <see cref="PromptLibrary"/> (the user's
+/// edit or the embedded templates <c>Prompts/*.md</c>). The text starts with the version line, so the debug prompt.md
+/// shows it.
 /// </summary>
 public sealed class PromptBuilder(PromptLibrary library)
 {
     public const string VacancyFileName = "vacancy.txt";
     public const string BaseCvFileName = "base-cv.json";
+    public const string CurrentCvFileName = "current-cv.json";
+    public const string InstructionsFileName = "instructions.txt";
     public const string OutputFileName = "adapted-cv.json";
+    public const string RefinedCvFileName = "refined-cv.json";
     public const string SummaryFileName = "summary.md";
 
     public async Task<AdaptationPrompt> BuildAsync(AdaptationRequest request, CancellationToken ct)
@@ -28,9 +32,7 @@ public sealed class PromptBuilder(PromptLibrary library)
         ArgumentNullException.ThrowIfNull(request);
 
         var prompt = await library.GetAsync(library.AdaptCv, ct).ConfigureAwait(false);
-        var text = prompt.Definition.Placeholders.Aggregate(
-            $"<!-- prompt: {prompt.Version} -->\n{prompt.Text}",
-            (current, placeholder) => current.Replace(placeholder.Name, placeholder.Value, StringComparison.Ordinal));
+        var text = ApplyPlaceholders(prompt);
 
         LlmAttachment[] attachments =
         [
@@ -40,4 +42,32 @@ public sealed class PromptBuilder(PromptLibrary library)
 
         return new AdaptationPrompt(text, attachments, OutputFileName, SummaryFileName, prompt.Version);
     }
+
+    /// <summary>The "refine-cv" prompt: the already adapted (and possibly hand-edited) CV plus the user's instructions.</summary>
+    public async Task<AdaptationPrompt> BuildRefineAsync(
+        string vacancyText,
+        CvDocument currentCv,
+        string instructions,
+        CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(currentCv);
+        ArgumentNullException.ThrowIfNull(instructions);
+
+        var prompt = await library.GetAsync(library.RefineCv, ct).ConfigureAwait(false);
+        var text = ApplyPlaceholders(prompt);
+
+        LlmAttachment[] attachments =
+        [
+            new(VacancyFileName, vacancyText),
+            new(CurrentCvFileName, CvJson.Serialize(currentCv)),
+            new(InstructionsFileName, instructions),
+        ];
+
+        return new AdaptationPrompt(text, attachments, RefinedCvFileName, SummaryFileName, prompt.Version);
+    }
+
+    private static string ApplyPlaceholders(PromptState prompt) =>
+        prompt.Definition.Placeholders.Aggregate(
+            $"<!-- prompt: {prompt.Version} -->\n{prompt.Text}",
+            (current, placeholder) => current.Replace(placeholder.Name, placeholder.Value, StringComparison.Ordinal));
 }

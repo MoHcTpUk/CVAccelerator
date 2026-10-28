@@ -12,7 +12,8 @@ namespace CvAccelerator.Infrastructure.Jobs;
 /// <summary>
 /// Runs queued jobs through the pipeline, at most <see cref="JobsOptions.MaxConcurrency"/> at a time.
 /// No retries: a failed job stays <see cref="JobStatus.Failed"/>. Never lets an exception stop the host.
-/// A job paused for review is enqueued again after approval and resumes after the paused step.
+/// A job paused for review is enqueued again after approval and resumes after the paused step. If the approval came
+/// with «Описание правок», the approved CV is refined by an agent first and the job pauses for review again.
 /// A job cancelled by the user (<see cref="RunningJobs"/>) ends <see cref="JobStatus.Cancelled"/>; one cancelled while
 /// queued is skipped.
 /// </summary>
@@ -21,6 +22,7 @@ public sealed partial class JobProcessor(
     IJobStore store,
     IWorkspaceFactory workspaceFactory,
     IPipelineRunner pipelineRunner,
+    ICvRefiner cvRefiner,
     PdfFileNameBuilder fileNameBuilder,
     RunningJobs runningJobs,
     IOptions<JobsOptions> options,
@@ -89,6 +91,13 @@ public sealed partial class JobProcessor(
                 LogJobResumed(resumeAfter);
 
             await using var workspace = await workspaceFactory.CreateAsync(id, jobCt).ConfigureAwait(false);
+
+            if (snapshot.RefinementPrompt is { } instructions)
+            {
+                await RefineAsync(id, request, approvedCv!, instructions, resumeAfter!, workspace.Directory, jobCt)
+                    .ConfigureAwait(false);
+                return;
+            }
 
             var context = new PipelineContext
             {
@@ -169,6 +178,60 @@ public sealed partial class JobProcessor(
             ct).ConfigureAwait(false);
 
         LogJobAwaitingReview(step);
+    }
+
+    /// <summary>
+    /// Refines the CV the user left on review and pauses at the review again. An agent error goes back to the review
+    /// with its message: the job is not lost, the user can change the instructions and try again.
+    /// </summary>
+    private async Task RefineAsync(
+        JobId id,
+        AdaptationRequest request,
+        CvDocument cv,
+        string instructions,
+        string step,
+        DirectoryInfo workDir,
+        CancellationToken ct)
+    {
+        var status = new SyncProgress<string>(message => ApplyProgress(id, new StepProgress(step, StepState.Running, message)));
+        try
+        {
+            var refinement = await cvRefiner
+                .RefineAsync(request, cv, instructions, workDir, id.ToString(), status, ct)
+                .ConfigureAwait(false);
+            await store.SaveProposedCvAsync(id, refinement.Cv, ct).ConfigureAwait(false);
+            await SetAwaitingReviewAsync(
+                id,
+                step,
+                new StepProgress(step, StepState.Running, JobSnapshot.AwaitingReviewMessage, Summary: refinement.Summary),
+                ct);
+
+            LogJobRefined(step);
+        }
+        catch (PipelineException ex)
+        {
+            LogRefinementFailed(ex.Message);
+            await SetAwaitingReviewAsync(
+                id,
+                step,
+                new StepProgress(step, StepState.Running, $"Доработка не удалась: {ex.Message}"),
+                CancellationToken.None);
+        }
+    }
+
+    private async Task SetAwaitingReviewAsync(JobId id, string step, StepProgress progress, CancellationToken ct)
+    {
+        var now = timeProvider.GetUtcNow();
+        await store.UpdateAsync(
+            id,
+            s => s.Apply(progress, now) with
+            {
+                Status = JobStatus.AwaitingReview,
+                CurrentStep = step,
+                ReviewRequestedAt = now,
+                RefinementPrompt = null,
+            },
+            ct).ConfigureAwait(false);
     }
 
     /// <summary>Marks the job failed. Uses no cancellation token: the state must be recorded even on shutdown.</summary>
@@ -274,6 +337,12 @@ public sealed partial class JobProcessor(
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Job paused at step {Step}, awaiting review")]
     private partial void LogJobAwaitingReview(string step);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Job CV refined by an agent, awaiting review at step {Step}")]
+    private partial void LogJobRefined(string step);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "CV refinement failed, back to review: {ErrorMessage}")]
+    private partial void LogRefinementFailed(string errorMessage);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Job succeeded: {FileName}, {PdfBytes} bytes, {ElapsedMs} ms")]
     private partial void LogJobSucceeded(string fileName, int pdfBytes, long elapsedMs);

@@ -7,6 +7,7 @@
   <ItemGroup>
     <!-- The default prompt is versioned with the code: loaded by PromptLibrary from the assembly. -->
     <EmbeddedResource Include="Prompts\adapt-cv.md" LogicalName="CvAccelerator.Adaptation.Prompts.adapt-cv.md" />
+    <EmbeddedResource Include="Prompts\refine-cv.md" LogicalName="CvAccelerator.Adaptation.Prompts.refine-cv.md" />
   </ItemGroup>
 
 </Project>

@@ -1,3 +1,4 @@
+using CvAccelerator.Core.Jobs;
 using CvAccelerator.Core.Pipeline;
 
 namespace CvAccelerator.Adaptation;
@@ -10,7 +11,7 @@ public sealed class ReviewStep : IPipelineCheckpoint
 {
     public const string StepName = "review";
 
-    public const string AwaitingMessage = "Ожидает проверки изменений";
+    public const string AwaitingMessage = JobSnapshot.AwaitingReviewMessage;
 
     public string Name => StepName;
 

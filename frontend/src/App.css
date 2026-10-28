@@ -557,6 +557,11 @@ input[aria-invalid='true'] {
   font-size: 0.95em;
 }
 
+.refinement-prompt {
+  margin: 0;
+  white-space: pre-wrap;
+}
+
 .step-summary ol,
 .step-summary ul {
   margin: 0;
@@ -643,10 +648,10 @@ input[aria-invalid='true'] {
   gap: 10px;
 }
 
-/* Review step: the panel does not scroll; the diff fills the remaining height and scrolls by itself,
-   so the toolbar and the approve button stay visible. */
+/* Review step: the diff fills the remaining height and scrolls by itself, so the toolbar and the actions stay visible.
+   If the window is too short for the minimum diff height, the step panel scrolls as a whole instead of clipping them. */
 .step-panel:has(> .review-panel) {
-  overflow: hidden;
+  overflow-y: auto;
 }
 
 .step-panel > .review-panel {
@@ -719,9 +724,22 @@ input[aria-invalid='true'] {
   gap: 8px;
 }
 
+/* The editor wrapper takes the height left by the form and the actions below it; the diff scrolls inside it. */
+.review-panel > .diff-editor {
+  flex: 1;
+  min-height: 240px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.review-panel > :not(.diff-editor) {
+  flex: none;
+}
+
 .diff-host {
   flex: 1;
-  min-height: 200px;
+  min-height: 0;
   overflow: auto;
   border: 1px solid var(--border);
   border-radius: 6px;
@@ -791,6 +809,11 @@ input[aria-invalid='true'] {
 @media (max-width: 799px) {
   .step-panel:has(> .review-panel) {
     overflow: visible;
+  }
+
+  .review-panel > .diff-editor {
+    flex: none;
+    min-height: 0;
   }
 
   .diff-host {

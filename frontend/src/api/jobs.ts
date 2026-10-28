@@ -22,6 +22,11 @@ export function approveJob(jobId: string, cv: unknown): Promise<CreateJobRespons
   return postJson<CreateJobResponse>(`/api/jobs/${encodeURIComponent(jobId)}/approve`, { cv })
 }
 
+/** Sends the CV as the user left it, with the «Описание правок»: an agent refines it and the job goes back to the review. */
+export function refineJob(jobId: string, cv: unknown, instructions: string): Promise<CreateJobResponse> {
+  return postJson<CreateJobResponse>(`/api/jobs/${encodeURIComponent(jobId)}/refine`, { cv, instructions })
+}
+
 /** Stops a queued, running or paused job; it ends Cancelled. */
 export function cancelJob(jobId: string): Promise<CreateJobResponse> {
   return postJson<CreateJobResponse>(`/api/jobs/${encodeURIComponent(jobId)}/cancel`, {})

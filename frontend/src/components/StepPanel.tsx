@@ -8,6 +8,8 @@ import { StepSummary } from './StepSummary'
 interface Props {
   step: JobStepDto
   now: number
+  /** The «Описание правок» an agent works on now; shown instead of the report of the review step. */
+  refinementPrompt?: string | null
   children?: ReactNode
 }
 
@@ -25,7 +27,7 @@ function downloadLabel(fileName: string) {
  * Header of a step tab: name, status, duration, the step's result for download, the latest progress message and the
  * step's report of what it did, then the step's own content.
  */
-export function StepPanel({ step, now, children }: Props) {
+export function StepPanel({ step, now, refinementPrompt, children }: Props) {
   const duration = formatDuration(step.startedAt, step.finishedAt, now)
   return (
     <>
@@ -41,7 +43,14 @@ export function StepPanel({ step, now, children }: Props) {
         )}
       </div>
       {step.message && <p className="step-message">{step.message}</p>}
-      {step.summary && <StepSummary text={step.summary} />}
+      {step.name === 'review' && refinementPrompt ? (
+        <section className="step-summary" aria-label="Описание правок">
+          <h3>Описание правок</h3>
+          <p className="refinement-prompt">{refinementPrompt}</p>
+        </section>
+      ) : (
+        step.summary && <StepSummary text={step.summary} />
+      )}
       {children}
     </>
   )

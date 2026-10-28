@@ -34,38 +34,59 @@ public sealed partial class PromptLibrary
 {
     public const string AdaptCvId = "adapt-cv";
     public const string AdaptCvResourceName = "CvAccelerator.Adaptation.Prompts.adapt-cv.md";
+    public const string RefineCvId = "refine-cv";
+    public const string RefineCvResourceName = "CvAccelerator.Adaptation.Prompts.refine-cv.md";
 
     private readonly IPromptStore _store;
 
     public PromptLibrary(IPromptStore store)
-        : this(store, LoadEmbeddedTemplate(AdaptCvResourceName))
+        : this(store, LoadEmbeddedTemplate(AdaptCvResourceName), LoadEmbeddedTemplate(RefineCvResourceName))
     {
     }
 
-    internal PromptLibrary(IPromptStore store, string adaptCvTemplate)
+    internal PromptLibrary(IPromptStore store, string adaptCvTemplate, string refineCvTemplate)
     {
         ArgumentNullException.ThrowIfNull(store);
         _store = store;
 
-        var (version, text) = ParseTemplate(adaptCvTemplate);
+        var (adaptVersion, adaptText) = ParseTemplate(adaptCvTemplate);
         AdaptCv = new PromptDefinition(
             AdaptCvId,
             "Адаптация CV под вакансию",
             "Инструкции агенту: как переписать базовое CV под вакансию и какой отчёт об изменениях написать. " +
             "Вакансия и CV передаются агенту отдельными файлами, в текст промпта они не вставляются — " +
             "ссылайтесь на них плейсхолдерами.",
-            version,
-            text,
+            adaptVersion,
+            adaptText,
             [
                 new("{{VACANCY_FILE}}", PromptBuilder.VacancyFileName, "файл с текстом вакансии"),
                 new("{{BASE_CV_FILE}}", PromptBuilder.BaseCvFileName, "базовое CV в формате JSON Resume"),
                 new("{{OUTPUT_FILE}}", PromptBuilder.OutputFileName, "файл, в который агент пишет адаптированное CV"),
                 new("{{SUMMARY_FILE}}", PromptBuilder.SummaryFileName, "файл с отчётом об изменениях для UI"),
             ]);
-        Definitions = [AdaptCv];
+
+        var (refineVersion, refineText) = ParseTemplate(refineCvTemplate);
+        RefineCv = new PromptDefinition(
+            RefineCvId,
+            "Доработка CV по описанию правок",
+            "Инструкции агенту, который дорабатывает уже отредактированное CV по «Описанию правок» на шаге проверки. " +
+            "Вакансия, текущее CV и описание передаются отдельными файлами — ссылайтесь на них плейсхолдерами.",
+            refineVersion,
+            refineText,
+            [
+                new("{{VACANCY_FILE}}", PromptBuilder.VacancyFileName, "файл с текстом вакансии"),
+                new("{{CURRENT_CV_FILE}}", PromptBuilder.CurrentCvFileName, "текущее CV в формате JSON Resume"),
+                new("{{INSTRUCTIONS_FILE}}", PromptBuilder.InstructionsFileName, "файл с описанием правок"),
+                new("{{OUTPUT_FILE}}", PromptBuilder.RefinedCvFileName, "файл, в который агент пишет доработанное CV"),
+                new("{{SUMMARY_FILE}}", PromptBuilder.SummaryFileName, "файл с отчётом об изменениях для UI"),
+            ]);
+
+        Definitions = [AdaptCv, RefineCv];
     }
 
     public PromptDefinition AdaptCv { get; }
+
+    public PromptDefinition RefineCv { get; }
 
     public IReadOnlyList<PromptDefinition> Definitions { get; }
 

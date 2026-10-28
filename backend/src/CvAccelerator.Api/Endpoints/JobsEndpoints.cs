@@ -20,6 +20,8 @@ public static class JobsEndpoints
     public const string JobFinishedDetail = "Задача уже завершена";
     public const string ApprovedMessage = "Подтверждено";
     public const string ApprovedWithEditsMessage = "Подтверждено с правками";
+    public const string RefiningMessage = "Агент дорабатывает CV…";
+    public const int MaxInstructionsLength = 4000;
     public const int MaxCompanyNameLength = 200;
     public const int MaxVacancyUrlLength = 1000;
 
@@ -40,6 +42,7 @@ public static class JobsEndpoints
         jobs.MapGet("/{id}/steps/{step}/artifact", GetStepArtifactAsync);
         jobs.MapGet("/{id}/review", GetReviewAsync);
         jobs.MapPost("/{id}/approve", ApproveAsync);
+        jobs.MapPost("/{id}/refine", RefineAsync);
         jobs.MapPost("/{id}/cancel", CancelAsync);
         return api;
     }
@@ -204,9 +207,36 @@ public static class JobsEndpoints
         return TypedResults.Ok(new JobReviewDto(CvJson.Serialize(request.BaseCv), CvJson.Serialize(proposed)));
     }
 
-    private static async Task<IResult> ApproveAsync(
+    private static Task<IResult> ApproveAsync(
         string id,
         ApproveJobRequest body,
+        IJobStore store,
+        IJobQueue queue,
+        TimeProvider timeProvider,
+        CancellationToken ct) =>
+        SubmitReviewAsync(id, body.Cv, instructions: null, store, queue, timeProvider, ct);
+
+    /// <summary>Sends the CV to an agent with the «Описание правок»; the job goes back to review when it is done.</summary>
+    private static async Task<IResult> RefineAsync(
+        string id,
+        RefineJobRequest body,
+        IJobStore store,
+        IJobQueue queue,
+        TimeProvider timeProvider,
+        CancellationToken ct)
+    {
+        var instructions = ParseInstructions(body.Instructions);
+        return await SubmitReviewAsync(id, body.Cv, instructions, store, queue, timeProvider, ct).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Saves the CV the user left on review and queues the job: it goes on to the PDF, or — with
+    /// <paramref name="instructions"/> — to an agent that refines the CV first.
+    /// </summary>
+    private static async Task<IResult> SubmitReviewAsync(
+        string id,
+        JsonElement? cv,
+        string? instructions,
         IJobStore store,
         IJobQueue queue,
         TimeProvider timeProvider,
@@ -218,7 +248,7 @@ public static class JobsEndpoints
         if (!CanReview(job))
             return NotAwaitingReview();
 
-        var approved = ParseCv(body.Cv, "cv");
+        var approved = ParseCv(cv, "cv");
         // A succeeded job is compared with the CV its PDF was built from.
         var proposed = job.Status == JobStatus.Succeeded
             ? await store.GetResultCvAsync(jobId, ct).ConfigureAwait(false)
@@ -233,7 +263,9 @@ public static class JobsEndpoints
             await store.UpdateAsync(
                 jobId,
                 s => CanReview(s)
-                    ? ApproveReview(s, step, edited, timeProvider.GetUtcNow())
+                    ? instructions is null
+                        ? ApproveReview(s, step, edited, timeProvider.GetUtcNow())
+                        : RefineReview(s, step, instructions, timeProvider.GetUtcNow())
                     : throw new ReviewConflictException(),
                 CancellationToken.None).ConfigureAwait(false);
         }
@@ -252,6 +284,7 @@ public static class JobsEndpoints
                 {
                     Status = JobStatus.AwaitingReview,
                     ReviewRequestedAt = timeProvider.GetUtcNow(),
+                    RefinementPrompt = null,
                     Steps = [.. s.Steps.Select(x => x.Name == step
                         ? x with { Status = JobStepStatus.Running, FinishedAt = null, Message = ReviewStep.AwaitingMessage }
                         : x)],
@@ -308,7 +341,31 @@ public static class JobsEndpoints
         {
             Status = JobStatus.Queued,
             ReviewRequestedAt = null,
+            RefinementPrompt = null,
         };
+    }
+
+    /// <summary>Queues the job for an agent that refines the approved CV; the review step waits for it.</summary>
+    private static JobSnapshot RefineReview(JobSnapshot job, string step, string instructions, DateTimeOffset now)
+    {
+        var reviewing = job.Status == JobStatus.Succeeded ? job.ReopenReview(step, RefiningMessage, now) : job;
+        return reviewing.Apply(new StepProgress(step, StepState.Running, RefiningMessage), now) with
+        {
+            Status = JobStatus.Queued,
+            ReviewRequestedAt = null,
+            RefinementPrompt = instructions,
+        };
+    }
+
+    private static string ParseInstructions(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+            throw new BadRequestException("instructions: опишите правки для агента");
+
+        value = value.Trim();
+        return value.Length <= MaxInstructionsLength
+            ? value
+            : throw new BadRequestException($"instructions: не длиннее {MaxInstructionsLength} символов");
     }
 
     private static IResult NotAwaitingReview() => Conflict(NotAwaitingReviewDetail);

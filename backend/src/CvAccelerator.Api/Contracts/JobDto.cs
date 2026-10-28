@@ -18,7 +18,8 @@ public sealed record JobErrorDto(string Step, string Message, string? Details);
 
 /// <summary>
 /// Job status for the UI. <see cref="PdfUrl"/> and <see cref="FileName"/> are set only when succeeded,
-/// <see cref="ReviewUrl"/> only when the CV can be checked (<see cref="JobsEndpoints.CanReview"/>), <see cref="ApplicationId"/> once the CV is marked as sent.
+/// <see cref="ReviewUrl"/> only when the CV can be checked (<see cref="JobsEndpoints.CanReview"/>), <see cref="ApplicationId"/> once the CV is marked as sent,
+/// <see cref="RefinementPrompt"/> while an agent refines the CV by the user's «Описание правок».
 /// </summary>
 public sealed record JobDto(
     string Id,
@@ -37,7 +38,8 @@ public sealed record JobDto(
     string? PdfUrl,
     string? FileName,
     string? ReviewUrl,
-    long? ApplicationId)
+    long? ApplicationId,
+    string? RefinementPrompt)
 {
     public static JobDto From(JobSnapshot job)
     {
@@ -67,7 +69,8 @@ public sealed record JobDto(
             succeeded ? JobsEndpoints.PdfPath(job.Id) : null,
             succeeded ? job.PdfFileName : null,
             JobsEndpoints.CanReview(job) ? JobsEndpoints.ReviewPath(job.Id) : null,
-            job.ApplicationId);
+            job.ApplicationId,
+            job.RefinementPrompt);
     }
 
     private static JobErrorDto From(PipelineError error) => new(error.Step, error.Message, error.Details);

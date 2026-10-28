@@ -42,6 +42,7 @@ public sealed record JobStepSnapshot(
 public sealed record JobSnapshot
 {
     public const string CancelledMessage = "Выполнение отменено";
+    public const string AwaitingReviewMessage = "Ожидает проверки изменений";
 
     public required JobId Id { get; init; }
     public required JobStatus Status { get; init; }
@@ -63,6 +64,12 @@ public sealed record JobSnapshot
 
     /// <summary>When the job entered <see cref="JobStatus.AwaitingReview"/>; abandoned reviews expire from here.</summary>
     public DateTimeOffset? ReviewRequestedAt { get; init; }
+
+    /// <summary>
+    /// The user's «Описание правок»: the approved CV is refined by an agent before the job goes back to review.
+    /// <c>null</c> — the job goes on to the PDF.
+    /// </summary>
+    public string? RefinementPrompt { get; init; }
 
     /// <summary>Set once the result is recorded in the application history (<see cref="Applications.IApplicationStore"/>).</summary>
     public long? ApplicationId { get; init; }

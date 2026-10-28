@@ -30,6 +30,8 @@ export interface JobDto {
   pdfUrl: string | null; fileName: string | null; reviewUrl: string | null;
   /** Set once the CV is marked as sent («Отправлено») and recorded in the history. */
   applicationId: number | null;
+  /** The «Описание правок» an agent is working on now; set only while the CV is being refined. */
+  refinementPrompt: string | null;
 }
 /** Base and proposed CV, serialized identically by the server so a line diff shows only real changes. */
 export interface JobReviewDto { baseCv: string; proposedCv: string }

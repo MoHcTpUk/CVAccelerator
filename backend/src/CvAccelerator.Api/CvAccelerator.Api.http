@@ -91,6 +91,15 @@ Content-Type: application/json
   "cv": < ../../../samples/base-cv.json
 }
 
+### Refine the CV by an agent with the edit instructions: the job goes back to review with the refined CV
+POST {{baseUrl}}/api/jobs/{{reviewJob.response.body.jobId}}/refine
+Content-Type: application/json
+
+{
+  "cv": < ../../../samples/base-cv.json,
+  "instructions": "Make the summary shorter and add Terraform to the skills"
+}
+
 ### Create a job with the optional company and vacancy link (they go to the application history)
 # @name companyJob
 POST {{baseUrl}}/api/jobs

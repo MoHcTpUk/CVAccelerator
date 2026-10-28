@@ -117,6 +117,11 @@ public sealed class PipelineContext
   ставит задачу в очередь; `JobProcessor` видит `PausedAtStep`, кладёт подтверждённое CV в `adapted-cv` и запускает
   пайплайн с `ResumeAfterStep` (новая рабочая папка, `StartedAt` не меняется). Брошенное ревью истекает через
   `Jobs:Ttl` от `ReviewRequestedAt`.
+- «Описание правок» (`POST /refine`, тело `{ cv, instructions }`): `instructions` непустые, иначе `400`. Задача
+  ставится в очередь с `RefinementPrompt`; `JobProcessor` вместо пайплайна вызывает `ICvRefiner`
+  (`CvRefinementService`, промпт `refine-cv`) на присланном CV: агент получает вакансию, текущее CV и описание
+  файлами, результат снова сохраняется как предложенное CV и задача возвращается в `AwaitingReview`. Ошибка агента
+  тоже возвращает задачу на проверку с сообщением шага. Пустое описание — обычный `POST /approve` без агента.
 - Отмена (`POST /cancel`): задачу в `Queued` или `AwaitingReview` эндпоинт сразу переводит в `Cancelled`
   (`JobSnapshot.Cancel`; `JobProcessor` пропускает отменённую задачу, взятую из очереди). Для `Running` —
   `IJobCanceller` (`RunningJobs`) отменяет токен задачи; пайплайн прерывается, процессор помечает задачу `Cancelled`.
@@ -310,6 +315,7 @@ Modern эталона, плюс кириллица; Latin Modern кирилли�
 | POST  | `/api/jobs`             | Тело: `{ vacancyText, baseCv (объект или строка с JSON), providerId, agentId? (только у провайдера с агентами), modelId, review? (по умолчанию false), companyName?, vacancyUrl? }` → `202 { jobId }` + `Location`. `companyName` ≤ 200 символов, `vacancyUrl` — свободный текст ≤ 1000 символов (ссылка, email…); пустые — `null` |
 | GET   | `/api/jobs/{id}`        | `JobDto`: `status` (`Queued/Running/AwaitingReview/Succeeded/Failed/Cancelled`), `currentStep`, `steps[]` (статус, время, последнее сообщение, `artifactUrl`/`artifactFileName` — результат шага после успеха, `summary` — отчёт шага о сделанном), `error{step, message, details}`, `pdfUrl`, `fileName`, `reviewUrl` (только в `AwaitingReview`) |
 | GET   | `/api/jobs/{id}/review` | `{ baseCv, proposedCv }` — строки, сериализованные одинаково (`CvJson.Serialize`), чтобы построчный diff показывал только смысловые изменения; `409` вне `AwaitingReview` |
+| POST  | `/api/jobs/{id}/refine` | Тело: `{ cv, instructions }` (непустое «Описание правок», до 4000 символов) → `202`; агент дорабатывает CV, задача возвращается на `AwaitingReview` с новым предложенным CV. `400` — пустое описание или некорректное CV, `409` — задача не ожидает проверки, `503` — очередь полна |
 | POST  | `/api/jobs/{id}/approve`| Тело: `{ cv (объект или строка с JSON) }` → `202`; задача снова в очереди и продолжает с `render-latex`. Для `Succeeded` (не отправленной в историю) задача сначала возвращается на проверку, CV сравнивается с собранным, PDF пересобирается. `400` — некорректное CV (задача ждёт дальше), `409` — задача не ожидает проверки, `503` — очередь полна (задача остаётся в `AwaitingReview`) |
 | POST  | `/api/jobs/{id}/cancel` | → `202`; задача в `Queued`/`AwaitingReview` сразу `Cancelled`, `Running` — останавливается и вскоре становится `Cancelled` (повтор — тоже `202`). `409` — задача уже завершена (`Succeeded`/`Failed`) |
 | GET   | `/api/jobs/{id}/events` | SSE — **не реализовано в этой итерации** (поллинг `GET /api/jobs/{id}`)   |

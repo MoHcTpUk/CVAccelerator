@@ -1,5 +1,6 @@
 using CvAccelerator.Adaptation.Llm;
 using CvAccelerator.Adaptation.Prompts;
+using CvAccelerator.Core.Jobs;
 using CvAccelerator.Core.Pipeline;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -11,7 +12,8 @@ public static class AdaptationServiceCollectionExtensions
 {
     /// <summary>
     /// Registers <see cref="LlmProviderCatalog"/>, <see cref="ILlmClient"/> → <see cref="LlmRouter"/>,
-    /// <see cref="PromptLibrary"/>, <see cref="PromptBuilder"/> and the "adapt", "copy-base-cv" and "review" steps.
+    /// <see cref="PromptLibrary"/>, <see cref="PromptBuilder"/>, <see cref="CvRefinementService"/> and the "adapt",
+    /// "copy-base-cv" and "review" steps.
     /// Each <see cref="ILlmProvider"/> is registered by its implementation, <see cref="Core.Prompts.IPromptStore"/> by
     /// the infrastructure.
     /// </summary>
@@ -23,6 +25,7 @@ public static class AdaptationServiceCollectionExtensions
         services.TryAddSingleton<ILlmClient, LlmRouter>();
         services.TryAddSingleton<PromptLibrary>();
         services.TryAddSingleton<PromptBuilder>();
+        services.TryAddSingleton<ICvRefiner, CvRefinementService>();
         services.AddSingleton<IPipelineStep, CvAdaptationStep>();
         services.AddSingleton<IPipelineStep, CopyBaseCvStep>();
         services.AddSingleton<IPipelineStep, ReviewStep>();
