@@ -1,7 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
-using CvAccelerator.Core.Prompts;
+using CvAccelerator.Core.UserTexts;
 
 namespace CvAccelerator.Adaptation.Prompts;
 
@@ -28,7 +28,8 @@ public sealed record PromptState(PromptDefinition Definition, string Text, strin
 
 /// <summary>
 /// The editable prompts: built-in texts from embedded templates (<c>Prompts/*.md</c>, a version line first) and the
-/// user's edits of them in <see cref="IPromptStore"/>. Saving the default text back is the same as a reset.
+/// user's edits of them in <see cref="IUserTextStore"/> (<see cref="UserTextKeys.Prompt"/>). Saving the default text back
+/// is the same as a reset.
 /// </summary>
 public sealed partial class PromptLibrary
 {
@@ -37,14 +38,14 @@ public sealed partial class PromptLibrary
     public const string RefineCvId = "refine-cv";
     public const string RefineCvResourceName = "CvAccelerator.Adaptation.Prompts.refine-cv.md";
 
-    private readonly IPromptStore _store;
+    private readonly IUserTextStore _store;
 
-    public PromptLibrary(IPromptStore store)
+    public PromptLibrary(IUserTextStore store)
         : this(store, LoadEmbeddedTemplate(AdaptCvResourceName), LoadEmbeddedTemplate(RefineCvResourceName))
     {
     }
 
-    internal PromptLibrary(IPromptStore store, string adaptCvTemplate, string refineCvTemplate)
+    internal PromptLibrary(IUserTextStore store, string adaptCvTemplate, string refineCvTemplate)
     {
         ArgumentNullException.ThrowIfNull(store);
         _store = store;
@@ -100,7 +101,7 @@ public sealed partial class PromptLibrary
     {
         ArgumentNullException.ThrowIfNull(definition);
 
-        var custom = await _store.GetAsync(definition.Id, ct).ConfigureAwait(false);
+        var custom = await _store.GetAsync(UserTextKeys.Prompt(definition.Id), ct).ConfigureAwait(false);
         return custom is null ? Default(definition) : Custom(definition, custom);
     }
 
@@ -114,7 +115,7 @@ public sealed partial class PromptLibrary
         if (string.Equals(text, definition.DefaultText, StringComparison.Ordinal))
             return await ResetAsync(definition, ct).ConfigureAwait(false);
 
-        await _store.SaveAsync(definition.Id, text, ct).ConfigureAwait(false);
+        await _store.SaveAsync(UserTextKeys.Prompt(definition.Id), text, ct).ConfigureAwait(false);
         return Custom(definition, text);
     }
 
@@ -122,7 +123,7 @@ public sealed partial class PromptLibrary
     {
         ArgumentNullException.ThrowIfNull(definition);
 
-        await _store.ResetAsync(definition.Id, ct).ConfigureAwait(false);
+        await _store.DeleteAsync(UserTextKeys.Prompt(definition.Id), ct).ConfigureAwait(false);
         return Default(definition);
     }
 

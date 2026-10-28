@@ -44,8 +44,8 @@ CVAccelerator/
 │     │                                  #   health checks, SPA из wwwroot), Endpoints/, Contracts/, Errors/, Health/,
 │     │                                  #   Logging/, appsettings*.json, wwwroot/ (сборка frontend, не в git)
 │     ├─ CvAccelerator.Core/             # Модель CV (Cv/), пайплайн (Pipeline/), задачи (Jobs/), абстракции процессов,
-│     │                                  #   рабочих папок, рендеринга, промптов (Processes/, Workspaces/, Rendering/,
-│     │                                  #   Prompts/), PathResolver
+│     │                                  #   рабочих папок, рендеринга, текстов пользователя (Processes/, Workspaces/,
+│     │                                  #   Rendering/, UserTexts/), PathResolver
 │     ├─ CvAccelerator.Adaptation/       # Шаги adapt, copy-base-cv и review, Prompts/ (adapt-cv.md, PromptLibrary),
 │     │                                  #   ILlmClient, ILlmProvider, LlmProviderCatalog, LlmRouter
 │     ├─ CvAccelerator.Llm.Orca/         # Провайдер orca: OrcaLlmClient, OrcaCli, OrcaHealthCheck
@@ -53,7 +53,8 @@ CVAccelerator/
 │     ├─ CvAccelerator.Rendering.Latex/  # Шаг render-latex: Scriban, LatexEscaper, CvTemplateModelBuilder
 │     ├─ CvAccelerator.Export.Pdf/       # Шаг export-pdf: TectonicCompiler, OnePageFitter, стратегии, health, warm-up
 │     └─ CvAccelerator.Infrastructure/   # CliWrapProcessRunner, рабочие папки, InMemoryJobStore, очередь, JobProcessor,
-│                                        #   PostgresApplicationStore, FilePromptStore
+│                                        #   Database/ (PostgreSQL, SQLite), *ApplicationStore, *UserTextStore,
+│                                        #   LegacyFileImporter
 ├─ frontend/                             # Vite + React 19 + TypeScript, TanStack Query, oxlint
 ├─ templates/latex/default/              # cv.tex.scriban + resume.cls + README.md (правила шаблона)
 ├─ samples/                              # base-cv.json, vacancy-example.txt
@@ -66,7 +67,7 @@ CVAccelerator/
 `Microsoft.Extensions.*` абстракций и Options); подсистемы и `Infrastructure` зависят только от `Core`;
 исключение — `Llm.Orca` и `Llm.OpenRouter` зависят ещё от `Adaptation`, потому что реализуют `ILlmProvider`. `Api` собирает всё вместе.
 Общие абстракции (`IProcessRunner`, `IWorkspaceFactory`, `IJobStore`, `IJobQueue`, `ILatexRenderer`, `LayoutOptions`,
-`LatexDocument`, `IPromptStore`) объявлены в `Core`, реализации — в `Infrastructure` и подсистемах. Подсистемы общаются только через
+`LatexDocument`, `IUserTextStore`) объявлены в `Core`, реализации — в `Infrastructure` и подсистемах. Подсистемы общаются только через
 контекст пайплайна.
 
 ## 4. Пайплайн (ядро расширяемости)
@@ -142,9 +143,9 @@ public sealed class PipelineContext
   `Prompts/adapt-cv.md` (EmbeddedResource, версия в первой строке, сейчас **`adapt-cv v5`**), с названием, описанием и
   плейсхолдерами (`{{VACANCY_FILE}}`, `{{BASE_CV_FILE}}`, `{{ACHIEVEMENTS_FILE}}`, `{{OUTPUT_FILE}}`,
   `{{SUMMARY_FILE}}` → имена файлов). `refine-cv` (сейчас **`refine-cv v2`**) тоже получает `{{ACHIEVEMENTS_FILE}}`.
-  Текст, сохранённый пользователем в UI, лежит в `IPromptStore` (`FilePromptStore`: `Prompts:Directory/<id>.md`,
-  атомарная запись) и заменяет встроенный; его версия — `adapt-cv custom-<8 символов SHA-256 текста>`. Сохранение
-  встроенного текста (переводы строк приводятся к LF) равносильно сбросу — файл удаляется.
+  Текст, сохранённый пользователем в UI, лежит в `IUserTextStore` (ключ `prompt:<id>`, таблица `user_texts` в БД
+  приложения) и заменяет встроенный; его версия — `adapt-cv custom-<8 символов SHA-256 текста>`. Сохранение
+  встроенного текста (переводы строк приводятся к LF) равносильно сбросу — запись удаляется.
 - `PromptBuilder` — текущий текст промпта из `PromptLibrary` при каждом запуске шага: строка версии
   `<!-- prompt: … -->` (логируется на каждую задачу) + текст с подставленными плейсхолдерами →
   `AdaptationPrompt(Text, Attachments, OutputFileName, SummaryFileName, Version)`. Спецификация воркера
@@ -167,8 +168,8 @@ public sealed class PipelineContext
 ### Контракт промпта (`adapt-cv v5`)
 
 Вход: базовое CV (JSON) + текст вакансии + необязательные достижения пользователя (`achievements` в
-`POST /api/jobs`, свободный текст; без него — текст файла `Achievements:DefaultFile`, который `DefaultAchievements`
-читает при создании задачи) в файлах папки задачи. Выход: **строго JSON по той же схеме** в
+`POST /api/jobs`, свободный текст; без поля — достижения, сохранённые в БД (`PUT /api/profile/achievements`), берутся
+при создании задачи) в файлах папки задачи. Выход: **строго JSON по той же схеме** в
 `adapted-cv.json`. Правила для модели:
 
 1. Извлечь из вакансии должность, компанию, hard/soft skills, технологии, обязанности, формулировки требований.
@@ -319,7 +320,7 @@ Modern эталона, плюс кириллица; Latin Modern кирилли�
 | ----- | ----------------------- | -------------------------------------------------------------------------- |
 | GET   | `/api/providers`        | Провайдеры LLM: `[{ id, displayName, defaultModelId, agents: [{ id, displayName, models }] \| null }]` (`agents: null` — провайдер без агентов) |
 | GET   | `/api/providers/{id}/models` | Каталог моделей провайдера без агентов: `[{ id, name, contextLength, promptPrice, completionPrice }]` (цены — $ за 1M токенов); у провайдера с агентами — `[]`; `404` — нет провайдера, `502` — каталог недоступен |
-| POST  | `/api/jobs`             | Тело: `{ vacancyText, baseCv (объект или строка с JSON), providerId, agentId? (только у провайдера с агентами), modelId, review? (по умолчанию false), companyName?, vacancyUrl? }` → `202 { jobId }` + `Location`. `companyName` ≤ 200 символов, `vacancyUrl` — свободный текст ≤ 1000 символов (ссылка, email…); пустые — `null` |
+| POST  | `/api/jobs`             | Тело: `{ vacancyText, baseCv (объект или строка с JSON), providerId, agentId? (только у провайдера с агентами), modelId, review? (по умолчанию false), companyName?, vacancyUrl?, achievements? }` → `202 { jobId }` + `Location`. `companyName` ≤ 200 символов, `vacancyUrl` — свободный текст ≤ 1000 символов (ссылка, email…); пустые — `null`. Без `achievements` — сохранённые в БД (UI передаёт поле всегда, в т.ч. пустым) |
 | GET   | `/api/jobs/{id}`        | `JobDto`: `status` (`Queued/Running/AwaitingReview/Succeeded/Failed/Cancelled`), `currentStep`, `steps[]` (статус, время, последнее сообщение, `artifactUrl`/`artifactFileName` — результат шага после успеха, `summary` — отчёт шага о сделанном), `error{step, message, details}`, `pdfUrl`, `fileName`, `reviewUrl` (только в `AwaitingReview`) |
 | GET   | `/api/jobs/{id}/review` | `{ baseCv, proposedCv }` — строки, сериализованные одинаково (`CvJson.Serialize`), чтобы построчный diff показывал только смысловые изменения; `409` вне `AwaitingReview` |
 | POST  | `/api/jobs/{id}/refine` | Тело: `{ cv, instructions }` (непустое «Описание правок», до 4000 символов) → `202`; агент дорабатывает CV, задача возвращается на `AwaitingReview` с новым предложенным CV. `400` — пустое описание или некорректное CV, `409` — задача не ожидает проверки, `503` — очередь полна |
@@ -340,25 +341,34 @@ Modern эталона, плюс кириллица; Latin Modern кирилли�
 | GET   | `/api/prompts/{id}`     | Один промпт / `404` |
 | PUT   | `/api/prompts/{id}`     | Тело `{ text }` — сохранить свой текст (действует на задачи, запущенные после); пустой или длиннее 100 000 символов → `400`; текст, равный встроенному, — сброс. `200` + `PromptDto` / `404` |
 | POST  | `/api/prompts/{id}/reset` | Вернуть встроенный текст. `200` + `PromptDto` / `404` |
-| GET   | `/api/achievements/default` | `{ text }` — текст файла `Achievements:DefaultFile` (читается на каждый запрос; пустой, если файл не задан или не найден); им UI предзаполняет «Достижения по работе» |
+| GET   | `/api/profile`          | Данные кандидата из БД: `{ baseCv, achievements }` — `baseCv` текстом, как его ввёл пользователь (`null`, пока не сохранено), `achievements` (пустая строка, пока не сохранены) |
+| PUT   | `/api/profile/base-cv`  | Тело `{ text }` — базовое CV (JSON Resume) текстом; не разбирается `CvJson` или длиннее 100 000 символов → `400`. `200` + профиль |
+| PUT   | `/api/profile/achievements` | Тело `{ text }` — достижения, любой текст (пустой тоже), до 100 000 символов. `200` + профиль |
 | GET   | `/health`               | `{ status, checks: [{ name: orca/openrouter/tectonic, status, description, durationMs }] }`; 503 при Unhealthy |
 
 - Задачи: `IJobQueue` (`ChannelJobQueue`, bounded `Channel<JobId>`, `Jobs:QueueCapacity`) + `JobProcessor :
   BackgroundService` (`Parallel.ForEachAsync`, `Jobs:MaxConcurrency`, по умолчанию 1), `IJobStore`
   (`InMemoryJobStore`, TTL `Jobs:Ttl` 2 ч + `JobStoreCleanupService`; позже Redis/БД без изменения API). Задача и
   PDF живут только в памяти: перезапуск процесса их теряет.
-- История подач — `IApplicationStore`; реализация выбирается `Applications:Database` (`PostgreSql` по умолчанию, либо
-  `Sqlite` → `SqliteApplicationStore` по `Applications:SqlitePath`, та же схема v1–v5, что у прежнего хранилища).
-  `PostgresApplicationStore`: Npgsql + Dapper, `Applications:ConnectionString;
-  PostgreSQL 18 — контейнер `postgres` в `docker-compose.yml`, порт 5433 опубликован наружу). Одна таблица
+- БД приложения выбирается `Applications:Database` (`PostgreSql` по умолчанию, либо `Sqlite` по
+  `Applications:SqlitePath`); подключение и миграции — `PostgresDatabase` / `SqliteDatabase` (`Database/`), хранилища
+  поверх них — Npgsql/SQLite + Dapper. PostgreSQL: `Applications:ConnectionString` (PostgreSQL 18 — контейнер
+  `postgres` в `docker-compose.yml`, порт 5433 опубликован наружу); схема создаётся при старте
+  (`ApplicationsDatabaseInitializer`) миграциями из `PostgresDatabase.Migrations` (сейчас v2), применённые версии — в
+  `schema_migrations`, несколько экземпляров сериализуются `pg_advisory_xact_lock`. SQLite: версия в
+  `PRAGMA user_version` (сейчас v6; v1–v5 — та же схема `applications`, что у прежнего хранилища).
+- История подач — `IApplicationStore` (`PostgresApplicationStore` / `SqliteApplicationStore`), таблица
   `applications` (`job_id` UNIQUE — одна подача на задачу; компания, ссылка и `agent_id` у провайдера без агентов —
-  NULL; даты — `timestamptz`; PDF — `bytea`). Схема создаётся при старте (`ApplicationsDatabaseInitializer`)
-  миграциями из `PostgresApplicationStore.Migrations`, применённые версии — в `schema_migrations`, несколько экземпляров
-  сериализуются `pg_advisory_xact_lock`. Итоговое CV задачи сохраняется
-  в `IJobStore.SaveResultCvAsync` при успехе, чтобы попасть в историю.
-- Изменённые промпты — `IPromptStore` (`FilePromptStore`, папка `Prompts:Directory`, по умолчанию
-  `~/.cv-accelerator/prompts`, создаётся при первом сохранении; файл `<id>.md` — текст пользователя, нет файла —
-  встроенный текст).
+  NULL; даты — `timestamptz`; PDF — `bytea`). Итоговое CV задачи сохраняется в `IJobStore.SaveResultCvAsync` при
+  успехе, чтобы попасть в историю.
+- Тексты пользователя — `IUserTextStore` (`PostgresUserTextStore` / `SqliteUserTextStore`), таблица `user_texts`
+  (`key` PRIMARY KEY, `text`, `updated_at`): `base-cv` — базовое CV, `achievements` — достижения, `prompt:<id>` —
+  изменённый промпт (нет записи — встроенный текст).
+- `LegacyFileImporter` при старте переносит в `user_texts` то, что раньше хранилось в файлах, если в БД этого ещё
+  нет: промпты `Prompts:Directory/<id>.md` (файл затем переименовывается в `<id>.md.imported`, чтобы сброшенный
+  промпт не вернулся) и файл `Achievements:DefaultFile` (не трогается; очищенные достижения хранятся как `""`,
+  поэтому повторно не переносятся). Ошибки чтения файлов — warning в лог. Базовое CV и достижения из `localStorage`
+  браузера переносит UI (`useProfile`).
 - Временные папки задач — `IWorkspaceFactory` (`Workspace:Root`, по умолчанию `<temp>/cv-accelerator/jobs`),
   удаляются после задачи; осиротевшие старше `OrphanMaxAge` чистит `WorkspaceJanitorService` при старте.
 - Входные данные отдельно не валидируются: если `baseCv` не десериализуется — `400 ProblemDetails` с текстом ошибки
@@ -395,7 +405,12 @@ Modern эталона, плюс кириллица; Latin Modern кирилли�
   считается. Клик по подаче переключает на «Историю» с `highlightId`: `ApplicationsHistory` прокручивает строку в
   центр (`scrollIntoView`) и подсвечивает её CSS-анимацией; после `animationend` подсветка снимается и при повторном
   показе строки не возвращается. Переключатель «История» в шапке открывает историю без подсветки.
-- `BaseCvInput` — загрузка `.json` / вставка текста, клиентская проверка JSON, последний CV в `localStorage`.
+- `BaseCvInput` и `AchievementsInput` — базовое CV (загрузка `.json` / вставка текста, клиентская проверка JSON) и
+  «Достижения по работе». Тексты хранятся на сервере (`useProfile`: `GET /api/profile`) и сохраняются автоматически
+  (`useAutosavedText`: через 800 мс после последнего изменения `PUT /api/profile/…`; CV — только корректный JSON),
+  рядом статус «Сохранение… / Сохранено / Не сохранено». До загрузки поля неактивны. При первой загрузке
+  `useProfile` переносит на сервер прежние `cvacc.baseCv` (если на сервере CV нет) и `cvacc.achievements` из
+  `localStorage` и удаляет их. «Сброс» возвращает CV к сохранённому, достижения не трогает.
 - `LlmSelector` + `useLlmSelection` — провайдер → агент → модель (из `GET /api/providers`), выбор в `localStorage`
   (`cvacc.provider`, `cvacc.agent`, `cvacc.model`; выбор без провайдера — первый провайдер, Orca). У провайдера без
   агентов (OpenRouter) селекта агента нет, модель — поле с `<datalist>` из `GET /api/providers/{id}/models`

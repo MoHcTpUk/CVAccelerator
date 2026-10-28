@@ -156,6 +156,25 @@ Content-Type: application/json
 ### Delete it
 DELETE {{baseUrl}}/api/applications/{{application.response.body.id}}
 
+### The base CV and the achievements kept in the database
+GET {{baseUrl}}/api/profile
+
+### Replace the saved achievements (a job without "achievements" gets them)
+PUT {{baseUrl}}/api/profile/achievements
+Content-Type: application/json
+
+{
+  "text": "Navi Group:\n- Moved report generation to Hangfire background jobs, reports build 3x faster"
+}
+
+### Replace the saved base CV: JSON Resume as text; 400 if it does not parse
+PUT {{baseUrl}}/api/profile/base-cv
+Content-Type: application/json
+
+{
+  "text": "{ \"basics\": { \"name\": \"Jane Doe\" }, \"work\": [] }"
+}
+
 ### Editable AI prompts: current text, default text, placeholders
 GET {{baseUrl}}/api/prompts
 

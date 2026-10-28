@@ -12,7 +12,7 @@ export interface CreateJobRequest {
   vacancyText: string; baseCv: unknown; providerId: string; agentId?: string; modelId: string; review?: boolean;
   /** Optional; recorded in the application history. */
   companyName?: string; vacancyUrl?: string;
-  /** Optional; the agent's source material for work highlights. */
+  /** The agent's source material for work highlights; left out — the saved achievements. */
   achievements?: string;
 }
 export interface CreateJobResponse { jobId: string }
@@ -63,5 +63,5 @@ export interface PromptDto {
   id: string; title: string; description: string; text: string; defaultText: string;
   isCustomized: boolean; version: string; placeholders: PromptPlaceholderDto[]
 }
-/** The text of the server's default achievements file; empty when none is configured. */
-export interface DefaultAchievementsDto { text: string }
+/** The candidate's data kept on the server between jobs: `baseCv` is null until saved, `achievements` empty. */
+export interface ProfileDto { baseCv: string | null; achievements: string }

@@ -1,29 +1,17 @@
 import type { ChangeEvent } from 'react'
-import { writeStorage } from '../hooks/useLocalStorage'
-import { validateCv, type CvValidation } from '../lib/cvValidation'
+import type { AutosavedText } from '../hooks/useAutosavedText'
+import { validateCv } from '../lib/cvValidation'
+import { AutosaveHint } from './AutosaveHint'
 
-export const BASE_CV_STORAGE_KEY = 'cvacc.baseCv'
-
-interface Props {
-  value: string
-  onChange: (value: string, validation: CvValidation) => void
-}
-
-/** JSON Resume from a `.json` file or pasted text; a valid CV is remembered in `localStorage`. */
-export function BaseCvInput({ value, onChange }: Props) {
-  const validation = validateCv(value)
-
-  const update = (text: string) => {
-    const result = validateCv(text)
-    if (result.status === 'valid') writeStorage('localStorage', BASE_CV_STORAGE_KEY, text)
-    onChange(text, result)
-  }
+/** JSON Resume from a `.json` file or pasted text; a valid CV is saved on the server as the user types. */
+export function BaseCvInput({ text }: { text: AutosavedText }) {
+  const validation = validateCv(text.value)
 
   const loadFile = async (e: ChangeEvent<HTMLInputElement>) => {
     const input = e.currentTarget
     const file = input.files?.[0]
     if (!file) return
-    update(await file.text())
+    text.edit(await file.text())
     input.value = ''
   }
 
@@ -33,24 +21,32 @@ export function BaseCvInput({ value, onChange }: Props) {
       <div className="file-row">
         <label className="button secondary file-button">
           Загрузить .json
-          <input type="file" accept=".json,application/json" aria-label="Файл CV" onChange={loadFile} />
+          <input
+            type="file"
+            accept=".json,application/json"
+            aria-label="Файл CV"
+            disabled={!text.ready}
+            onChange={loadFile}
+          />
         </label>
         {validation.status === 'valid' && <span className="ok">JSON корректен</span>}
+        <AutosaveHint text={text} />
       </div>
       <textarea
         id="base-cv-text"
         rows={10}
         className="mono"
-        value={value}
+        value={text.value}
         spellCheck={false}
-        placeholder='{ "basics": { "name": "…" }, "work": [ … ] }'
+        disabled={!text.ready}
+        placeholder={text.ready ? '{ "basics": { "name": "…" }, "work": [ … ] }' : 'Загрузка…'}
         aria-invalid={validation.status === 'invalid'}
         aria-describedby={validation.status === 'invalid' ? 'base-cv-error' : undefined}
-        onChange={e => update(e.target.value)}
+        onChange={e => text.edit(e.target.value)}
       />
       {validation.status === 'invalid' && (
         <div id="base-cv-error" role="alert" className="field-error">
-          {validation.error}
+          {validation.error} — CV не сохраняется, пока JSON некорректен
         </div>
       )}
     </div>

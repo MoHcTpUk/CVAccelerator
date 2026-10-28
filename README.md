@@ -15,8 +15,8 @@ React UI ──HTTP──▶ ASP.NET Core API ──▶ очередь зада�
 ```
 
 UI и API в production — один процесс (`out/app`). Задачи хранятся в памяти, прогресс UI получает поллингом;
-история отправленных CV — в PostgreSQL (отдельный контейнер из `docker-compose.yml`), изменённые промпты — в
-`~/.cv-accelerator/prompts/`.
+история отправленных CV, базовое CV, достижения и изменённые промпты — в PostgreSQL (отдельный контейнер из
+`docker-compose.yml`).
 Подробности — [docs/architecture.md](docs/architecture.md).
 
 ## Требования
@@ -27,7 +27,7 @@ UI и API в production — один процесс (`out/app`). Задачи х
 | [.NET SDK](https://dotnet.microsoft.com/download) | 10.0.100+ (`global.json`) | backend, `scripts/check-pdf.cs` |
 | [Node.js](https://nodejs.org) | 24+ (npm 11) | сборка frontend |
 | [Tectonic](https://tectonic-typesetting.github.io) | 0.17 | LaTeX → PDF (`brew install tectonic`) |
-| PostgreSQL | 18 (контейнер `postgres` из `docker-compose.yml`) | история подач |
+| PostgreSQL | 18 (контейнер `postgres` из `docker-compose.yml`) | история подач, базовое CV, достижения, промпты |
 | Orca с агентом Claude Code | 1.4.221+ | провайдер `orca` шага `adapt`; приложение Orca должно быть запущено |
 | API-ключ [OpenRouter](https://openrouter.ai/settings/keys) | — | провайдер `openrouter` шага `adapt` (необязательно) |
 | `python3`, `curl`, `git` | — | скрипты |
@@ -51,7 +51,7 @@ mkdir -p /tmp/cvacc-warmup && cp templates/latex/default/resume.cls /tmp/cvacc-w
   && printf '\\documentclass{resume}\n\\begin{document}\nwarm-up\n\\end{document}\n' > /tmp/cvacc-warmup/w.tex \
   && tectonic -X compile /tmp/cvacc-warmup/w.tex && rm -rf /tmp/cvacc-warmup
 
-# 3. PostgreSQL для истории подач: контейнер из docker-compose.yml на localhost:5433 (снаружи — тоже 5433).
+# 3. PostgreSQL для истории подач, CV, достижений и промптов: контейнер из docker-compose.yml на localhost:5433 (снаружи — тоже 5433).
 #    Хост, порт, база, логин и пароль — POSTGRES_HOST, POSTGRES_PORT, POSTGRES_DB, POSTGRES_USER, POSTGRES_PASSWORD
 #    в .env (шаблон — .env.example); API читает .env сам, так что работает и запуск из Rider.
 cp -n .env.example .env    # затем впишите POSTGRES_PASSWORD (и OPENROUTER_API_KEY, если нужен)
@@ -98,13 +98,12 @@ cd out/app && ASPNETCORE_URLS=http://localhost:5080 dotnet CvAccelerator.Api.dll
    «Янд» и «ООО Яндекс» находят «Яндекс»), под полем «Компания» появится «Уже отправляли: «…» — дата». Клик по
    подаче открывает её в «Истории»: строка прокручивается в центр и на пару секунд подсвечивается.
 2. Загрузите базовое CV (`.json` в формате [JSON Resume](https://jsonresume.org/schema), пример —
-   [`samples/base-cv.json`](samples/base-cv.json)) или вставьте JSON. Ошибка разбора показывается сразу, CV
-   запоминается в браузере. Необязательно: в поле «Достижения по работе» перечислите свои достижения и выполненные
-   задачи, сгруппировав их по компаниям (без компании — относятся к последнему месту работы). Агент берёт их за
-   основу пунктов опыта и предпочитает выдуманным. Если задан `Achievements:DefaultFile` (см. «Конфигурацию»), поле
-   предзаполняется текстом этого файла и следует за его изменениями, пока вы не поправите текст; ваши правки
-   запоминаются в браузере и не сбрасываются «Сбросом», «Взять из файла» возвращает текст файла. Пустое поле —
-   агент получает файл.
+   [`samples/base-cv.json`](samples/base-cv.json)) или вставьте JSON. Ошибка разбора показывается сразу.
+   Необязательно: в поле «Достижения по работе» перечислите свои достижения и выполненные задачи, сгруппировав их по
+   компаниям (без компании — относятся к последнему месту работы). Агент берёт их за основу пунктов опыта и
+   предпочитает выдуманным. CV и достижения хранятся в БД и сохраняются автоматически через секунду после правки
+   (CV — только корректный JSON), рядом с полем — «Сохранено»; «Сброс» возвращает CV к сохранённому и не трогает
+   достижения.
 3. В футере выберите провайдера, агента и модель, нажмите «Адаптировать». У Orca — агент (Claude Code) и его
    модели из конфига. У OpenRouter агентов нет: модель вводится с подсказками из всего каталога OpenRouter (под
    полем — цена за 1M токенов и контекст; id не из каталога подсвечивается). Выбор запоминается в браузере.
@@ -142,11 +141,11 @@ cd out/app && ASPNETCORE_URLS=http://localhost:5080 dotnet CvAccelerator.Api.dll
 | `Jobs` | `MaxConcurrency` | `1` | одновременно выполняемые задачи (Orca проверена на 2) |
 | | `QueueCapacity` | `100` | очередь; сверх — `503` |
 | | `Ttl` / `CleanupInterval` | `02:00:00` / `00:05:00` | сколько живёт завершённая задача и PDF (и задача, ожидающая проверки) |
-| `Applications` | `Database` | `PostgreSql` | где хранится история подач: `PostgreSql` или `Sqlite` (выбирается один — второе не используется) |
-| | `ConnectionString` | `""` | PostgreSQL истории подач (Npgsql), при `Database=PostgreSql`; пустая — хост, порт, база, логин и пароль берутся из `PG*` (Npgsql), которые API заполняет из `.env`: `POSTGRES_HOST` (`localhost`), `POSTGRES_PORT` (`5433`), `POSTGRES_DB` (`cv_accelerator`), `POSTGRES_USER` (`cv_accelerator`), `POSTGRES_PASSWORD`. Схема создаётся/мигрирует при старте |
-| | `SqlitePath` | `~/.cv-accelerator/applications.db` | файл SQLite истории подач, при `Database=Sqlite`; создаётся при старте, если нет |
-| `Prompts` | `Directory` | `~/.cv-accelerator/prompts` | изменённые в UI промпты (`<id>.md`; нет файла — встроенный текст) |
-| `Achievements` | `DefaultFile` | `""` | файл достижений (любой текст, например выгрузка выполненных задач), который агент получает, когда поле «Достижения по работе» пустое; читается при создании каждой задачи. Пусто или файла нет — достижений нет. Удобно задать в `.env`: `Achievements__DefaultFile=…` |
+| `Applications` | `Database` | `PostgreSql` | БД приложения (история подач, базовое CV, достижения, изменённые промпты): `PostgreSql` или `Sqlite` (выбирается одна — вторая не используется) |
+| | `ConnectionString` | `""` | PostgreSQL (Npgsql), при `Database=PostgreSql`; пустая — хост, порт, база, логин и пароль берутся из `PG*` (Npgsql), которые API заполняет из `.env`: `POSTGRES_HOST` (`localhost`), `POSTGRES_PORT` (`5433`), `POSTGRES_DB` (`cv_accelerator`), `POSTGRES_USER` (`cv_accelerator`), `POSTGRES_PASSWORD`. Схема создаётся/мигрирует при старте |
+| | `SqlitePath` | `~/.cv-accelerator/applications.db` | файл SQLite, при `Database=Sqlite`; создаётся при старте, если нет |
+| `Prompts` | `Directory` | `~/.cv-accelerator/prompts` | только для переноса: прежние файлы изменённых промптов (`<id>.md`) при старте переносятся в БД, если там такого промпта нет, и переименовываются в `<id>.md.imported` |
+| `Achievements` | `DefaultFile` | `""` | только для переноса: прежний файл достижений при старте копируется в БД, если достижений там ещё нет (файл не меняется). После переноса настройку можно убрать из `.env` |
 | `Workspace` | `Root` | `""` → `<temp>/cv-accelerator/jobs` | временные папки задач |
 | | `KeepWorkDirs` | `false` | не удалять папки задач (отладка: промпт, ответ модели, `cv.tex`) |
 | | `OrphanMaxAge` | `1.00:00:00` | при старте удаляются более старые папки |
@@ -242,7 +241,7 @@ dotnet run scripts/check-pdf.cs -- out/<файл>.pdf --expect-pages 1 --expect-
 ## Docker
 
 Два контейнера: `cv-accelerator` (UI и API в одном процессе, как `out/app`) и `postgres` (PostgreSQL 18, история
-подач). **Orca в контейнере отключена** (`Orca__Enabled=false`): единственный провайдер — OpenRouter, ему нужен
+подач, CV, достижения, промпты). **Orca в контейнере отключена** (`Orca__Enabled=false`): единственный провайдер — OpenRouter, ему нужен
 только `OPENROUTER_API_KEY`. Без ключа работает офлайн-режим.
 
 ```bash
@@ -278,9 +277,10 @@ docker run -d -p 5080:8080 -e OPENROUTER_API_KEY=sk-or-v1-... -v cv-accelerator-
 - Кэш пакетов Tectonic прогревается при сборке образа: `scripts/render-cv.cs` компилирует `samples/base-cv.json`
   настоящим шаблоном (`/opt/tectonic-cache`, `Latex__Tectonic__CacheDirectory`). Первая задача не качает ~42 МБ, а
   компиляция работает и без доступа в сеть; `OnlyCached` выключен, так что недостающий пакет докачается.
-- Данные — volume `/data`: изменённые промпты `/data/prompts` (и `/data/applications.db` — только при
-  `Applications__Database=Sqlite`). При bind mount папка хоста должна быть доступна на запись UID 1654 (пользователь `app`). История
-  подач — в PostgreSQL (`Applications__ConnectionString`).
+- Данные — в PostgreSQL (`Applications__ConnectionString`): история подач, базовое CV, достижения, промпты. Volume
+  `/data` — `/data/applications.db` при `Applications__Database=Sqlite` и прежние файлы промптов `/data/prompts`
+  (переносятся в БД при старте). При bind mount папка хоста должна быть доступна на запись UID 1654 (пользователь
+  `app`).
 - Временные папки задач — `/tmp/cv-accelerator/jobs` внутри контейнера, задачи и PDF живут в памяти процесса
   (`Jobs:Ttl`) и не переживают перезапуск.
 

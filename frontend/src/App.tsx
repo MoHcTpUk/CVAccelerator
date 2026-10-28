@@ -1,10 +1,10 @@
 import { lazy, Suspense, useState } from 'react'
 import { asApiError } from './api/client'
 import type { CreateJobRequest, JobStepDto } from './api/types'
-import { ACHIEVEMENTS_STORAGE_KEY, AchievementsInput } from './components/AchievementsInput'
+import { AchievementsInput } from './components/AchievementsInput'
 import { AdaptButton } from './components/AdaptButton'
 import { ApplicationsHistory } from './components/ApplicationsHistory'
-import { BASE_CV_STORAGE_KEY, BaseCvInput } from './components/BaseCvInput'
+import { BaseCvInput } from './components/BaseCvInput'
 import { CancelButton } from './components/CancelButton'
 import { CommentInput } from './components/CommentInput'
 import { ErrorPanel } from './components/ErrorPanel'
@@ -22,12 +22,13 @@ import { useSubmitApplication } from './hooks/useApplications'
 import { useCancelJob } from './hooks/useCancelJob'
 import { useCompletionSound } from './hooks/useCompletionSound'
 import { useCreateJob } from './hooks/useCreateJob'
-import { useDefaultAchievements } from './hooks/useDefaultAchievements'
+import { useAutosavedText } from './hooks/useAutosavedText'
 import { isNotFound, useJob } from './hooks/useJob'
 import { useLlmSelection } from './hooks/useLlmSelection'
 import { readStorage, useLocalStorage, writeStorage } from './hooks/useLocalStorage'
 import { useNow } from './hooks/useNow'
 import { usePdfBlob } from './hooks/usePdfBlob'
+import { useProfile, useSaveAchievements, useSaveBaseCv } from './hooks/useProfile'
 import { useProviders } from './hooks/useProviders'
 import { validateCv } from './lib/cvValidation'
 import { primeSounds } from './lib/sounds'
@@ -42,6 +43,8 @@ const CvReviewPanel = lazy(() => import('./components/CvReviewPanel'))
 const JOB_ID_STORAGE_KEY = 'cvacc.jobId'
 const REVIEW_STORAGE_KEY = 'cvacc.review'
 const VIEW_STORAGE_KEY = 'cvacc.view'
+
+const isValidCv = (text: string) => validateCv(text).status === 'valid'
 
 export default function App() {
   const [view, setView] = useLocalStorage(VIEW_STORAGE_KEY)
@@ -60,13 +63,13 @@ export default function App() {
   const [companyName, setCompanyName] = useState('')
   const [vacancyUrl, setVacancyUrl] = useState('')
   const [comment, setComment] = useState('')
-  const [cvText, setCvText] = useState(() => readStorage('localStorage', BASE_CV_STORAGE_KEY) ?? '')
-  const cv = validateCv(cvText)
-  // Like the base CV, the achievements belong to the candidate, not to a vacancy: «Сбросить» keeps them.
-  // Until the user changes them they follow the server's default file; only the user's text is stored.
-  const defaultAchievements = useDefaultAchievements().data?.text ?? ''
-  const [savedAchievements, setSavedAchievements] = useLocalStorage(ACHIEVEMENTS_STORAGE_KEY)
-  const achievements = savedAchievements ?? defaultAchievements
+  // The base CV and the achievements belong to the candidate, not to a vacancy: they are kept on the server and saved
+  // as the user types. «Сбросить» drops only an unsaved (invalid) CV and keeps the achievements.
+  const profile = useProfile()
+  const savedBaseCv = profile.data && (profile.data.baseCv ?? '')
+  const baseCv = useAutosavedText(savedBaseCv, useSaveBaseCv(), isValidCv)
+  const achievements = useAutosavedText(profile.data?.achievements, useSaveAchievements())
+  const cv = validateCv(baseCv.value)
 
   const providers = useProviders()
   const llm = useLlmSelection(providers.data)
@@ -100,7 +103,8 @@ export default function App() {
       // Empty fields are left out: they are optional.
       ...(companyName.trim() && { companyName: companyName.trim() }),
       ...(vacancyUrl.trim() && { vacancyUrl: vacancyUrl.trim() }),
-      ...(achievements.trim() && { achievements: achievements.trim() }),
+      // Always sent, an empty one too: the field may be ahead of the saved text the server would use instead.
+      achievements: achievements.value.trim(),
     }
   }
 
@@ -122,7 +126,8 @@ export default function App() {
     asApiError(cancelJob.error) ??
     asApiError(submitApplication.error) ??
     (jobNotFound ? null : asApiError(job.error)) ??
-    asApiError(pdf.error)
+    asApiError(pdf.error) ??
+    asApiError(profile.error)
   // A running job stops at its processor, so it stays Running for a moment after the request is accepted.
   const cancelling = cancelJob.isPending || (cancelJob.isSuccess && cancelJob.variables === current?.id)
   const now = useNow(current?.status === 'Queued' || current?.status === 'Running')
@@ -186,13 +191,13 @@ export default function App() {
   const selected = tabs.some(t => t.id === selectedTab) ? selectedTab : INPUT_TAB
   const errorTab = jobError && steps.some(s => s.name === jobError.step) ? jobError.step : INPUT_TAB
 
-  // Starts over for a new vacancy: the base CV goes back to the remembered one, agent, model and review stay.
+  // Starts over for a new vacancy: the base CV goes back to the saved one, agent, model and review stay.
   const reset = () => {
     setVacancyText('')
     setCompanyName('')
     setVacancyUrl('')
     setComment('')
-    setCvText(readStorage('localStorage', BASE_CV_STORAGE_KEY) ?? '')
+    baseCv.discard()
     setJobId(null)
     createJob.reset()
     cancelJob.reset()
@@ -215,14 +220,8 @@ export default function App() {
           onOpenApplication={openHistory}
         />
         <VacancyInput value={vacancyText} onChange={setVacancyText} />
-        <BaseCvInput value={cvText} onChange={text => setCvText(text)} />
-        <AchievementsInput
-          value={achievements}
-          defaultText={defaultAchievements}
-          edited={savedAchievements !== null}
-          onChange={text => setSavedAchievements(text === defaultAchievements ? null : text)}
-          onUseDefault={() => setSavedAchievements(null)}
-        />
+        <BaseCvInput text={baseCv} />
+        <AchievementsInput text={achievements} />
         <label className="checkbox">
           <input type="checkbox" checked={review} onChange={e => setReviewSetting(String(e.target.checked))} />
           Проверить изменения перед генерацией PDF
@@ -360,7 +359,7 @@ export default function App() {
                   companyName !== '' ||
                   vacancyUrl !== '' ||
                   comment !== '' ||
-                  cvText !== (readStorage('localStorage', BASE_CV_STORAGE_KEY) ?? '') ||
+                  baseCv.value !== (savedBaseCv ?? '') ||
                   jobId !== null ||
                   !!createJob.error
                 }

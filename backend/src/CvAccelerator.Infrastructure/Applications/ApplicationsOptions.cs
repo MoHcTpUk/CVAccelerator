@@ -1,11 +1,13 @@
 namespace CvAccelerator.Infrastructure.Applications;
 
-/// <summary>Configuration section "Applications".</summary>
+/// <summary>Configuration section "Applications": the application database.</summary>
 public sealed class ApplicationsOptions
 {
     public const string SectionName = "Applications";
 
-    /// <summary>Which database keeps the application history.</summary>
+    /// <summary>
+    /// Which database keeps the application history and the user's texts (base CV, achievements, prompt edits).
+    /// </summary>
     public ApplicationDatabase Database { get; set; } = ApplicationDatabase.PostgreSql;
 
     /// <summary>

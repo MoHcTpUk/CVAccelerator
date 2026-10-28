@@ -1,12 +1,13 @@
 using CvAccelerator.Core.Applications;
 using CvAccelerator.Core.Jobs;
 using CvAccelerator.Core.Processes;
-using CvAccelerator.Core.Prompts;
+using CvAccelerator.Core.UserTexts;
 using CvAccelerator.Core.Workspaces;
 using CvAccelerator.Infrastructure.Applications;
+using CvAccelerator.Infrastructure.Database;
 using CvAccelerator.Infrastructure.Jobs;
 using CvAccelerator.Infrastructure.Processes;
-using CvAccelerator.Infrastructure.Prompts;
+using CvAccelerator.Infrastructure.UserTexts;
 using CvAccelerator.Infrastructure.Workspaces;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -30,6 +31,7 @@ public static class InfrastructureServiceCollectionExtensions
 
         services.Configure<ApplicationsOptions>(configuration.GetSection(ApplicationsOptions.SectionName));
         services.Configure<PromptsOptions>(configuration.GetSection(PromptsOptions.SectionName));
+        services.Configure<AchievementsOptions>(configuration.GetSection(AchievementsOptions.SectionName));
 
         services.TryAddSingleton(TimeProvider.System);
         services.TryAddSingleton<IProcessRunner, CliWrapProcessRunner>();
@@ -41,16 +43,21 @@ public static class InfrastructureServiceCollectionExtensions
         services.TryAddSingleton<RunningJobs>();
         services.TryAddSingleton<IJobCanceller>(sp => sp.GetRequiredService<RunningJobs>());
 
+        // One database keeps the application history and the user's texts; the unused one is never created.
+        services.TryAddSingleton<PostgresDatabase>();
+        services.TryAddSingleton<SqliteDatabase>();
         services.TryAddSingleton<PostgresApplicationStore>();
         services.TryAddSingleton<SqliteApplicationStore>();
-        services.TryAddSingleton<IApplicationStore>(sp => sp.GetRequiredService<IOptions<ApplicationsOptions>>().Value.Database switch
-        {
-            ApplicationDatabase.Sqlite => sp.GetRequiredService<SqliteApplicationStore>(),
-            _ => sp.GetRequiredService<PostgresApplicationStore>(),
-        });
-        services.TryAddSingleton<IPromptStore, FilePromptStore>();
+        services.TryAddSingleton<IApplicationStore>(sp =>
+            UsesSqlite(sp) ? sp.GetRequiredService<SqliteApplicationStore>() : sp.GetRequiredService<PostgresApplicationStore>());
+        services.TryAddSingleton<PostgresUserTextStore>();
+        services.TryAddSingleton<SqliteUserTextStore>();
+        services.TryAddSingleton<IUserTextStore>(sp =>
+            UsesSqlite(sp) ? sp.GetRequiredService<SqliteUserTextStore>() : sp.GetRequiredService<PostgresUserTextStore>());
 
+        // The database first: the import writes to it.
         services.AddHostedService<ApplicationsDatabaseInitializer>();
+        services.AddHostedService<LegacyFileImporter>();
         services.AddHostedService<WorkspaceJanitorService>();
         services.AddHostedService<JobStoreCleanupService>();
 
@@ -60,4 +67,7 @@ public static class InfrastructureServiceCollectionExtensions
 
         return services;
     }
+
+    private static bool UsesSqlite(IServiceProvider services) =>
+        services.GetRequiredService<IOptions<ApplicationsOptions>>().Value.Database == ApplicationDatabase.Sqlite;
 }

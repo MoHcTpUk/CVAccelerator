@@ -4,8 +4,8 @@ using Microsoft.Extensions.Hosting;
 namespace CvAccelerator.Infrastructure.Applications;
 
 /// <summary>
-/// Initializes the application database (creates or migrates its schema) on startup, so an unreachable database or
-/// wrong credentials stop the start.
+/// Initializes the application database (creates or migrates its schema: the application history and the user's texts)
+/// on startup, so an unreachable database or wrong credentials stop the start.
 /// </summary>
 public sealed class ApplicationsDatabaseInitializer(IApplicationStore store) : IHostedService
 {
