@@ -26,7 +26,7 @@ UI и API в production — один процесс (`out/app`). Задачи х
 | macOS или Linux | — | проверено на macOS |
 | [.NET SDK](https://dotnet.microsoft.com/download) | 10.0.100+ (`global.json`) | backend, `scripts/check-pdf.cs` |
 | [Node.js](https://nodejs.org) | 24+ (npm 11) | сборка frontend |
-| [Tectonic](https://tectonic-typesetting.github.io) | 0.17 | LaTeX → PDF (`brew install tectonic`) |
+| [Tectonic](https://tectonic-typesetting.github.io) | 0.17 | LaTeX → PDF (`brew install tectonic`; Linux/WSL — см. ниже) |
 | PostgreSQL | 18 (контейнер `postgres` из `docker-compose.yml`) | история подач, базовое CV, достижения, промпты |
 | Orca с агентом Claude Code | 1.4.221+ | провайдер `orca` шага `adapt`; приложение Orca должно быть запущено |
 | API-ключ [OpenRouter](https://openrouter.ai/settings/keys) | — | провайдер `openrouter` шага `adapt` (необязательно) |
@@ -36,6 +36,13 @@ UI и API в production — один процесс (`out/app`). Задачи х
 офлайн-режиме (CV без адаптации, см. ниже).
 
 Для запуска в Docker из всего списка нужен только Docker — см. раздел [«Docker»](#docker).
+
+Tectonic в Linux/WSL (статическая сборка, та же, что в `Dockerfile`):
+
+```bash
+curl -fsSL "https://github.com/tectonic-typesetting/tectonic/releases/download/tectonic%400.17.0/tectonic-0.17.0-x86_64-unknown-linux-musl.tar.gz" \
+  | sudo tar -xz -C /usr/local/bin tectonic
+```
 
 ## Разовая настройка
 
@@ -161,6 +168,7 @@ cd out/app && ASPNETCORE_URLS=http://localhost:5080 dotnet CvAccelerator.Api.dll
 | | `ExecutablePath` | `orca` | Orca CLI |
 | | `WorkspacePath` | `~/.cv-accelerator/orca-workspace` | папка воркеров (`scripts/orca-setup-workspace.sh`) |
 | | `WorktreeSelector` | `""` → `path:<WorkspacePath>` | селектор `--worktree` |
+| | `WorkerPathStyle` | `Native` | `Windows` — API в WSL, Orca на Windows (см. [«API в WSL, Orca на Windows»](#api-в-wsl-orca-на-windows)) |
 | | `WorkerTimeout` | `00:15:00` | дедлайн работы агента |
 | | `CommandTimeout`, `WorkerStartTimeout`, `WaitSlice`, `IdleRecheckSlice`, `CleanupTimeout` | `1 мин`, `3 мин`, `1 мин`, `10 с`, `30 с` | см. [docs/orca-integration.md §9](docs/orca-integration.md) |
 | | `KeepExchangeDirectories` | `false` | не удалять `jobs/<id>/` в папке воркеров |
@@ -175,6 +183,30 @@ cd out/app && ASPNETCORE_URLS=http://localhost:5080 dotnet CvAccelerator.Api.dll
 
 Часто нужные переменные: `ASPNETCORE_URLS`, `OPENROUTER_API_KEY`, `Orca__ExecutablePath`, `Latex__Tectonic__ExecutablePath`,
 `Latex__Tectonic__CacheDirectory`, `Workspace__Root`, `Jobs__MaxConcurrency`, `Pipeline__Steps__0`, `Applications__DatabasePath`.
+
+### API в WSL, Orca на Windows
+
+API вызывает Windows-`orca.exe` через interop WSL. Папка воркеров должна лежать на диске Windows (`/mnt/<диск>/…`):
+Orca и агент получают её Windows-путь (`D:\…`), API читает и пишет по `/mnt/d/…`.
+
+```bash
+# В WSL, при запущенной Orca: регистрирует папку в Orca по Windows-пути и печатает строки для .env.
+# orca.exe скрипт находит сам (%LOCALAPPDATA%\Programs\orca\...), если `orca` нет в PATH; папка по умолчанию —
+# %USERPROFILE%\.cv-accelerator\orca-workspace. Явно: ORCA_BIN=… или Orca__ExecutablePath / Orca__WorkspacePath в .env.
+scripts/orca-setup-workspace.sh /mnt/d/cvacc-orca-workspace
+```
+
+Затем в `.env` (или в переменных окружения):
+
+```
+Orca__ExecutablePath=/mnt/c/Users/<user>/AppData/Local/Programs/orca/resources/bin/orca.exe
+Orca__WorkspacePath=/mnt/d/cvacc-orca-workspace
+Orca__WorkerPathStyle=Windows
+```
+
+Claude Code на Windows спрашивает, доверяете ли вы папке, и Orca этот диалог не пропускает: без доверия воркер
+закрывается сразу после старта (`turn_start_unobserved`). Один раз в Windows-терминале выполните
+`cd D:\cvacc-orca-workspace; claude`, выберите «Yes, I trust this folder» и выйдите (`/exit`).
 
 ### Офлайн-режим (без LLM)
 

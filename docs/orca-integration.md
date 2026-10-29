@@ -229,6 +229,7 @@ selected model…» и заканчивает ход без `worker_done` (фи�
 | `ExecutablePath` | `orca` | |
 | `WorkspacePath` | `~/.cv-accelerator/orca-workspace` | |
 | `WorktreeSelector` | `""` → `path:<WorkspacePath>` | |
+| `WorkerPathStyle` | `Native` | **новое**: `Windows` — API в WSL, Orca на Windows: пути в селекторе и spec — `/mnt/d/…` → `D:\…` |
 | `JobsDirectory` | `jobs` | |
 | `CommandTimeout` | 60 с | ответы приходят меньше чем за 3 с |
 | `WorkerStartTimeout` | 3 мин | передаётся в `--timeout-ms`; таймаут процесса +30 с. На практике `ready` через 2–6 с |

@@ -18,6 +18,16 @@ public sealed class OrcaAgentOptions
     public List<string> Models { get; set; } = [];
 }
 
+/// <summary>How Orca and its agents see file paths.</summary>
+public enum OrcaPathStyle
+{
+    /// <summary>Same paths as the API.</summary>
+    Native,
+
+    /// <summary>API in WSL, Orca on Windows: <c>/mnt/&lt;drive&gt;/…</c> is passed as <c>&lt;DRIVE&gt;:\…</c>.</summary>
+    Windows,
+}
+
 /// <summary>Configuration section "Orca". Defaults come from docs/orca-integration.md §9.</summary>
 public sealed class OrcaOptions
 {
@@ -33,6 +43,12 @@ public sealed class OrcaOptions
 
     /// <summary>Value of <c>--worktree</c>; empty — <c>path:&lt;WorkspacePath&gt;</c>.</summary>
     public string WorktreeSelector { get; set; } = "";
+
+    /// <summary>
+    /// Paths in the worktree selector and the worker's spec; <see cref="OrcaPathStyle.Windows"/> requires
+    /// <see cref="WorkspacePath"/> under <c>/mnt/&lt;drive&gt;</c>.
+    /// </summary>
+    public OrcaPathStyle WorkerPathStyle { get; set; } = OrcaPathStyle.Native;
 
     /// <summary>Subfolder of <see cref="WorkspacePath"/> with per-job exchange folders.</summary>
     public string JobsDirectory { get; set; } = "jobs";
@@ -75,9 +91,31 @@ public sealed class OrcaOptions
     public string GetWorkspacePath() => PathResolver.Resolve(WorkspacePath);
 
     public string GetWorktreeSelector() =>
-        string.IsNullOrWhiteSpace(WorktreeSelector) ? $"path:{GetWorkspacePath()}" : WorktreeSelector;
+        string.IsNullOrWhiteSpace(WorktreeSelector) ? $"path:{ToWorkerPath(GetWorkspacePath())}" : WorktreeSelector;
 
     public string GetJobsPath() => Path.Combine(GetWorkspacePath(), JobsDirectory);
+
+    /// <summary>An API path as Orca and its agents see it (<see cref="WorkerPathStyle"/>).</summary>
+    public string ToWorkerPath(string path) => WorkerPathStyle switch
+    {
+        OrcaPathStyle.Windows => TryToWindowsPath(path)
+            ?? throw new InvalidOperationException($"Path '{path}' is not under /mnt/<drive>: Orca on Windows cannot open it."),
+        _ => path,
+    };
+
+    /// <summary><c>/mnt/d/a/b</c> → <c>D:\a\b</c>; null for a path outside <c>/mnt/&lt;drive&gt;</c>.</summary>
+    internal static string? TryToWindowsPath(string path)
+    {
+        const string prefix = "/mnt/";
+        if (!path.StartsWith(prefix, StringComparison.Ordinal)
+            || path.Length < prefix.Length + 1
+            || !char.IsAsciiLetter(path[prefix.Length])
+            || (path.Length > prefix.Length + 1 && path[prefix.Length + 1] != '/'))
+            return null;
+
+        var rest = path[(prefix.Length + 1)..].TrimStart('/').Replace('/', '\\');
+        return $"{char.ToUpperInvariant(path[prefix.Length])}:\\{rest}";
+    }
 }
 
 /// <summary>Validates value formats only; whether the workspace exists is the health check's job.</summary>
@@ -93,6 +131,9 @@ public sealed class OrcaOptionsValidator : IValidateOptions<OrcaOptions>
             errors.Add("Orca:ExecutablePath is required.");
         if (string.IsNullOrWhiteSpace(options.WorkspacePath))
             errors.Add("Orca:WorkspacePath is required.");
+        else if (options.WorkerPathStyle == OrcaPathStyle.Windows
+                 && OrcaOptions.TryToWindowsPath(options.GetWorkspacePath()) is null)
+            errors.Add("Orca:WorkspacePath must be on a Windows drive (/mnt/<drive>/…) when Orca:WorkerPathStyle is Windows.");
         if (string.IsNullOrWhiteSpace(options.JobsDirectory)
             || Path.IsPathRooted(options.JobsDirectory)
             || options.JobsDirectory.Split('/', '\\').Any(part => part is ".." or "."))

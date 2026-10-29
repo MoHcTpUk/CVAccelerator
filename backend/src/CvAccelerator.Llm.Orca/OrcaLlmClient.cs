@@ -71,7 +71,11 @@ public sealed partial class OrcaLlmClient(
 
             var start = await cli.StartWorkerAsync(
                 new WorkerStartRequest(
-                    BuildSpec(jobDirectory, outputPath, summaryPath),
+                    BuildSpec(
+                        o.ToWorkerPath(jobDirectory),
+                        o.ToWorkerPath(Path.Combine(jobDirectory, InstructionsFileName)),
+                        o.ToWorkerPath(outputPath),
+                        summaryPath is null ? null : o.ToWorkerPath(summaryPath)),
                     selector,
                     agent.OrcaAgentId,
                     request.ModelId,
@@ -158,10 +162,10 @@ public sealed partial class OrcaLlmClient(
         return (outputPath, summaryPath);
     }
 
-    /// <summary>A short spec: the data stays in files and never reaches argv.</summary>
-    internal static string BuildSpec(string jobDirectory, string outputPath, string? summaryPath = null) =>
+    /// <summary>A short spec: the data stays in files and never reaches argv. Paths are as the worker sees them.</summary>
+    internal static string BuildSpec(string jobDirectory, string instructionsPath, string outputPath, string? summaryPath = null) =>
         $"CV Accelerator job. Job folder (absolute path): {jobDirectory}\n" +
-        $"Read {Path.Combine(jobDirectory, InstructionsFileName)} and do exactly what it says. " +
+        $"Read {instructionsPath} and do exactly what it says. " +
         (summaryPath is null
             ? $"The only file you may write is {outputPath}; do not create or modify any other files.\n"
             : $"The only files you may write are {outputPath} and the report {summaryPath}; " +
