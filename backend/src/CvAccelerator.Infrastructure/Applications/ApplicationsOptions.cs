@@ -22,6 +22,15 @@ public sealed class ApplicationsOptions
     /// "~" is the home directory, a relative path is relative to the application.
     /// </summary>
     public string SqlitePath { get; set; } = "~/.cv-accelerator/applications.db";
+
+    /// <summary>
+    /// An application submitted longer ago than this, neither answered nor rejected, is marked ignored
+    /// («Проигнорировали») by <see cref="IgnoredApplicationsService"/>.
+    /// </summary>
+    public TimeSpan IgnoredAfter { get; set; } = TimeSpan.FromDays(14);
+
+    /// <summary>How often <see cref="IgnoredApplicationsService"/> marks ignored applications.</summary>
+    public TimeSpan IgnoredCheckInterval { get; set; } = TimeSpan.FromHours(1);
 }
 
 public enum ApplicationDatabase

@@ -21,9 +21,16 @@ public interface IApplicationStore
 
     Task<string?> GetCvJsonAsync(long id, CancellationToken ct = default);
 
-    /// <summary>Changes the comment, color, favorite, rejection and answer marks.</summary>
+    /// <summary>Changes the comment, color, favorite, rejection and answer marks (see <see cref="ApplicationAnnotationsUpdate"/>).</summary>
     /// <returns>The updated application, or null if there is no such application.</returns>
     Task<ApplicationRecord?> UpdateAnnotationsAsync(long id, ApplicationAnnotationsUpdate update, CancellationToken ct = default);
+
+    /// <summary>
+    /// Marks as ignored («Проигнорировали») the applications submitted before <paramref name="submittedBefore"/> that are
+    /// neither answered nor rejected.
+    /// </summary>
+    /// <returns>How many applications were marked now (already ignored ones are not counted).</returns>
+    Task<int> MarkIgnoredAsync(DateTimeOffset submittedBefore, CancellationToken ct = default);
 
     /// <returns>False if there is no such application.</returns>
     Task<bool> DeleteAsync(long id, CancellationToken ct = default);

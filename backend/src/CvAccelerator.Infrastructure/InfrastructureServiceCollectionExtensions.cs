@@ -29,7 +29,11 @@ public static class InfrastructureServiceCollectionExtensions
             .Validate(o => o.QueueCapacity >= 1, "Jobs:QueueCapacity must be at least 1.")
             .ValidateOnStart();
 
-        services.Configure<ApplicationsOptions>(configuration.GetSection(ApplicationsOptions.SectionName));
+        services.AddOptions<ApplicationsOptions>()
+            .Bind(configuration.GetSection(ApplicationsOptions.SectionName))
+            .Validate(o => o.IgnoredAfter > TimeSpan.Zero, "Applications:IgnoredAfter must be positive.")
+            .Validate(o => o.IgnoredCheckInterval > TimeSpan.Zero, "Applications:IgnoredCheckInterval must be positive.")
+            .ValidateOnStart();
         services.Configure<PromptsOptions>(configuration.GetSection(PromptsOptions.SectionName));
         services.Configure<AchievementsOptions>(configuration.GetSection(AchievementsOptions.SectionName));
 
@@ -55,9 +59,10 @@ public static class InfrastructureServiceCollectionExtensions
         services.TryAddSingleton<IUserTextStore>(sp =>
             UsesSqlite(sp) ? sp.GetRequiredService<SqliteUserTextStore>() : sp.GetRequiredService<PostgresUserTextStore>());
 
-        // The database first: the import writes to it.
+        // The database first: the import and the ignored marks write to it.
         services.AddHostedService<ApplicationsDatabaseInitializer>();
         services.AddHostedService<LegacyFileImporter>();
+        services.AddHostedService<IgnoredApplicationsService>();
         services.AddHostedService<WorkspaceJanitorService>();
         services.AddHostedService<JobStoreCleanupService>();
 

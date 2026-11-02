@@ -9,6 +9,10 @@ namespace CvAccelerator.Core.Applications;
 /// <param name="IsFavorite">Favorites are listed first.</param>
 /// <param name="IsRejected">The employer turned the application down («Отказано»).</param>
 /// <param name="IsAnswered">The employer replied to the application («Ответили»).</param>
+/// <param name="IsIgnored">
+/// No reply for too long («Проигнорировали»): set by <see cref="IApplicationStore.MarkIgnoredAsync"/>, cleared when the
+/// application is marked answered or rejected.
+/// </param>
 public sealed record ApplicationRecord(
     long Id,
     string JobId,
@@ -25,9 +29,13 @@ public sealed record ApplicationRecord(
     string? Color = null,
     bool IsFavorite = false,
     bool IsRejected = false,
-    bool IsAnswered = false);
+    bool IsAnswered = false,
+    bool IsIgnored = false);
 
-/// <summary>Change of the user's marks on an application: null leaves a field as is, an empty string clears it.</summary>
+/// <summary>
+/// Change of the user's marks on an application: null leaves a field as is, an empty string clears it. Marking the
+/// application answered or rejected also clears <see cref="ApplicationRecord.IsIgnored"/>.
+/// </summary>
 public sealed record ApplicationAnnotationsUpdate(
     string? Comment = null, string? Color = null, bool? IsFavorite = null, bool? IsRejected = null,
     bool? IsAnswered = null);

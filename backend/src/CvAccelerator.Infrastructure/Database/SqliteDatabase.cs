@@ -14,7 +14,7 @@ namespace CvAccelerator.Infrastructure.Database;
 public sealed class SqliteDatabase
 {
     /// <summary>Schema version kept in <c>PRAGMA user_version</c>; raise it with a migration in <see cref="MigrateAsync"/>.</summary>
-    public const int SchemaVersion = 6;
+    public const int SchemaVersion = 7;
 
     private readonly string _connectionString;
     private readonly SemaphoreSlim _initLock = new(1, 1);
@@ -177,6 +177,19 @@ public sealed class SqliteDatabase
                     text TEXT NOT NULL,
                     updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
                 PRAGMA user_version = 6;
+                """,
+                transaction: transaction,
+                cancellationToken: ct)).ConfigureAwait(false);
+            await transaction.CommitAsync(ct).ConfigureAwait(false);
+        }
+
+        if (version < 7)
+        {
+            await using var transaction = await connection.BeginTransactionAsync(ct).ConfigureAwait(false);
+            await connection.ExecuteAsync(new CommandDefinition(
+                """
+                ALTER TABLE applications ADD COLUMN is_ignored INTEGER NOT NULL DEFAULT 0;
+                PRAGMA user_version = 7;
                 """,
                 transaction: transaction,
                 cancellationToken: ct)).ConfigureAwait(false);

@@ -57,25 +57,33 @@ export const MAX_COMMENT_LENGTH = 4000
 
 export interface ApplicationStats {
   total: number
-  /** Neither answered nor rejected yet. */
+  /** Neither answered nor rejected yet, and not ignored. */
   waiting: number
+  /** No reply for too long («Проигнорировали»). */
+  ignored: number
   rejected: number
   /** Answered and not rejected: the process is going on. */
   inProgress: number
 }
 
-/** Counts by outcome; a rejection wins over an answer, so the three buckets add up to the total. */
-export function applicationStats(items: ApplicationDto[]): ApplicationStats {
-  const rejected = items.filter(a => a.isRejected).length
-  const inProgress = items.filter(a => a.isAnswered && !a.isRejected).length
-  return { total: items.length, waiting: items.length - rejected - inProgress, rejected, inProgress }
+/** An outcome bucket of {@link applicationStats}; 'all' matches every application. */
+export type ApplicationOutcome = 'all' | 'waiting' | 'ignored' | 'rejected' | 'inProgress'
+
+/** A rejection wins over an answer, an answer over the ignored mark. */
+export function outcomeOf(a: ApplicationDto): Exclude<ApplicationOutcome, 'all'> {
+  return a.isRejected ? 'rejected' : a.isAnswered ? 'inProgress' : a.isIgnored ? 'ignored' : 'waiting'
 }
 
-/** An outcome bucket of {@link applicationStats}; 'all' matches every application. */
-export type ApplicationOutcome = 'all' | 'waiting' | 'rejected' | 'inProgress'
-
-export function outcomeOf(a: ApplicationDto): Exclude<ApplicationOutcome, 'all'> {
-  return a.isRejected ? 'rejected' : a.isAnswered ? 'inProgress' : 'waiting'
+/** Counts by outcome ({@link outcomeOf}), so the buckets add up to the total. */
+export function applicationStats(items: ApplicationDto[]): ApplicationStats {
+  const count = (outcome: ApplicationOutcome) => items.filter(a => outcomeOf(a) === outcome).length
+  return {
+    total: items.length,
+    waiting: count('waiting'),
+    ignored: count('ignored'),
+    rejected: count('rejected'),
+    inProgress: count('inProgress'),
+  }
 }
 
 export function filterByOutcome(items: ApplicationDto[], outcome: ApplicationOutcome): ApplicationDto[] {

@@ -44,6 +44,7 @@ export function useUpdateApplication() {
   })
 }
 
+/** As the server does: an answer or a rejection also clears the ignored mark. */
 function applyChanges(a: ApplicationDto, changes: UpdateApplicationRequest): ApplicationDto {
   return {
     ...a,
@@ -52,6 +53,7 @@ function applyChanges(a: ApplicationDto, changes: UpdateApplicationRequest): App
     ...(changes.isFavorite !== undefined && { isFavorite: changes.isFavorite }),
     ...(changes.isRejected !== undefined && { isRejected: changes.isRejected }),
     ...(changes.isAnswered !== undefined && { isAnswered: changes.isAnswered }),
+    ...((changes.isAnswered === true || changes.isRejected === true) && { isIgnored: false }),
   }
 }
 

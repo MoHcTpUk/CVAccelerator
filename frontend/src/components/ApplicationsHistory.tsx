@@ -25,6 +25,7 @@ interface Props {
 /**
  * History of sent CVs: favorites first, then newest first, with the PDF, the CV JSON and the vacancy text of each.
  * Each application can carry a comment and a color mark, and can be marked as answered («Ответили») or rejected («Отказано»).
+ * The server marks an old application without a reply as ignored («Проигнорировали»).
  */
 export function ApplicationsHistory({ highlightId = null }: Props) {
   const applications = useApplications()
@@ -130,7 +131,8 @@ function HistoryStats({
   const stats = applicationStats(items)
   const tiles: { label: string; value: number; kind: ApplicationOutcome }[] = [
     { label: 'Подано', value: stats.total, kind: 'all' },
-    { label: 'Не ответили', value: stats.waiting, kind: 'waiting' },
+    { label: 'Ждём ответа', value: stats.waiting, kind: 'waiting' },
+    { label: 'Проигнорировали', value: stats.ignored, kind: 'ignored' },
     { label: 'Отказали', value: stats.rejected, kind: 'rejected' },
     { label: 'В работе', value: stats.inProgress, kind: 'inProgress' },
   ]
@@ -190,7 +192,8 @@ function HistoryRow({
       <tr
         ref={rowRef}
         className={['history-row', a.color && `history-color-${a.color}`,
-          a.isAnswered && 'history-answered', a.isRejected && 'history-rejected', highlighted && 'history-highlight']
+          a.isAnswered && 'history-answered', a.isRejected && 'history-rejected', a.isIgnored && 'history-ignored',
+          highlighted && 'history-highlight']
           .filter(Boolean)
           .join(' ')}
         onAnimationEnd={e => highlighted && e.animationName === 'history-highlight' && onHighlightEnd()}
@@ -212,6 +215,11 @@ function HistoryRow({
           {a.companyName ?? '—'}
           {a.isAnswered && <span className="history-answered-badge">Ответили</span>}
           {a.isRejected && <span className="history-rejected-badge">Отказано</span>}
+          {a.isIgnored && (
+            <span className="history-ignored-badge" title="Работодатель давно не отвечает (по умолчанию — больше двух недель)">
+              Проигнорировали
+            </span>
+          )}
           {a.comment && !editing && <div className="history-comment">{a.comment}</div>}
         </td>
         <td className="history-url">

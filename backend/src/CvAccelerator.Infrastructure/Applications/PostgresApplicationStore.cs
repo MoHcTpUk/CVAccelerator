@@ -16,7 +16,7 @@ public sealed class PostgresApplicationStore(PostgresDatabase database) : IAppli
         vacancy_text AS VacancyText, provider_id AS ProviderId, agent_id AS AgentId, model_id AS ModelId,
         adapted_at AS AdaptedAt, submitted_at AS SubmittedAt, pdf_file_name AS PdfFileName,
         comment AS Comment, color AS Color, is_favorite AS IsFavorite, is_rejected AS IsRejected,
-        is_answered AS IsAnswered
+        is_answered AS IsAnswered, is_ignored AS IsIgnored
         """;
 
     public Task InitializeAsync(CancellationToken ct = default) => database.InitializeAsync(ct);
@@ -96,7 +96,8 @@ public sealed class PostgresApplicationStore(PostgresDatabase database) : IAppli
                 color = CASE WHEN @SetColor THEN @Color ELSE color END,
                 is_favorite = COALESCE(@IsFavorite, is_favorite),
                 is_rejected = COALESCE(@IsRejected, is_rejected),
-                is_answered = COALESCE(@IsAnswered, is_answered)
+                is_answered = COALESCE(@IsAnswered, is_answered),
+                is_ignored = CASE WHEN @ClearIgnored THEN false ELSE is_ignored END
             WHERE id = @id
             RETURNING {Columns}
             """,
@@ -110,9 +111,23 @@ public sealed class PostgresApplicationStore(PostgresDatabase database) : IAppli
                 update.IsFavorite,
                 update.IsRejected,
                 update.IsAnswered,
+                // An answer or a rejection is a reply, so the application is no longer ignored.
+                ClearIgnored = update.IsAnswered == true || update.IsRejected == true,
             },
             cancellationToken: ct)).ConfigureAwait(false);
         return row?.ToRecord();
+    }
+
+    public async Task<int> MarkIgnoredAsync(DateTimeOffset submittedBefore, CancellationToken ct = default)
+    {
+        await using var connection = await OpenAsync(ct).ConfigureAwait(false);
+        return await connection.ExecuteAsync(new CommandDefinition(
+            """
+            UPDATE applications SET is_ignored = true
+            WHERE submitted_at < @SubmittedBefore AND NOT is_answered AND NOT is_rejected AND NOT is_ignored
+            """,
+            new { SubmittedBefore = submittedBefore.ToUniversalTime() },
+            cancellationToken: ct)).ConfigureAwait(false);
     }
 
     public async Task<bool> DeleteAsync(long id, CancellationToken ct = default)
@@ -182,10 +197,12 @@ public sealed class PostgresApplicationStore(PostgresDatabase database) : IAppli
         public bool IsFavorite { get; init; }
         public bool IsRejected { get; init; }
         public bool IsAnswered { get; init; }
+        public bool IsIgnored { get; init; }
 
         public ApplicationRecord ToRecord() => new(
             Id, JobId, CompanyName, VacancyUrl, VacancyText, ProviderId, NullIfEmpty(AgentId), ModelId,
-            ToUtc(AdaptedAt), ToUtc(SubmittedAt), PdfFileName, Comment, Color, IsFavorite, IsRejected, IsAnswered);
+            ToUtc(AdaptedAt), ToUtc(SubmittedAt), PdfFileName, Comment, Color, IsFavorite, IsRejected, IsAnswered,
+            IsIgnored);
 
         // Npgsql reads timestamptz as a UTC DateTime.
         private static DateTimeOffset ToUtc(DateTime value) => new(DateTime.SpecifyKind(value, DateTimeKind.Utc));

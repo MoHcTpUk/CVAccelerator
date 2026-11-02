@@ -48,6 +48,9 @@ public sealed class PostgresDatabase : IAsyncDisposable, IDisposable
                 text text NOT NULL,
                 updated_at timestamptz NOT NULL DEFAULT now());
             """),
+        (3, """
+            ALTER TABLE applications ADD COLUMN is_ignored boolean NOT NULL DEFAULT false;
+            """),
     ];
 
     /// <summary>Connection string keyword and the standard PostgreSQL environment variable it falls back to.</summary>

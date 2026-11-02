@@ -14,7 +14,10 @@ public sealed record CreateApplicationResponse(long Id);
 /// </summary>
 public sealed record UpdateApplicationRequest(string? Comment, string? Color, bool? IsFavorite, bool? IsRejected, bool? IsAnswered);
 
-/// <summary>An application in the history. <see cref="VacancyText"/> is set only for a single application.</summary>
+/// <summary>
+/// An application in the history. <see cref="VacancyText"/> is set only for a single application. <see cref="IsIgnored"/>
+/// («Проигнорировали») is set by the server, not by <see cref="UpdateApplicationRequest"/>.
+/// </summary>
 public sealed record ApplicationDto(
     long Id,
     string JobId,
@@ -33,7 +36,8 @@ public sealed record ApplicationDto(
     string? Color,
     bool IsFavorite,
     bool IsRejected,
-    bool IsAnswered)
+    bool IsAnswered,
+    bool IsIgnored)
 {
     public static ApplicationDto From(ApplicationRecord record, bool withVacancyText = false) => new(
         record.Id,
@@ -53,5 +57,6 @@ public sealed record ApplicationDto(
         record.Color,
         record.IsFavorite,
         record.IsRejected,
-        record.IsAnswered);
+        record.IsAnswered,
+        record.IsIgnored);
 }

@@ -42,13 +42,16 @@ export interface HealthDto { status: string; checks: { name: string; status: str
 /** «Отправлено»: the succeeded job and an optional comment recorded with it. */
 export interface CreateApplicationRequest { jobId: string; comment?: string }
 export interface CreateApplicationResponse { id: number }
-/** A sent CV in the history. `vacancyText` is set only when a single application is requested. */
+/**
+ * A sent CV in the history. `vacancyText` is set only when a single application is requested. `isIgnored`
+ * («Проигнорировали») is set by the server for an old application without a reply; an answer or a rejection clears it.
+ */
 export interface ApplicationDto {
   id: number; jobId: string; companyName: string | null; vacancyUrl: string | null;
   providerId: string; agentId: string | null; modelId: string; adaptedAt: string; submittedAt: string;
   pdfFileName: string; pdfUrl: string; cvUrl: string; vacancyText: string | null;
   comment: string | null; color: ApplicationColor | null; isFavorite: boolean; isRejected: boolean;
-  isAnswered: boolean;
+  isAnswered: boolean; isIgnored: boolean;
 }
 export type ApplicationColor = 'red' | 'orange' | 'yellow' | 'green' | 'blue' | 'purple';
 /** Omitted fields stay as they are; an empty string clears the comment or the color. */

@@ -16,6 +16,8 @@
   --rejected-bg: #3a1418;
   --answered-bg: #3a3212;
   --answered: #d29922;
+  --ignored-bg: #1f2329;
+  --ignored: #6e7681;
   --success: #238636;
   --success-hover: #2ea043;
   --warn-bg: #2b2111;
@@ -1045,6 +1047,7 @@ input[aria-invalid='true'] {
 .history-stat-waiting { --stat: var(--muted); }
 .history-stat-rejected { --stat: var(--danger); }
 .history-stat-inProgress { --stat: var(--answered); }
+.history-stat-ignored { --stat: var(--ignored); }
 
 .history-search {
   max-width: 360px;
@@ -1148,6 +1151,28 @@ input[aria-invalid='true'] {
   padding: 0 6px;
   border-radius: 4px;
   background: var(--danger);
+  color: #fff;
+  font-size: 0.8em;
+  font-weight: 600;
+  vertical-align: middle;
+}
+
+/* Ignored applications: a grey tint and stripe, over any color mark. */
+.history-row.history-ignored > td {
+  background: var(--ignored-bg);
+  color: var(--muted);
+}
+
+.history-row.history-ignored > td:first-child {
+  box-shadow: inset 3px 0 0 var(--ignored);
+}
+
+.history-ignored-badge {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 0 6px;
+  border-radius: 4px;
+  background: var(--ignored);
   color: #fff;
   font-size: 0.8em;
   font-weight: 600;

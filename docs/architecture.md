@@ -330,12 +330,12 @@ Modern эталона, плюс кириллица; Latin Modern кирилли�
 | GET   | `/api/jobs/{id}/pdf`    | `application/pdf` (inline; `?download=1` → attachment), имя `cv-<company>-<date>.pdf` |
 | GET   | `/api/jobs/{id}/steps/{step}/artifact` | Результат шага (attachment): `adapt`/`review` — CV `.json`, `render-latex` — `.tex`, `export-pdf` — `.pdf`; имя `cv-<company>-<date>.<ext>`. `404`, пока шаг не сохранил результат (не выполнен, упал или скрыт) |
 | POST  | `/api/applications`     | «Отправлено»: тело `{ jobId, comment? }` (комментарий до 4000 символов, иначе `400`) → `201 { id }` + `Location`. `404` — задачи нет (истёк TTL), `409` — задача не `Succeeded` или уже отправлена. В `JobDto` после этого `applicationId` |
-| GET   | `/api/applications`     | История подач: избранные сверху, дальше новые сверху. `ApplicationDto` (`companyName`, `vacancyUrl`, `providerId`, `agentId` (`null` у провайдера без агентов), `modelId`, `adaptedAt`, `submittedAt`, `pdfFileName`, `pdfUrl`, `cvUrl`, `comment`, `color`, `isFavorite`, `isRejected`, `isAnswered`) |
-| GET   | `/api/applications/export` | Вся история в CSV (attachment `applications-YYYY-MM-DD.csv`): разделитель — запятая, RFC 4180, UTF-8 с BOM, даты в локальном часовом поясе сервера; колонки — даты подачи и адаптации, компания, ссылка, провайдер, агент, модель, PDF, избранное, отказ, ответили, цвет, комментарий, текст вакансии |
+| GET   | `/api/applications`     | История подач: избранные сверху, дальше новые сверху. `ApplicationDto` (`companyName`, `vacancyUrl`, `providerId`, `agentId` (`null` у провайдера без агентов), `modelId`, `adaptedAt`, `submittedAt`, `pdfFileName`, `pdfUrl`, `cvUrl`, `comment`, `color`, `isFavorite`, `isRejected`, `isAnswered`, `isIgnored`) |
+| GET   | `/api/applications/export` | Вся история в CSV (attachment `applications-YYYY-MM-DD.csv`): разделитель — запятая, RFC 4180, UTF-8 с BOM, даты в локальном часовом поясе сервера; колонки — даты подачи и адаптации, компания, ссылка, провайдер, агент, модель, PDF, избранное, отказ, ответили, проигнорировали, цвет, комментарий, текст вакансии |
 | GET   | `/api/applications/{id}`| То же + `vacancyText` |
 | GET   | `/api/applications/{id}/pdf` | PDF подачи (inline; `?download=1` → attachment) |
 | GET   | `/api/applications/{id}/cv`  | Итоговое CV (JSON, attachment) |
-| PATCH | `/api/applications/{id}`| Пометки пользователя: тело `{ comment?, color?, isFavorite?, isRejected?, isAnswered? }` (`isRejected` — «Отказано», `isAnswered` — «Ответили») — отсутствующее поле не меняется, пустая строка очищает комментарий/цвет. `color` — `red`/`orange`/`yellow`/`green`/`blue`/`purple`, комментарий до 4000 символов (иначе `400`). `200` + `ApplicationDto` / `404` |
+| PATCH | `/api/applications/{id}`| Пометки пользователя: тело `{ comment?, color?, isFavorite?, isRejected?, isAnswered? }` (`isRejected` — «Отказано», `isAnswered` — «Ответили»; `true` в любом из них снимает «Проигнорировали») — отсутствующее поле не меняется, пустая строка очищает комментарий/цвет. `color` — `red`/`orange`/`yellow`/`green`/`blue`/`purple`, комментарий до 4000 символов (иначе `400`). `200` + `ApplicationDto` / `404` |
 | DELETE| `/api/applications/{id}`| `204` / `404` |
 | GET   | `/api/prompts`          | Редактируемые промпты: `PromptDto` (`id`, `title`, `description`, `text` — текущий, `defaultText`, `isCustomized`, `version`, `placeholders: [{ name, value, description }]`) |
 | GET   | `/api/prompts/{id}`     | Один промпт / `404` |
@@ -354,13 +354,18 @@ Modern эталона, плюс кириллица; Latin Modern кирилли�
   `Applications:SqlitePath`); подключение и миграции — `PostgresDatabase` / `SqliteDatabase` (`Database/`), хранилища
   поверх них — Npgsql/SQLite + Dapper. PostgreSQL: `Applications:ConnectionString` (PostgreSQL 18 — контейнер
   `postgres` в `docker-compose.yml`, порт 5433 опубликован наружу); схема создаётся при старте
-  (`ApplicationsDatabaseInitializer`) миграциями из `PostgresDatabase.Migrations` (сейчас v2), применённые версии — в
+  (`ApplicationsDatabaseInitializer`) миграциями из `PostgresDatabase.Migrations` (сейчас v3), применённые версии — в
   `schema_migrations`, несколько экземпляров сериализуются `pg_advisory_xact_lock`. SQLite: версия в
-  `PRAGMA user_version` (сейчас v6; v1–v5 — та же схема `applications`, что у прежнего хранилища).
+  `PRAGMA user_version` (сейчас v7; v1–v5 — та же схема `applications`, что у прежнего хранилища).
 - История подач — `IApplicationStore` (`PostgresApplicationStore` / `SqliteApplicationStore`), таблица
   `applications` (`job_id` UNIQUE — одна подача на задачу; компания, ссылка и `agent_id` у провайдера без агентов —
   NULL; даты — `timestamptz`; PDF — `bytea`). Итоговое CV задачи сохраняется в `IJobStore.SaveResultCvAsync` при
   успехе, чтобы попасть в историю.
+- «Проигнорировали» (`is_ignored`) ставит `IgnoredApplicationsService : BackgroundService` через
+  `IApplicationStore.MarkIgnoredAsync`: подачи старше `Applications:IgnoredAfter` (14 дней) без «Ответили» и «Отказано».
+  Запуск — при старте и далее каждые `Applications:IgnoredCheckInterval` (1 ч); срок сверяется с системными часами раз в
+  минуту, поэтому запуск, пропущенный во сне компьютера, выполняется сразу после пробуждения; ошибка (БД недоступна) —
+  повтор через 5 мин. Отметка «Ответили» или «Отказано» снимает `is_ignored`.
 - Тексты пользователя — `IUserTextStore` (`PostgresUserTextStore` / `SqliteUserTextStore`), таблица `user_texts`
   (`key` PRIMARY KEY, `text`, `updated_at`): `base-cv` — базовое CV, `achievements` — достижения, `prompt:<id>` —
   изменённый промпт (нет записи — встроенный текст).
