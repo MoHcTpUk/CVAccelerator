@@ -229,10 +229,6 @@ export function VacancyWorkspace({ tab, hidden, onChange, shared, onOpenApplicat
           onOpenApplication={onOpenApplication}
         />
         <VacancyInput value={vacancyText} onChange={value => onChange({ vacancyText: value })} />
-        <label className="checkbox">
-          <input type="checkbox" checked={review} onChange={e => shared.onReviewChange(e.target.checked)} />
-          Проверить изменения перед генерацией PDF
-        </label>
         {errorTab === INPUT_TAB && <ErrorPanel jobError={jobError} />}
       </div>
     </>
@@ -371,7 +367,7 @@ export function VacancyWorkspace({ tab, hidden, onChange, shared, onOpenApplicat
                     : renderInput()}
         </section>
       </main>
-      {/* Provider, agent, model and the start, cancel and reset buttons stay in reach on every tab. */}
+      {/* Provider, agent, model, the review toggle and the start, cancel and reset buttons stay in reach on every tab. */}
       <footer className="app-footer" aria-label="Запуск">
         {shared.providersError ? (
           <div className="field-error" role="alert">
@@ -380,6 +376,10 @@ export function VacancyWorkspace({ tab, hidden, onChange, shared, onOpenApplicat
         ) : (
           <LlmSelector providers={shared.providers ?? []} llm={llm} />
         )}
+        <label className="checkbox footer-checkbox">
+          <input type="checkbox" checked={review} onChange={e => shared.onReviewChange(e.target.checked)} />
+          Проверить изменения
+        </label>
         <div className="footer-actions">
           <ResetButton
             jobStatus={current?.status ?? null}

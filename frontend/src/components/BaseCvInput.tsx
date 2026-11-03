@@ -16,6 +16,11 @@ export function BaseCvInput({ text }: { text: AutosavedText }) {
     input.value = ''
   }
 
+  const formatted = validation.status === 'valid' ? JSON.stringify(validation.cv, null, 2) : null
+  const format = () => {
+    if (formatted !== null) text.edit(formatted)
+  }
+
   return (
     <div className="field">
       <label htmlFor={id}>Базовое CV (JSON Resume)</label>
@@ -30,6 +35,15 @@ export function BaseCvInput({ text }: { text: AutosavedText }) {
             onChange={loadFile}
           />
         </label>
+        <button
+          type="button"
+          className="button secondary"
+          disabled={!text.ready || formatted === null || formatted === text.value}
+          title="Отформатировать JSON с отступами"
+          onClick={format}
+        >
+          Форматировать JSON
+        </button>
         {validation.status === 'valid' && <span className="ok">JSON корректен</span>}
         <AutosaveHint text={text} />
       </div>
