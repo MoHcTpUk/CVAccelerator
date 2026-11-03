@@ -168,7 +168,8 @@ public sealed class PipelineContext
 ### Контракт промпта (`adapt-cv v5`)
 
 Вход: базовое CV (JSON) + текст вакансии + необязательные достижения пользователя (`achievements` в
-`POST /api/jobs`, свободный текст; без поля — достижения, сохранённые в БД (`PUT /api/profile/achievements`), берутся
+`POST /api/jobs`: JSON-массив `[{ job, text }]` вкладок UI — сервер (`AchievementsText.ToPromptText`) склеивает
+непустые в Markdown: сначала записи без работы, затем `## <job>` + текст; не массив — свободный текст как есть; без поля — достижения, сохранённые в БД (`PUT /api/profile/achievements`), берутся
 при создании задачи) в файлах папки задачи. Выход: **строго JSON по той же схеме** в
 `adapted-cv.json`. Правила для модели:
 
@@ -343,7 +344,7 @@ Modern эталона, плюс кириллица; Latin Modern кирилли�
 | POST  | `/api/prompts/{id}/reset` | Вернуть встроенный текст. `200` + `PromptDto` / `404` |
 | GET   | `/api/profile`          | Данные кандидата из БД: `{ baseCv, achievements }` — `baseCv` текстом, как его ввёл пользователь (`null`, пока не сохранено), `achievements` (пустая строка, пока не сохранены) |
 | PUT   | `/api/profile/base-cv`  | Тело `{ text }` — базовое CV (JSON Resume) текстом; не разбирается `CvJson` или длиннее 100 000 символов → `400`. `200` + профиль |
-| PUT   | `/api/profile/achievements` | Тело `{ text }` — достижения, любой текст (пустой тоже), до 100 000 символов. `200` + профиль |
+| PUT   | `/api/profile/achievements` | Тело `{ text }` — достижения (UI шлёт JSON-массив `[{ job, text }]`), любой текст (пустой тоже), до 100 000 символов. `200` + профиль |
 | GET   | `/health`               | `{ status, checks: [{ name: orca/openrouter/tectonic, status, description, durationMs }] }`; 503 при Unhealthy |
 
 - Задачи: `IJobQueue` (`ChannelJobQueue`, bounded `Channel<JobId>`, `Jobs:QueueCapacity`) + `JobProcessor :
@@ -420,8 +421,10 @@ Modern эталона, плюс кириллица; Latin Modern кирилли�
   считается. Клик по подаче переключает на «Историю» с `highlightId`: `ApplicationsHistory` прокручивает строку в
   центр (`scrollIntoView`) и подсвечивает её CSS-анимацией; после `animationend` подсветка снимается и при повторном
   показе строки не возвращается. Переключатель «История» в шапке открывает историю без подсветки.
-- `BaseCvInput` и `AchievementsInput` — базовое CV (загрузка `.json` / вставка текста, клиентская проверка JSON) и
-  «Достижения по работе». Тексты хранятся на сервере (`useProfile`: `GET /api/profile`) и сохраняются автоматически
+- `BaseCvInput` и `AchievementsEditor` — базовое CV (загрузка `.json` / вставка текста, клиентская проверка JSON) и
+  «Достижения по работе» — отдельный шаг пайплайна (`ACHIEVEMENTS_TAB`, после «Исходных данных»): горизонтальные вкладки
+  по местам работы («+» / «×»), в каждой «Название работы» и «Достижения»; хранятся JSON-массивом `[{ job, text }]`
+  (`lib/achievements.ts`; прежний свободный текст читается как одна вкладка без названия). Тексты хранятся на сервере (`useProfile`: `GET /api/profile`) и сохраняются автоматически
   (`useAutosavedText`: через 800 мс после последнего изменения `PUT /api/profile/…`; CV — только корректный JSON),
   рядом статус «Сохранение… / Сохранено / Не сохранено». До загрузки поля неактивны. При первой загрузке
   `useProfile` переносит на сервер прежние `cvacc.baseCv` (если на сервере CV нет) и `cvacc.achievements` из

@@ -12,11 +12,12 @@ import { useNow } from '../hooks/useNow'
 import { usePdfBlob } from '../hooks/usePdfBlob'
 import { validateCv } from '../lib/cvValidation'
 import { formatDuration } from '../lib/format'
-import { COMMENT_TAB, focusStep, INPUT_TAB, jobLabels, panelId, plannedSteps, tabId } from '../lib/pipeline'
+import { ACHIEVEMENTS_TAB, COMMENT_TAB, focusStep, INPUT_TAB, jobLabels, panelId, plannedSteps, tabId } from '../lib/pipeline'
 import { primeSounds } from '../lib/sounds'
 import { stepLabel } from '../lib/stepLabels'
 import { vacancyPanelId, vacancyTabId, type VacancyChanges, type VacancyTab } from '../lib/vacancyTabs'
-import { AchievementsInput } from './AchievementsInput'
+import { filledAchievements, parseAchievements } from '../lib/achievements'
+import { AchievementsEditor } from './AchievementsEditor'
 import { AdaptButton } from './AdaptButton'
 import { BaseCvInput } from './BaseCvInput'
 import { CancelButton } from './CancelButton'
@@ -90,8 +91,9 @@ export function VacancyWorkspace({ tab, hidden, onChange, shared, onOpenApplicat
       ...(companyName.trim() && { companyName: companyName.trim() }),
       ...(vacancyUrl.trim() && { vacancyUrl: vacancyUrl.trim() }),
       ...(extraPrompt.trim() && { extraPrompt: extraPrompt.trim() }),
-      // Always sent, an empty one too: the field may be ahead of the saved text the server would use instead.
-      achievements: achievements.value.trim(),
+      // Always sent, an empty one too: the field may be ahead of the saved text the server would use instead. The
+      // server joins the jobs into one text for the prompt.
+      achievements: achievements.value,
     }
   }
 
@@ -135,6 +137,7 @@ export function VacancyWorkspace({ tab, hidden, onChange, shared, onOpenApplicat
   const inputReady = cv.status === 'valid' && llm.complete
   const applicationId = current?.applicationId ?? null
   const hasComment = comment.trim() !== ''
+  const achievementJobs = filledAchievements(parseAchievements(achievements.value)).length
 
   const steps = current?.steps ?? plannedSteps(review)
   const tabs: PipelineTab[] = [
@@ -143,7 +146,14 @@ export function VacancyWorkspace({ tab, hidden, onChange, shared, onOpenApplicat
       label: 'Исходные данные',
       status: inputReady ? 'Succeeded' : 'Pending',
       statusLabel: inputReady ? 'Заполнено' : 'Не заполнено',
-      hint: 'Вакансия, CV, достижения и инструкции',
+      hint: 'Вакансия, CV и инструкции',
+    },
+    {
+      id: ACHIEVEMENTS_TAB,
+      label: 'Достижения по работе',
+      status: achievementJobs > 0 ? 'Succeeded' : 'Pending',
+      statusLabel: achievementJobs > 0 ? 'Заполнено' : 'Не заполнено',
+      hint: achievementJobs > 0 ? `Мест работы: ${achievementJobs}` : 'Необязательно',
     },
     ...steps.map(step => ({
       id: step.name,
@@ -204,7 +214,6 @@ export function VacancyWorkspace({ tab, hidden, onChange, shared, onOpenApplicat
         />
         <VacancyInput value={vacancyText} onChange={value => onChange({ vacancyText: value })} />
         <BaseCvInput text={baseCv} />
-        <AchievementsInput text={achievements} />
         <ExtraPromptInput value={extraPrompt} onChange={value => onChange({ extraPrompt: value })} />
         <label className="checkbox">
           <input type="checkbox" checked={review} onChange={e => shared.onReviewChange(e.target.checked)} />
@@ -212,6 +221,15 @@ export function VacancyWorkspace({ tab, hidden, onChange, shared, onOpenApplicat
         </label>
         {errorTab === INPUT_TAB && <ErrorPanel jobError={jobError} />}
       </div>
+    </>
+  )
+
+  const renderAchievements = () => (
+    <>
+      <div className="panel-header">
+        <h2>Достижения по работе</h2>
+      </div>
+      <AchievementsEditor text={achievements} />
     </>
   )
 
@@ -304,7 +322,13 @@ export function VacancyWorkspace({ tab, hidden, onChange, shared, onOpenApplicat
           tabIndex={0}
         >
           <ErrorPanel apiError={apiError} />
-          {selected === COMMENT_TAB ? renderComment() : selectedStep ? renderStep(selectedStep) : renderInput()}
+          {selected === COMMENT_TAB
+            ? renderComment()
+            : selected === ACHIEVEMENTS_TAB
+              ? renderAchievements()
+              : selectedStep
+                ? renderStep(selectedStep)
+                : renderInput()}
         </section>
       </main>
       {/* Provider, agent, model and the start, cancel and reset buttons stay in reach on every tab. */}

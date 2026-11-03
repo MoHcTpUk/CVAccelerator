@@ -77,10 +77,9 @@ public static class JobsEndpoints
         // Without a vacancy text the base CV is used as is: the "adapt" step does not call the LLM.
         var vacancyText = string.IsNullOrWhiteSpace(body.VacancyText) ? "" : body.VacancyText;
         // A left out field falls back to the saved achievements (the UI always sends its field, an empty one too). The
-        // text is taken once, so a refinement gets the same one.
-        var achievements = (body.Achievements
-            ?? await userTexts.GetAsync(UserTextKeys.Achievements, ct).ConfigureAwait(false)
-            ?? "").Trim();
+        // jobs are joined into one text once, so a refinement gets the same one.
+        var achievements = AchievementsText.ToPromptText(body.Achievements
+            ?? await userTexts.GetAsync(UserTextKeys.Achievements, ct).ConfigureAwait(false));
         var request = new AdaptationRequest(
             vacancyText, baseCv, providerId, agentId, modelId, review, companyName, vacancyUrl, achievements,
             extraPrompt);

@@ -3,6 +3,9 @@ import type { JobDto, JobStatus, JobStepDto, StepStatus } from '../api/types'
 /** The first tab: vacancy, base CV, agent — everything the pipeline starts from. */
 export const INPUT_TAB = 'input'
 
+/** The second tab: the user's achievements, one tab per job, shared by all vacancies. */
+export const ACHIEVEMENTS_TAB = 'achievements'
+
 /** The last tab: the user's comment, saved in the history with «Отправлено». */
 export const COMMENT_TAB = 'comment'
 
