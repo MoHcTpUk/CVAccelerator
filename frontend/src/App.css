@@ -1301,10 +1301,80 @@ input[aria-invalid='true'] {
   gap: 12px;
 }
 
-.prompt-editor + .prompt-editor {
-  margin-top: 24px;
-  padding-top: 20px;
-  border-top: 1px solid var(--border);
+/* Prompts as vertical tabs: the list on the left, the selected prompt's editor on the right. */
+.prompts-layout {
+  display: grid;
+  grid-template-columns: 240px minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+
+.prompt-tabs {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.prompt-tab {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  font: inherit;
+  text-align: left;
+  color: var(--text);
+  background: transparent;
+  border: 1px solid transparent;
+  border-left: 3px solid transparent;
+  border-radius: 6px;
+  padding: 8px 10px;
+  cursor: pointer;
+}
+
+.prompt-tab:hover {
+  background: var(--bg);
+}
+
+.prompt-tab[aria-selected='true'] {
+  background: var(--bg);
+  border-color: var(--border);
+  border-left-color: var(--accent);
+}
+
+.prompt-tab:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.prompt-tab-label {
+  font-weight: 600;
+}
+
+.prompt-tab-state {
+  font-size: 0.8em;
+}
+
+.prompt-tabpanel {
+  min-width: 0;
+}
+
+@media (max-width: 799px) {
+  .prompts-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .prompt-tabs {
+    position: static;
+    flex-direction: row;
+    overflow-x: auto;
+  }
+
+  .prompt-tab {
+    width: auto;
+    flex: 0 0 auto;
+  }
 }
 
 .prompt-editor-header {

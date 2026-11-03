@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { type KeyboardEvent, useState } from 'react'
 import { asApiError } from '../api/client'
 import type { PromptDto } from '../api/types'
 import { usePrompts, useResetPrompt, useSavePrompt } from '../hooks/usePrompts'
@@ -18,9 +18,65 @@ export function PromptsEditor() {
       {prompts.isLoading ? (
         <div className="hint">Загрузка…</div>
       ) : (
-        prompts.data?.map(p => <PromptEditor key={p.id} prompt={p} />)
+        prompts.data && prompts.data.length > 0 && <PromptTabs prompts={prompts.data} />
       )}
     </section>
+  )
+}
+
+/** Vertical tabs on the left, one per prompt; all editors stay mounted so unsaved drafts survive a tab switch. */
+function PromptTabs({ prompts }: { prompts: PromptDto[] }) {
+  const [selectedId, setSelectedId] = useState(prompts[0].id)
+  const selected = prompts.some(p => p.id === selectedId) ? selectedId : prompts[0].id
+
+  const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    const index = prompts.findIndex(p => p.id === selected)
+    let next: number | null = null
+    if (e.key === 'ArrowDown') next = (index + 1) % prompts.length
+    else if (e.key === 'ArrowUp') next = (index - 1 + prompts.length) % prompts.length
+    else if (e.key === 'Home') next = 0
+    else if (e.key === 'End') next = prompts.length - 1
+    if (next === null) return
+    e.preventDefault()
+    setSelectedId(prompts[next].id)
+    document.getElementById(`prompt-tab-${prompts[next].id}`)?.focus()
+  }
+
+  return (
+    <div className="prompts-layout">
+      <div className="prompt-tabs" role="tablist" aria-orientation="vertical" aria-label="Промпты" onKeyDown={onKeyDown}>
+        {prompts.map(p => (
+          <button
+            key={p.id}
+            id={`prompt-tab-${p.id}`}
+            type="button"
+            role="tab"
+            className="prompt-tab"
+            aria-selected={p.id === selected}
+            aria-controls={`prompt-tabpanel-${p.id}`}
+            tabIndex={p.id === selected ? 0 : -1}
+            onClick={() => setSelectedId(p.id)}
+          >
+            <span className="prompt-tab-label">{p.title}</span>
+            <span className={`prompt-tab-state ${p.isCustomized ? 'prompt-custom' : 'prompt-default'}`}>
+              {p.isCustomized ? 'Изменён' : 'По умолчанию'}
+            </span>
+          </button>
+        ))}
+      </div>
+      {prompts.map(p => (
+        <div
+          key={p.id}
+          id={`prompt-tabpanel-${p.id}`}
+          role="tabpanel"
+          className="prompt-tabpanel"
+          aria-labelledby={`prompt-tab-${p.id}`}
+          hidden={p.id !== selected}
+        >
+          <PromptEditor prompt={p} />
+        </div>
+      ))}
+    </div>
   )
 }
 
