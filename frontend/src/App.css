@@ -212,6 +212,7 @@ h3 {
   display: flex;
   flex-direction: column;
   gap: 12px;
+  min-height: 0;
 }
 
 .pipeline-summary {
@@ -222,10 +223,15 @@ h3 {
   min-height: 1.6em;
 }
 
+/* The steps scroll by themselves when they do not fit above the footer; the summary stays on top. Padding keeps the
+   focus outline of a tab inside the scroll box. */
 .pipeline-tabs {
   display: flex;
   flex-direction: column;
   gap: 4px;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 2px;
 }
 
 .pipeline-tab {
@@ -418,6 +424,10 @@ h3 {
 
   .pipeline-nav {
     position: static;
+  }
+
+  .pipeline-tabs {
+    overflow-y: visible;
   }
 
   .step-panel {
@@ -763,6 +773,23 @@ input[aria-invalid='true'] {
   display: flex;
   flex-direction: column;
   gap: 10px;
+}
+
+/* Base CV and extra instructions tabs: the text field fills the rest of the panel; a short window scrolls the panel
+   instead. */
+.step-panel > .fill-form {
+  flex: 1;
+  min-height: 0;
+}
+
+.fill-form .field {
+  flex: 1;
+}
+
+.fill-form textarea {
+  flex: 1;
+  min-height: 240px;
+  resize: none;
 }
 
 /* Review step: the diff fills the remaining height and scrolls by itself, so the toolbar and the actions stay visible.

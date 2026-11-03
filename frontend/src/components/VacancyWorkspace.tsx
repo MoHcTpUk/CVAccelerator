@@ -12,7 +12,7 @@ import { useNow } from '../hooks/useNow'
 import { usePdfBlob } from '../hooks/usePdfBlob'
 import { validateCv } from '../lib/cvValidation'
 import { formatDuration } from '../lib/format'
-import { ACHIEVEMENTS_TAB, COMMENT_TAB, focusStep, INPUT_TAB, jobLabels, panelId, plannedSteps, tabId } from '../lib/pipeline'
+import { ACHIEVEMENTS_TAB, BASE_CV_TAB, COMMENT_TAB, EXTRA_PROMPT_TAB, focusStep, INPUT_TAB, jobLabels, panelId, plannedSteps, tabId } from '../lib/pipeline'
 import { primeSounds } from '../lib/sounds'
 import { stepLabel } from '../lib/stepLabels'
 import { vacancyPanelId, vacancyTabId, type VacancyChanges, type VacancyTab } from '../lib/vacancyTabs'
@@ -133,20 +133,36 @@ export function VacancyWorkspace({ tab, hidden, onChange, shared, onOpenApplicat
       createJob.data?.jobId === current.id &&
       JSON.stringify(createJob.variables) === JSON.stringify(buildRequest()),
   }
+  const cvReady = cv.status === 'valid'
   // The vacancy is optional: without it the base CV is exported as is.
-  const inputReady = cv.status === 'valid' && llm.complete
+  const inputReady = llm.complete
   const applicationId = current?.applicationId ?? null
   const hasComment = comment.trim() !== ''
+  const hasExtraPrompt = extraPrompt.trim() !== ''
   const achievementJobs = filledAchievements(parseAchievements(achievements.value)).length
 
   const steps = current?.steps ?? plannedSteps(review)
   const tabs: PipelineTab[] = [
     {
+      id: BASE_CV_TAB,
+      label: 'Базовое CV',
+      status: cvReady ? 'Succeeded' : 'Pending',
+      statusLabel: cvReady ? 'Заполнено' : 'Не заполнено',
+      hint: 'JSON Resume',
+    },
+    {
       id: INPUT_TAB,
       label: 'Исходные данные',
       status: inputReady ? 'Succeeded' : 'Pending',
       statusLabel: inputReady ? 'Заполнено' : 'Не заполнено',
-      hint: 'Вакансия, CV и инструкции',
+      hint: 'Вакансия и настройки',
+    },
+    {
+      id: EXTRA_PROMPT_TAB,
+      label: 'Инструкции для агента',
+      status: hasExtraPrompt ? 'Succeeded' : 'Pending',
+      statusLabel: hasExtraPrompt ? 'Заполнено' : 'Не заполнено',
+      hint: 'Необязательно',
     },
     {
       id: ACHIEVEMENTS_TAB,
@@ -213,13 +229,33 @@ export function VacancyWorkspace({ tab, hidden, onChange, shared, onOpenApplicat
           onOpenApplication={onOpenApplication}
         />
         <VacancyInput value={vacancyText} onChange={value => onChange({ vacancyText: value })} />
-        <BaseCvInput text={baseCv} />
-        <ExtraPromptInput value={extraPrompt} onChange={value => onChange({ extraPrompt: value })} />
         <label className="checkbox">
           <input type="checkbox" checked={review} onChange={e => shared.onReviewChange(e.target.checked)} />
           Проверить изменения перед генерацией PDF
         </label>
         {errorTab === INPUT_TAB && <ErrorPanel jobError={jobError} />}
+      </div>
+    </>
+  )
+
+  const renderBaseCv = () => (
+    <>
+      <div className="panel-header">
+        <h2>Базовое CV</h2>
+      </div>
+      <div className="form fill-form">
+        <BaseCvInput text={baseCv} />
+      </div>
+    </>
+  )
+
+  const renderExtraPrompt = () => (
+    <>
+      <div className="panel-header">
+        <h2>Дополнительные инструкции для агента</h2>
+      </div>
+      <div className="form fill-form">
+        <ExtraPromptInput value={extraPrompt} onChange={value => onChange({ extraPrompt: value })} />
       </div>
     </>
   )
@@ -324,11 +360,15 @@ export function VacancyWorkspace({ tab, hidden, onChange, shared, onOpenApplicat
           <ErrorPanel apiError={apiError} />
           {selected === COMMENT_TAB
             ? renderComment()
-            : selected === ACHIEVEMENTS_TAB
-              ? renderAchievements()
-              : selectedStep
-                ? renderStep(selectedStep)
-                : renderInput()}
+            : selected === BASE_CV_TAB
+              ? renderBaseCv()
+              : selected === EXTRA_PROMPT_TAB
+                ? renderExtraPrompt()
+                : selected === ACHIEVEMENTS_TAB
+                  ? renderAchievements()
+                  : selectedStep
+                    ? renderStep(selectedStep)
+                    : renderInput()}
         </section>
       </main>
       {/* Provider, agent, model and the start, cancel and reset buttons stay in reach on every tab. */}

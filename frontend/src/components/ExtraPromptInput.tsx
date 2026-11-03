@@ -1,5 +1,3 @@
-import { useId } from 'react'
-
 /** Matches JobsEndpoints.MaxExtraPromptLength on the server. */
 export const MAX_EXTRA_PROMPT_LENGTH = 4000
 
@@ -10,12 +8,11 @@ interface Props {
 
 /** The user's instructions for this vacancy: appended to the main adaptation prompt. */
 export function ExtraPromptInput({ value, onChange }: Props) {
-  const id = useId()
   return (
     <div className="field">
-      <label htmlFor={id}>Дополнительные инструкции для агента</label>
+      {/* The tab heading names the field. */}
       <textarea
-        id={id}
+        aria-label="Дополнительные инструкции для агента"
         rows={5}
         value={value}
         maxLength={MAX_EXTRA_PROMPT_LENGTH}
