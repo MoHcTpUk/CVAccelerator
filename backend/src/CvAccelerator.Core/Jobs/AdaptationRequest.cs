@@ -11,6 +11,9 @@ namespace CvAccelerator.Core.Jobs;
 /// The user's notes on their achievements and completed tasks, free text; the agent's source material for work
 /// highlights. Empty when not given.
 /// </param>
+/// <param name="ExtraPrompt">
+/// The user's additional instructions for this vacancy, appended to the adaptation prompt. Empty when not given.
+/// </param>
 public sealed record AdaptationRequest(
     string VacancyText,
     CvDocument BaseCv,
@@ -20,4 +23,5 @@ public sealed record AdaptationRequest(
     bool ReviewRequired = false,
     string? CompanyName = null,
     string? VacancyUrl = null,
-    string Achievements = "");
+    string Achievements = "",
+    string ExtraPrompt = "");

@@ -7,6 +7,8 @@ export interface VacancyTab {
   companyName: string
   vacancyUrl: string
   comment: string
+  /** Appended to the adaptation prompt; missing in tabs saved before the field existed. */
+  extraPrompt?: string
 }
 
 export type VacancyChanges = Partial<Omit<VacancyTab, 'id'>>
@@ -18,6 +20,7 @@ export const emptyVacancy = (id: number): VacancyTab => ({
   companyName: '',
   vacancyUrl: '',
   comment: '',
+  extraPrompt: '',
 })
 
 export const vacancyLabel = (tab: VacancyTab) => tab.companyName.trim() || `Вакансия ${tab.id}`

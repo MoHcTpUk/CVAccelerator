@@ -14,6 +14,8 @@ export interface CreateJobRequest {
   companyName?: string; vacancyUrl?: string;
   /** The agent's source material for work highlights; left out — the saved achievements. */
   achievements?: string;
+  /** The user's instructions for this vacancy, appended to the adaptation prompt; optional. */
+  extraPrompt?: string;
 }
 export interface CreateJobResponse { jobId: string }
 export interface JobStepDto {

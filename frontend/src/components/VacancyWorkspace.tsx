@@ -22,6 +22,7 @@ import { BaseCvInput } from './BaseCvInput'
 import { CancelButton } from './CancelButton'
 import { CommentInput } from './CommentInput'
 import { ErrorPanel } from './ErrorPanel'
+import { ExtraPromptInput } from './ExtraPromptInput'
 import { LlmSelector } from './LlmSelector'
 import { PdfPreview } from './PdfPreview'
 import { PipelineTabs, type PipelineTab } from './PipelineTabs'
@@ -63,6 +64,7 @@ interface Props {
 /** One vacancy: its pipeline tabs and step panels, and the footer that starts, cancels and resets its job. */
 export function VacancyWorkspace({ tab, hidden, onChange, shared, onOpenApplication }: Props) {
   const { jobId, vacancyText, companyName, vacancyUrl, comment } = tab
+  const extraPrompt = tab.extraPrompt ?? ''
   const { baseCv, savedBaseCv, achievements, llm, review } = shared
   const cv = validateCv(baseCv.value)
   const scope = useId()
@@ -87,6 +89,7 @@ export function VacancyWorkspace({ tab, hidden, onChange, shared, onOpenApplicat
       // Empty fields are left out: they are optional.
       ...(companyName.trim() && { companyName: companyName.trim() }),
       ...(vacancyUrl.trim() && { vacancyUrl: vacancyUrl.trim() }),
+      ...(extraPrompt.trim() && { extraPrompt: extraPrompt.trim() }),
       // Always sent, an empty one too: the field may be ahead of the saved text the server would use instead.
       achievements: achievements.value.trim(),
     }
@@ -140,7 +143,7 @@ export function VacancyWorkspace({ tab, hidden, onChange, shared, onOpenApplicat
       label: 'Исходные данные',
       status: inputReady ? 'Succeeded' : 'Pending',
       statusLabel: inputReady ? 'Заполнено' : 'Не заполнено',
-      hint: 'Вакансия, CV и достижения',
+      hint: 'Вакансия, CV, достижения и инструкции',
     },
     ...steps.map(step => ({
       id: step.name,
@@ -177,7 +180,7 @@ export function VacancyWorkspace({ tab, hidden, onChange, shared, onOpenApplicat
 
   // Starts over for a new vacancy: the base CV goes back to the saved one, agent, model and review stay.
   const reset = () => {
-    onChange({ vacancyText: '', companyName: '', vacancyUrl: '', comment: '', jobId: null })
+    onChange({ vacancyText: '', companyName: '', vacancyUrl: '', comment: '', extraPrompt: '', jobId: null })
     baseCv.discard()
     createJob.reset()
     cancelJob.reset()
@@ -202,6 +205,7 @@ export function VacancyWorkspace({ tab, hidden, onChange, shared, onOpenApplicat
         <VacancyInput value={vacancyText} onChange={value => onChange({ vacancyText: value })} />
         <BaseCvInput text={baseCv} />
         <AchievementsInput text={achievements} />
+        <ExtraPromptInput value={extraPrompt} onChange={value => onChange({ extraPrompt: value })} />
         <label className="checkbox">
           <input type="checkbox" checked={review} onChange={e => shared.onReviewChange(e.target.checked)} />
           Проверить изменения перед генерацией PDF
@@ -320,6 +324,7 @@ export function VacancyWorkspace({ tab, hidden, onChange, shared, onOpenApplicat
               companyName !== '' ||
               vacancyUrl !== '' ||
               comment !== '' ||
+              extraPrompt !== '' ||
               baseCv.value !== (savedBaseCv ?? '') ||
               jobId !== null ||
               !!createJob.error

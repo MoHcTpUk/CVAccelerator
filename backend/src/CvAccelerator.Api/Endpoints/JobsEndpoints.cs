@@ -25,6 +25,7 @@ public static class JobsEndpoints
     public const int MaxInstructionsLength = 4000;
     public const int MaxCompanyNameLength = 200;
     public const int MaxVacancyUrlLength = 1000;
+    public const int MaxExtraPromptLength = 4000;
 
     public static string JobPath(JobId id) => $"/api/jobs/{id}";
 
@@ -67,6 +68,9 @@ public static class JobsEndpoints
         var baseCv = ParseCv(body.BaseCv, "baseCv");
         var companyName = ParseCompanyName(body.CompanyName);
         var vacancyUrl = ParseVacancyUrl(body.VacancyUrl);
+        var extraPrompt = (body.ExtraPrompt ?? "").Trim();
+        if (extraPrompt.Length > MaxExtraPromptLength)
+            throw new BadRequestException($"extraPrompt: не длиннее {MaxExtraPromptLength} символов");
 
         var id = JobId.New();
         var review = body.Review ?? false;
@@ -78,7 +82,8 @@ public static class JobsEndpoints
             ?? await userTexts.GetAsync(UserTextKeys.Achievements, ct).ConfigureAwait(false)
             ?? "").Trim();
         var request = new AdaptationRequest(
-            vacancyText, baseCv, providerId, agentId, modelId, review, companyName, vacancyUrl, achievements);
+            vacancyText, baseCv, providerId, agentId, modelId, review, companyName, vacancyUrl, achievements,
+            extraPrompt);
         // Without a review the "review" step passes instantly: it is not shown.
         var stepNames = review
             ? pipeline.StepNames
