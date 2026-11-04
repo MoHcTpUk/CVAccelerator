@@ -64,7 +64,10 @@ public sealed partial class OrcaCli(IProcessRunner processRunner, IOptions<OrcaO
     {
         var response = await InvokeAsync(
             ["orchestration", "run-create"], ["--objective", objective, "--from", coordinator], ct).ConfigureAwait(false);
-        return response.Result.GetString("run", "id") ?? throw MissingField(response, "result.run.id");
+        // Older Orca builds answer { run: { id } }, newer ones flatten it to { runId }.
+        return response.Result.GetString("run", "id")
+            ?? response.Result.GetString("runId")
+            ?? throw MissingField(response, "result.run.id / result.runId");
     }
 
     /// <summary>
