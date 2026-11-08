@@ -12,6 +12,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\CvAccelerator.Scoring\CvAccelerator.Scoring.csproj" />
+    <ProjectReference Include="..\..\src\CvAccelerator.Adaptation\CvAccelerator.Adaptation.csproj" />
   </ItemGroup>
 
   <ItemGroup>

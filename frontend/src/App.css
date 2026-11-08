@@ -712,6 +712,7 @@ input[aria-invalid='true'] {
   margin: 0;
   font-size: 1.25em;
   font-weight: 600;
+  cursor: pointer;
 }
 
 .ats-score-table {

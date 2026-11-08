@@ -1,13 +1,19 @@
 using CvAccelerator.Core.Jobs;
 using CvAccelerator.Core.Pipeline;
+using CvAccelerator.Core.Scoring;
+using Microsoft.Extensions.Logging;
 
 namespace CvAccelerator.Adaptation;
 
 /// <summary>
-/// Checkpoint after adaptation: when the request asks for a review, the pipeline pauses here until the user approves
-/// (and possibly edits) the adapted CV; the approved CV replaces the "adapted-cv" artifact on resume.
+/// Checkpoint after adaptation: scores the adapted CV and, when the request asks for a review, pauses the pipeline
+/// until the user approves (and possibly edits) it; the approved CV replaces the "adapted-cv" artifact on resume.
+/// The score is optional: only cancellation stops the job, any other error leaves it without a score.
 /// </summary>
-public sealed class ReviewStep : IPipelineCheckpoint
+public sealed partial class ReviewStep(
+    JobKeywordExtractor keywordExtractor,
+    ICvScorer scorer,
+    ILogger<ReviewStep> logger) : IPipelineCheckpoint
 {
     public const string StepName = "review";
 
@@ -17,15 +23,41 @@ public sealed class ReviewStep : IPipelineCheckpoint
 
     public IReadOnlyCollection<ArtifactKey> Reads { get; } = [ArtifactKeys.AdaptedCv];
 
-    public IReadOnlyCollection<ArtifactKey> Writes { get; } = [ArtifactKeys.AdaptedCv];
+    public IReadOnlyCollection<ArtifactKey> Writes { get; } = [ArtifactKeys.JobKeywords, ArtifactKeys.AtsScore, ArtifactKeys.AdaptedCv];
 
-    public Task ExecuteAsync(PipelineContext context, CancellationToken cancellationToken)
+    public async Task ExecuteAsync(PipelineContext context, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(context);
 
+        var keywords = await GetKeywordsAsync(context, cancellationToken).ConfigureAwait(false);
+        if (scorer.TryScore(context.Request.BaseCv, context.Artifacts.Get(ArtifactKeys.AdaptedCv), keywords) is { } score)
+            context.Artifacts.Set(ArtifactKeys.AtsScore, score);
+
         if (context.Request.ReviewRequired)
             context.RequestPause(AwaitingMessage);
-
-        return Task.CompletedTask;
     }
+
+    /// <summary>The terms the CV was adapted to; extracted here only if the "adapt" step has none to pass on.</summary>
+    private async Task<JobKeywords?> GetKeywordsAsync(PipelineContext context, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(context.Request.VacancyText))
+            return null;
+        if (context.Artifacts.TryGet(ArtifactKeys.JobKeywords, out var extracted))
+            return extracted;
+
+        try
+        {
+            var keywords = await keywordExtractor.ExtractAsync(context, StepName, ct).ConfigureAwait(false);
+            context.Artifacts.Set(ArtifactKeys.JobKeywords, keywords);
+            return keywords;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
+        {
+            LogKeywordsNotExtracted(ex);
+            return null;
+        }
+    }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Vacancy keywords not extracted; the job goes on without an ATS score")]
+    private partial void LogKeywordsNotExtracted(Exception exception);
 }

@@ -75,10 +75,10 @@ public sealed record JobSnapshot
     /// <summary>Set once the result is recorded in the application history (<see cref="Applications.IApplicationStore"/>).</summary>
     public long? ApplicationId { get; init; }
 
-    /// <summary>Match of the final CV with the vacancy; <c>null</c> until calculated, or when it could not be.</summary>
+    /// <summary>Match of the CV on review (then the approved one) with the vacancy; <c>null</c> until calculated, or when it could not be.</summary>
     public AtsScoreResult? AtsScore { get; init; }
 
-    /// <summary>Vacancy terms the CV was adapted to, kept across the review pause so the score uses the same ones.</summary>
+    /// <summary>Vacancy terms the CV was adapted to, kept across the review pause so every rescoring uses the same ones.</summary>
     public JobKeywords? JobKeywords { get; init; }
 
     public static JobSnapshot CreateQueued(
@@ -133,7 +133,6 @@ public sealed record JobSnapshot
             CurrentStep = reviewStep,
             PausedAtStep = reviewStep,
             ReviewRequestedAt = now,
-            AtsScore = null,
             Steps = [.. Steps.Select((s, i) => i == reviewIndex
                 ? s with { Status = JobStepStatus.Running, FinishedAt = null, Message = reviewMessage }
                 : i > reviewIndex

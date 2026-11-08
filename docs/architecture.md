@@ -99,7 +99,7 @@ public sealed class PipelineContext
   произведён предыдущим шагом, `RequiredArtifacts` произведены; иначе `PipelineConfigurationException` и приложение
   не стартует.
   ```json
-  "Pipeline": { "Steps": [ "adapt", "review", "ats-score", "render-latex", "export-pdf" ], "RequiredArtifacts": [ "pdf" ] }
+  "Pipeline": { "Steps": [ "adapt", "review", "render-latex", "export-pdf" ], "RequiredArtifacts": [ "pdf" ] }
   ```
 - Шаг `copy-base-cv` (без LLM) кладёт базовое CV как `adapted-cv` — офлайн-режим:
   `Pipeline__Steps__0=copy-base-cv` (элементы массива переопределяются по индексу).
@@ -111,8 +111,9 @@ public sealed class PipelineContext
   runner останавливается после него (`PipelineResult.Paused(step)`, шаг остаётся `Running` с этим сообщением).
   Возобновление — `PipelineContext.ResumeAfterStep`: шаги до контрольной точки включительно пропускаются, её `Writes`
   засеяны заранее. Поэтому `Validate()` после контрольной точки считает доступными только её `Writes`.
-  Единственная контрольная точка — `ReviewStep` (`review`, Reads/Writes `adapted-cv`): ставит паузу, если в запросе
-  `review: true` (`AdaptationRequest.ReviewRequired`), иначе проходит мгновенно и в `steps` задачи не показывается.
+  Единственная контрольная точка — `ReviewStep` (`review`, Reads `adapted-cv`, Writes `job-keywords`, `ats-score`,
+  `adapted-cv`): считает ATS score, ставит паузу, если в запросе `review: true` (`AdaptationRequest.ReviewRequired`),
+  иначе идёт дальше и в `steps` задачи не показывается.
   `JobProcessor` при паузе сохраняет предложенное CV (`IJobStore.SaveProposedCvAsync`), статус `AwaitingReview`,
   `PausedAtStep`, `ReviewRequestedAt`; рабочая папка удаляется. `POST /approve` сохраняет подтверждённое CV и снова
   ставит задачу в очередь; `JobProcessor` видит `PausedAtStep`, кладёт подтверждённое CV в `adapted-cv` и запускает
@@ -128,15 +129,16 @@ public sealed class PipelineContext
   `IJobCanceller` (`RunningJobs`) отменяет токен задачи; пайплайн прерывается, процессор помечает задачу `Cancelled`.
   Выполнявшийся шаг становится `Failed` с сообщением «Выполнение отменено».
 - Будущие шаги добавляются без правки существующих: `cover-letter`, `translate`, `export-docx` и т.д.
-- **ATS score** (`AtsScoreStep`, `ats-score`, Reads `adapted-cv`, Writes `ats-score`, проект `CvAccelerator.Scoring`).
-  Стоит после `review`, поэтому оценивается итоговое CV с правками пользователя. `JobKeywordExtractor` (промпт
-  `extract-job-keywords`) извлекает из вакансии `role`, `required_skills`, `preferred_skills`, `keywords` в начале шага
-  `adapt`: `PromptBuilder` подставляет их секцией в промпт адаптации (после текста шаблона, перед дополнительными
-  инструкциями), а артефакт `job-keywords` (на время паузы — `JobSnapshot.JobKeywords`) передаёт те же слова в
-  `ats-score`. Ошибка извлечения не останавливает адаптацию, и тогда `ats-score` извлекает слова сам. Затем
-  детерминированный `ResumeMatcherScorer` считает score базового и итогового CV на одних и тех же словах. Шаг
-  необязательный: любая ошибка, кроме отмены задачи, оставляет `atsScore = null` с сообщением «Score не рассчитан: …», PDF
-  собирается дальше. Результат: `JobDto.atsScore`, колонки `ats_score`, `ats_score_base`, `ats_details` таблицы `applications`.
+- **ATS score** (`ICvScorer`, реализация `AtsCvScorer` в проекте `CvAccelerator.Scoring`). Отдельного шага нет: score
+  считается в проверке правок. `JobKeywordExtractor` (промпт `extract-job-keywords`) извлекает из вакансии `role`,
+  `required_skills`, `preferred_skills`, `keywords` в начале шага `adapt`: `PromptBuilder` подставляет их секцией в
+  промпт адаптации (после текста шаблона, перед дополнительными инструкциями), а артефакт `job-keywords` передаёт те же
+  слова в `review`. Ошибка извлечения не останавливает адаптацию, и тогда `review` извлекает слова сам. Детерминированный
+  `ResumeMatcherScorer` считает score базового и текущего CV на одних и тех же словах: в `review` перед паузой (и без
+  паузы, если проверка выключена), затем в `JobProcessor` после доработки агентом и при подтверждении — на словах из
+  `JobSnapshot.JobKeywords`, без обращения к LLM. Score необязателен: любая ошибка, кроме отмены задачи, оставляет
+  `atsScore = null` (причина — в логе), PDF собирается дальше. Результат: `JobDto.atsScore`, колонки `ats_score`,
+  `ats_score_base`, `ats_details` таблицы `applications`.
   - Формула — порт Resume Matcher v1.4.0 (Apache-2.0, `services/ats.py` и функции ключевых слов из `services/refiner.py`):
     ключевые слова 40%, навыки 20%, название должности 15%, полнота разделов 15%, единый формат дат 10%; неоцениваемый
     компонент отдаёт вес остальным. Совместимость закреплена эталонами `backend/tests/CvAccelerator.Scoring.Tests/Golden`

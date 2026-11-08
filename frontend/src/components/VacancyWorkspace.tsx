@@ -143,6 +143,8 @@ export function VacancyWorkspace({ tab, hidden, onChange, shared, onOpenApplicat
   const achievementJobs = filledAchievements(parseAchievements(achievements.value)).length
 
   const steps = current?.steps ?? plannedSteps(review)
+  // The score belongs to the review; a job without one shows it next to the result.
+  const scoreStep = steps.some(s => s.name === 'review') ? 'review' : 'export-pdf'
   const tabs: PipelineTab[] = [
     {
       id: BASE_CV_TAB,
@@ -298,6 +300,10 @@ export function VacancyWorkspace({ tab, hidden, onChange, shared, onOpenApplicat
           {step.status === 'Pending' && current.status !== 'Failed' && current.status !== 'Cancelled' && (
             <div className="placeholder">Шаг начнётся после завершения предыдущих.</div>
           )}
+          {step.name === scoreStep && current.atsScore && <AtsScorePanel score={current.atsScore} />}
+          {step.name === scoreStep && !current.atsScore && (current.status === 'AwaitingReview' || current.status === 'Succeeded') && (
+            <p className="hint">ATS score не рассчитан: вакансия не указана или оценить CV не удалось.</p>
+          )}
           {/* Open while the job awaits the review and after success, until the CV is marked as sent. */}
           {step.name === 'review' && current.reviewUrl && (
             <Suspense fallback={<div className="hint">Загрузка редактора…</div>}>
@@ -307,7 +313,6 @@ export function VacancyWorkspace({ tab, hidden, onChange, shared, onOpenApplicat
           {step.name === 'review' && current.status === 'Succeeded' && !current.reviewUrl && (
             <p className="hint">CV отмечено как отправленное: изменить и пересобрать PDF уже нельзя.</p>
           )}
-          {step.name === 'ats-score' && current.atsScore && <AtsScorePanel score={current.atsScore} />}
           {errorTab === step.name && <ErrorPanel jobError={jobError} />}
           {step.name === 'export-pdf' && current.status === 'Succeeded' && (
             <section className="preview-panel" aria-label="Результат PDF">

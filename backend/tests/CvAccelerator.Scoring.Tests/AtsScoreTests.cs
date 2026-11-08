@@ -10,7 +10,6 @@ using CvAccelerator.Core.Rendering;
 using CvAccelerator.Core.Scoring;
 using CvAccelerator.Core.UserTexts;
 using Microsoft.Extensions.Logging.Abstractions;
-using Microsoft.Extensions.Options;
 using Xunit;
 
 namespace CvAccelerator.Scoring.Tests;
@@ -114,24 +113,11 @@ public sealed class AtsScoreTests
             Step(new FakeLlm(new OperationCanceledException(cts.Token))).ExecuteAsync(Context(BaseCv(), FinalCv()), cts.Token));
     }
 
-    [Fact]
-    public void Runner_accepts_step_after_the_review_checkpoint()
-    {
-        IPipelineStep[] steps =
-        [
-            new Stub("adapt", [], [ArtifactKeys.AdaptedCv]),
-            new StubCheckpoint("review", [ArtifactKeys.AdaptedCv], [ArtifactKeys.AdaptedCv]),
-            Step(new FakeLlm(KeywordsJson)),
-            new Stub("render-latex", [ArtifactKeys.AdaptedCv], [ArtifactKeys.Latex]),
-            new Stub("export-pdf", [ArtifactKeys.AdaptedCv, ArtifactKeys.Latex], [ArtifactKeys.Pdf]),
-        ];
-        var options = new PipelineOptions { Steps = [.. steps.Select(s => s.Name)], RequiredArtifacts = ["pdf"] };
-
-        new PipelineRunner(steps, Options.Create(options), NullLogger<PipelineRunner>.Instance).Validate();
-    }
-
-    private static AtsScoreStep Step(ILlmClient llm) =>
-        new(new JobKeywordExtractor(new PromptBuilder(new PromptLibrary(new EmptyTexts())), llm), NullLogger<AtsScoreStep>.Instance);
+    private static ReviewStep Step(ILlmClient llm) =>
+        new(
+            new JobKeywordExtractor(new PromptBuilder(new PromptLibrary(new EmptyTexts())), llm),
+            new AtsCvScorer(NullLogger<AtsCvScorer>.Instance),
+            NullLogger<ReviewStep>.Instance);
 
     private static CvDocument BaseCv() => new() { Basics = new CvBasics { Summary = "Developer" } };
 
@@ -203,18 +189,4 @@ public sealed class AtsScoreTests
 
         public Task<bool> DeleteAsync(string key, CancellationToken ct = default) => Task.FromResult(false);
     }
-
-    private class Stub(string name, ArtifactKey[] reads, ArtifactKey[] writes) : IPipelineStep
-    {
-        public string Name => name;
-
-        public IReadOnlyCollection<ArtifactKey> Reads => reads;
-
-        public IReadOnlyCollection<ArtifactKey> Writes => writes;
-
-        public Task ExecuteAsync(PipelineContext context, CancellationToken cancellationToken) => Task.CompletedTask;
-    }
-
-    private sealed class StubCheckpoint(string name, ArtifactKey[] reads, ArtifactKey[] writes)
-        : Stub(name, reads, writes), IPipelineCheckpoint;
 }

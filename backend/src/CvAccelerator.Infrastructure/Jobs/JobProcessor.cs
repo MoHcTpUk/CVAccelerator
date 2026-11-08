@@ -2,6 +2,7 @@ using System.Text;
 using CvAccelerator.Core.Cv;
 using CvAccelerator.Core.Jobs;
 using CvAccelerator.Core.Pipeline;
+using CvAccelerator.Core.Scoring;
 using CvAccelerator.Core.Workspaces;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -13,7 +14,8 @@ namespace CvAccelerator.Infrastructure.Jobs;
 /// Runs queued jobs through the pipeline, at most <see cref="JobsOptions.MaxConcurrency"/> at a time.
 /// No retries: a failed job stays <see cref="JobStatus.Failed"/>. Never lets an exception stop the host.
 /// A job paused for review is enqueued again after approval and resumes after the paused step. If the approval came
-/// with «Описание правок», the approved CV is refined by an agent first and the job pauses for review again.
+/// with «Описание правок», the approved CV is refined by an agent first and the job pauses for review again. Either
+/// way the CV changed, so it is scored again on the vacancy keywords saved at the pause.
 /// A job cancelled by the user (<see cref="RunningJobs"/>) ends <see cref="JobStatus.Cancelled"/>; one cancelled while
 /// queued is skipped.
 /// </summary>
@@ -23,6 +25,7 @@ public sealed partial class JobProcessor(
     IWorkspaceFactory workspaceFactory,
     IPipelineRunner pipelineRunner,
     ICvRefiner cvRefiner,
+    ICvScorer cvScorer,
     PdfFileNameBuilder fileNameBuilder,
     RunningJobs runningJobs,
     IOptions<JobsOptions> options,
@@ -94,7 +97,7 @@ public sealed partial class JobProcessor(
 
             if (snapshot.RefinementPrompt is { } instructions)
             {
-                await RefineAsync(id, request, approvedCv!, instructions, resumeAfter!, workspace.Directory, jobCt)
+                await RefineAsync(id, request, approvedCv!, instructions, snapshot.JobKeywords, resumeAfter!, workspace.Directory, jobCt)
                     .ConfigureAwait(false);
                 return;
             }
@@ -113,8 +116,11 @@ public sealed partial class JobProcessor(
                 context.Artifacts.Set(ArtifactKeys.AdaptedCv, approvedCv);
                 // The checkpoint is skipped on resume: its result is the approved CV.
                 await SaveStepArtifactAsync(id, resumeAfter!, [ArtifactKeys.AdaptedCv], context.Artifacts).ConfigureAwait(false);
-                if (snapshot.JobKeywords is { } keywords)
-                    context.Artifacts.Set(ArtifactKeys.JobKeywords, keywords);
+                // The user may have edited the CV: the score on review no longer describes it.
+                var atsScore = cvScorer.TryScore(request.BaseCv, approvedCv, snapshot.JobKeywords);
+                if (atsScore is not null)
+                    context.Artifacts.Set(ArtifactKeys.AtsScore, atsScore);
+                await store.UpdateAsync(id, s => s with { AtsScore = atsScore }, jobCt).ConfigureAwait(false);
             }
 
             var result = await pipelineRunner.RunAsync(context, jobCt).ConfigureAwait(false);
@@ -171,6 +177,7 @@ public sealed partial class JobProcessor(
     {
         await store.SaveProposedCvAsync(id, context.Artifacts.Get(ArtifactKeys.AdaptedCv), ct).ConfigureAwait(false);
         context.Artifacts.TryGet(ArtifactKeys.JobKeywords, out var keywords);
+        context.Artifacts.TryGet(ArtifactKeys.AtsScore, out var atsScore);
         await store.UpdateAsync(
             id,
             s => s with
@@ -179,6 +186,7 @@ public sealed partial class JobProcessor(
                 CurrentStep = step,
                 PausedAtStep = step,
                 JobKeywords = keywords,
+                AtsScore = atsScore,
                 ReviewRequestedAt = timeProvider.GetUtcNow(),
             },
             ct).ConfigureAwait(false);
@@ -195,6 +203,7 @@ public sealed partial class JobProcessor(
         AdaptationRequest request,
         CvDocument cv,
         string instructions,
+        JobKeywords? keywords,
         string step,
         DirectoryInfo workDir,
         CancellationToken ct)
@@ -206,6 +215,8 @@ public sealed partial class JobProcessor(
                 .RefineAsync(request, cv, instructions, workDir, id.ToString(), status, ct)
                 .ConfigureAwait(false);
             await store.SaveProposedCvAsync(id, refinement.Cv, ct).ConfigureAwait(false);
+            var atsScore = cvScorer.TryScore(request.BaseCv, refinement.Cv, keywords);
+            await store.UpdateAsync(id, s => s with { AtsScore = atsScore }, ct).ConfigureAwait(false);
             await SetAwaitingReviewAsync(
                 id,
                 step,

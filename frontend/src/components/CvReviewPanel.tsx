@@ -100,10 +100,6 @@ function ReviewEditor({ jobId, review, regenerate }: { jobId: string; review: Jo
           ))}
         </div>
       </div>
-      <p className="hint review-hint">
-        Красным — что было в базовом CV, зелёным — что предложил агент. Правьте JSON прямо в редакторе;
-        {mode === 'unified' ? ' кнопки у фрагмента принимают или откатывают изменение.' : ' стрелка у фрагмента возвращает исходный текст.'}
-      </p>
       <CvDiffEditor
         key={`${mode}-${generation}`}
         original={review.baseCv}
@@ -137,17 +133,13 @@ function ReviewEditor({ jobId, review, regenerate }: { jobId: string; review: Jo
           placeholder="Например: сделать summary короче, убрать пункт про Kafka, добавить Terraform в навыки"
           onChange={e => updateInstructions(e.target.value)}
         />
-        <div className="hint">
-          {refining
-            ? 'Агент доработает отредактированное CV по этому описанию и вернёт его на проверку.'
-            : 'Пусто — CV подтверждается как есть и собирается PDF без доработки агентом.'}
-        </div>
+        {refining && <div className="hint">Агент доработает отредактированное CV по этому описанию и вернёт его на проверку.</div>}
       </div>
       <div className="review-actions">
         <button type="button" className="button secondary" disabled={!edited || busy} onClick={reset}>
           Сбросить правки
         </button>
-        {edited && <span className="hint">Есть ручные правки</span>}
+        {edited && <span className="hint">Есть ручные правки — ATS score пересчитается при подтверждении</span>}
         <button
           type="button"
           className="button primary"
