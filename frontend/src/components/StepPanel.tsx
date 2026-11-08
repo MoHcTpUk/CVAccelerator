@@ -10,6 +10,8 @@ interface Props {
   now: number
   /** The «Описание правок» an agent works on now; shown instead of the report of the review step. */
   refinementPrompt?: string | null
+  /** Shown at the right end of the header. */
+  headerAside?: ReactNode
   children?: ReactNode
 }
 
@@ -27,7 +29,7 @@ function downloadLabel(fileName: string) {
  * Header of a step tab: name, status, duration, the step's result for download, the latest progress message and the
  * step's report of what it did, then the step's own content.
  */
-export function StepPanel({ step, now, refinementPrompt, children }: Props) {
+export function StepPanel({ step, now, refinementPrompt, headerAside, children }: Props) {
   const duration = formatDuration(step.startedAt, step.finishedAt, now)
   return (
     <>
@@ -35,6 +37,7 @@ export function StepPanel({ step, now, refinementPrompt, children }: Props) {
         <h2>{stepLabel(step.name)}</h2>
         <span className={`badge status-${step.status.toLowerCase()}`}>{stepIcons[step.status].label}</span>
         {duration && <span className="hint">{duration}</span>}
+        {headerAside}
         {step.artifactUrl && step.artifactFileName && (
           // The server sends the file as an attachment; `download` keeps the browser on the page meanwhile.
           <a className="button secondary" href={step.artifactUrl} download={step.artifactFileName} title={step.artifactFileName}>

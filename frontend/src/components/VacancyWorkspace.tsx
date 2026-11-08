@@ -285,7 +285,12 @@ export function VacancyWorkspace({ tab, hidden, onChange, shared, onOpenApplicat
   )
 
   const renderStep = (step: JobStepDto) => (
-    <StepPanel step={step} now={now} refinementPrompt={current?.refinementPrompt}>
+    <StepPanel
+      step={step}
+      now={now}
+      refinementPrompt={current?.refinementPrompt}
+      headerAside={step.name === scoreStep && current?.atsScore && <AtsScorePanel score={current.atsScore} />}
+    >
       {!current ? (
         <div className="placeholder">Шаг выполнится после запуска адаптации.</div>
       ) : (
@@ -300,7 +305,6 @@ export function VacancyWorkspace({ tab, hidden, onChange, shared, onOpenApplicat
           {step.status === 'Pending' && current.status !== 'Failed' && current.status !== 'Cancelled' && (
             <div className="placeholder">Шаг начнётся после завершения предыдущих.</div>
           )}
-          {step.name === scoreStep && current.atsScore && <AtsScorePanel score={current.atsScore} />}
           {step.name === scoreStep && !current.atsScore && (current.status === 'AwaitingReview' || current.status === 'Succeeded') && (
             <p className="hint">ATS score не рассчитан: вакансия не указана или оценить CV не удалось.</p>
           )}

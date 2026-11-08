@@ -708,11 +708,30 @@ input[aria-invalid='true'] {
   margin: 8px 0 0;
 }
 
+.ats-score {
+  position: relative;
+  margin-left: auto;
+}
+
+/* The score already takes the free space of the header, so the download button stays right next to it. */
+.panel-header .ats-score ~ .button {
+  margin-left: 0;
+}
+
 .ats-score-total {
-  margin: 0;
-  font-size: 1.25em;
   font-weight: 600;
   cursor: pointer;
+}
+
+/* Above the CodeMirror gutters and panels (z-index up to 300), which share the stacking context of the step. */
+.ats-score-details {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  z-index: 400;
+  width: min(480px, calc(100vw - 48px));
+  margin-top: 8px;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 35%);
 }
 
 .ats-score-table {
