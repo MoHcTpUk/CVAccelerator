@@ -84,6 +84,7 @@ api.MapJobsEndpoints();
 api.MapApplicationsEndpoints();
 api.MapPromptsEndpoints();
 api.MapProfileEndpoints();
+api.MapSourcesEndpoints();
 // Unknown API routes are 404 ProblemDetails, never the SPA's index.html.
 api.Map("/{**path}", () => TypedResults.Problem(statusCode: StatusCodes.Status404NotFound, detail: "Ресурс API не найден"));
 

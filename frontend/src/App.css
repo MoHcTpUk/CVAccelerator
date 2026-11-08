@@ -464,7 +464,8 @@ textarea,
 select,
 input[type='text'],
 input[type='url'],
-input[type='search'] {
+input[type='search'],
+input[type='date'] {
   font: inherit;
   color: inherit;
   background: var(--surface);
@@ -1017,9 +1018,10 @@ input[aria-invalid='true'] {
   }
 }
 
-/* The history and the prompts scroll inside the page, like the step content. */
+/* The history, the prompts and the sources scroll inside the page, like the step content. */
 .history,
-.prompts {
+.prompts,
+.sources {
   flex: 1;
   min-height: 0;
   overflow: auto;
@@ -1321,7 +1323,8 @@ input[aria-invalid='true'] {
 
 @media (max-width: 799px) {
   .history,
-  .prompts {
+  .prompts,
+  .sources {
     overflow: visible;
   }
 }

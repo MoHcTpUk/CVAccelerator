@@ -1,0 +1,187 @@
+import { useState } from 'react'
+import { asApiError } from '../api/client'
+import type { SaveSourceRequest, SourceDto } from '../api/types'
+import { useCreateSource, useDeleteSource, useSources, useUpdateSource } from '../hooks/useSources'
+import { VacancyLink } from './ApplicationsHistory'
+import { ErrorPanel } from './ErrorPanel'
+
+/** Max lengths of the fields (the server checks the same). */
+const MAX_NAME_LENGTH = 2000
+const MAX_COMMENT_LENGTH = 4000
+
+const COLUMNS = 4
+
+/** `yyyy-MM-dd` as «08.11.2026»: a calendar day, so no time zone must shift it. */
+const formatDay = (day: string) => day.split('-').reverse().join('.')
+
+/** The user's list of places to look for vacancies, each with the day it was last checked and a comment. */
+export function SourcesList() {
+  const sources = useSources()
+  const create = useCreateSource()
+  const update = useUpdateSource()
+  const remove = useDeleteSource()
+  const [adding, setAdding] = useState(false)
+  const [editing, setEditing] = useState<number | null>(null)
+
+  const all = sources.data ?? []
+
+  const closeAdding = () => {
+    setAdding(false)
+    create.reset()
+  }
+  const closeEditing = () => {
+    setEditing(null)
+    update.reset()
+  }
+  const confirmDelete = (source: SourceDto) => {
+    if (window.confirm(`Удалить источник «${source.name}»?`)) remove.mutate(source.id)
+  }
+
+  return (
+    <section className="panel" aria-label="Источники">
+      <div className="panel-header">
+        <h2>Источники</h2>
+        <span className="hint">Всего: {all.length}</span>
+        <button type="button" className="button" disabled={adding} onClick={() => setAdding(true)}>
+          Добавить
+        </button>
+      </div>
+      <ErrorPanel
+        apiError={
+          asApiError(sources.error) ?? asApiError(create.error) ?? asApiError(update.error) ?? asApiError(remove.error)
+        }
+      />
+      {adding && (
+        <SourceForm
+          saving={create.isPending}
+          onSave={request => create.mutate(request, { onSuccess: closeAdding })}
+          onCancel={closeAdding}
+        />
+      )}
+      {sources.isLoading ? (
+        <div className="hint">Загрузка…</div>
+      ) : all.length === 0 ? (
+        <div className="placeholder">Источников пока нет: нажмите «Добавить».</div>
+      ) : (
+        <div className="history-table-wrap">
+          <table className="history-table">
+            <thead>
+              <tr>
+                <th>Источник</th>
+                <th>Последняя дата проверки</th>
+                <th>Комментарий</th>
+                <th aria-label="Действия" />
+              </tr>
+            </thead>
+            <tbody>
+              {all.map(source =>
+                editing === source.id ? (
+                  <tr key={source.id} className="history-details">
+                    <td colSpan={COLUMNS}>
+                      <SourceForm
+                        initial={source}
+                        saving={update.isPending}
+                        onSave={request => update.mutate({ id: source.id, request }, { onSuccess: closeEditing })}
+                        onCancel={closeEditing}
+                      />
+                    </td>
+                  </tr>
+                ) : (
+                  <tr key={source.id}>
+                    <td className="history-url">
+                      <VacancyLink text={source.name} />
+                    </td>
+                    <td>{source.lastCheckedOn ? formatDay(source.lastCheckedOn) : '—'}</td>
+                    <td className="history-comment">{source.comment ?? '—'}</td>
+                    <td>
+                      <div className="history-actions">
+                        <button type="button" className="button secondary" onClick={() => setEditing(source.id)}>
+                          Изменить
+                        </button>
+                        <button
+                          type="button"
+                          className="button secondary"
+                          disabled={remove.isPending && remove.variables === source.id}
+                          onClick={() => confirmDelete(source)}
+                        >
+                          Удалить
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ),
+              )}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
+  )
+}
+
+function SourceForm({
+  initial,
+  saving,
+  onSave,
+  onCancel,
+}: {
+  initial?: SourceDto
+  saving: boolean
+  onSave: (request: SaveSourceRequest) => void
+  onCancel: () => void
+}) {
+  const [name, setName] = useState(initial?.name ?? '')
+  const [lastCheckedOn, setLastCheckedOn] = useState(initial?.lastCheckedOn ?? '')
+  const [comment, setComment] = useState(initial?.comment ?? '')
+  const canSave = name.trim() !== '' && !saving
+
+  return (
+    <form
+      className="history-comment-editor"
+      onSubmit={e => {
+        e.preventDefault()
+        if (canSave) onSave({ name, lastCheckedOn: lastCheckedOn || null, comment })
+      }}
+      onKeyDown={e => e.key === 'Escape' && onCancel()}
+    >
+      <div className="field-row">
+        <label className="field">
+          Источник
+          <input
+            type="text"
+            value={name}
+            maxLength={MAX_NAME_LENGTH}
+            placeholder="Ссылка или название канала"
+            autoFocus
+            onChange={e => setName(e.target.value)}
+          />
+        </label>
+        <label className="field">
+          Последняя дата проверки
+          <input type="date" value={lastCheckedOn} onChange={e => setLastCheckedOn(e.target.value)} />
+        </label>
+      </div>
+      <label className="field">
+        Комментарий
+        <textarea
+          value={comment}
+          maxLength={MAX_COMMENT_LENGTH}
+          rows={2}
+          onChange={e => setComment(e.target.value)}
+          onKeyDown={e => {
+            if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) e.currentTarget.form?.requestSubmit()
+          }}
+        />
+      </label>
+      <div className="history-actions">
+        <span className="hint">Esc — отмена</span>
+        <button type="button" className="button secondary" onClick={onCancel}>
+          Отмена
+        </button>
+        <button type="submit" className="button" disabled={!canSave}>
+          Сохранить
+        </button>
+      </div>
+    </form>
+  )
+}

@@ -70,3 +70,7 @@ export interface PromptDto {
 }
 /** The candidate's data kept on the server between jobs: `baseCv` is null until saved, `achievements` empty. */
 export interface ProfileDto { baseCv: string | null; achievements: string }
+/** Where vacancies are looked for. `name` is free text (a link, a channel name); `lastCheckedOn` is `yyyy-MM-dd`. */
+export interface SourceDto { id: number; name: string; lastCheckedOn: string | null; comment: string | null }
+/** Replaces everything on a source. */
+export interface SaveSourceRequest { name: string; lastCheckedOn: string | null; comment: string | null }

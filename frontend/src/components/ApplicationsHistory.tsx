@@ -342,7 +342,7 @@ function CommentEditor({
 }
 
 /** The vacancy "link" is free text: a URL or an email becomes a link, anything else is shown as is. */
-function VacancyLink({ text }: { text: string | null }) {
+export function VacancyLink({ text }: { text: string | null }) {
   if (!text) return '—'
   const href = vacancyLinkHref(text)
   return href ? (

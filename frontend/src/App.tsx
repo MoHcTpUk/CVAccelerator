@@ -3,6 +3,7 @@ import type { JobDto } from './api/types'
 import { ApplicationsHistory } from './components/ApplicationsHistory'
 import { HealthBanner } from './components/HealthBanner'
 import { PromptsEditor } from './components/PromptsEditor'
+import { SourcesList } from './components/SourcesList'
 import { VacancyTabs } from './components/VacancyTabs'
 import { type SharedInput, VacancyWorkspace } from './components/VacancyWorkspace'
 import { useAutosavedText } from './hooks/useAutosavedText'
@@ -27,6 +28,8 @@ export default function App() {
   const [view, setView] = useLocalStorage(VIEW_STORAGE_KEY)
   const showHistory = view === 'history'
   const showPrompts = view === 'prompts'
+  const showSources = view === 'sources'
+  const showVacancies = !showHistory && !showPrompts && !showSources
   // Once opened, the prompts stay mounted (hidden) so that unsaved edits survive a switch to another view.
   const [promptsOpened, setPromptsOpened] = useState(showPrompts)
   if (showPrompts && !promptsOpened) setPromptsOpened(true)
@@ -65,7 +68,7 @@ export default function App() {
 
   // The browser tab is named after the open vacancy, as its tab is labelled («Вакансия N» until the company is entered).
   const activeVacancy = vacancies.tabs.find(t => t.id === vacancies.activeId)
-  const title = showHistory || showPrompts || !activeVacancy ? APP_TITLE : vacancyLabel(activeVacancy)
+  const title = !showVacancies || !activeVacancy ? APP_TITLE : vacancyLabel(activeVacancy)
   useEffect(() => {
     document.title = title
   }, [title])
@@ -89,7 +92,7 @@ export default function App() {
       <header className="app-header">
         <h1>CV Accelerator</h1>
         <nav className="view-switch" aria-label="Раздел">
-          <button type="button" aria-pressed={!showHistory && !showPrompts} onClick={() => setView(null)}>
+          <button type="button" aria-pressed={showVacancies} onClick={() => setView(null)}>
             Адаптация
           </button>
           <button type="button" aria-pressed={showHistory} onClick={() => openHistory(null)}>
@@ -97,6 +100,9 @@ export default function App() {
           </button>
           <button type="button" aria-pressed={showPrompts} onClick={() => setView('prompts')}>
             Промпты
+          </button>
+          <button type="button" aria-pressed={showSources} onClick={() => setView('sources')}>
+            Источники
           </button>
         </nav>
       </header>
@@ -111,8 +117,13 @@ export default function App() {
           <ApplicationsHistory highlightId={highlightedApplication} />
         </main>
       )}
+      {showSources && (
+        <main className="sources">
+          <SourcesList />
+        </main>
+      )}
       {/* Stays mounted under the other views: the jobs keep polling and the unsent edits stay. */}
-      <div className="vacancies" hidden={showHistory || showPrompts}>
+      <div className="vacancies" hidden={!showVacancies}>
         <VacancyTabs
           tabs={vacancies.tabs}
           selected={vacancies.activeId}

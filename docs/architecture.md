@@ -345,6 +345,10 @@ Modern эталона, плюс кириллица; Latin Modern кирилли�
 | GET   | `/api/profile`          | Данные кандидата из БД: `{ baseCv, achievements }` — `baseCv` текстом, как его ввёл пользователь (`null`, пока не сохранено), `achievements` (пустая строка, пока не сохранены) |
 | PUT   | `/api/profile/base-cv`  | Тело `{ text }` — базовое CV (JSON Resume) текстом; не разбирается `CvJson` или длиннее 100 000 символов → `400`. `200` + профиль |
 | PUT   | `/api/profile/achievements` | Тело `{ text }` — достижения (UI шлёт JSON-массив `[{ job, text }]`), любой текст (пустой тоже), до 100 000 символов. `200` + профиль |
+| GET   | `/api/sources`          | Источники вакансий в порядке добавления: `SourceDto` (`id`, `name` — свободный текст, `lastCheckedOn` — `yyyy-MM-dd` или `null`, `comment`) |
+| POST  | `/api/sources`          | Тело `{ name, lastCheckedOn?, comment? }`: пустой `name` или длиннее 2000 символов, комментарий длиннее 4000 → `400`. `201` + `SourceDto` |
+| PUT   | `/api/sources/{id}`     | То же тело, заменяет запись целиком (отсутствующие дата и комментарий очищаются). `200` + `SourceDto` / `404` |
+| DELETE| `/api/sources/{id}`     | `204` / `404` |
 | GET   | `/health`               | `{ status, checks: [{ name: orca/openrouter/tectonic, status, description, durationMs }] }`; 503 при Unhealthy |
 
 - Задачи: `IJobQueue` (`ChannelJobQueue`, bounded `Channel<JobId>`, `Jobs:QueueCapacity`) + `JobProcessor :
@@ -355,7 +359,7 @@ Modern эталона, плюс кириллица; Latin Modern кирилли�
   `Applications:SqlitePath`); подключение и миграции — `PostgresDatabase` / `SqliteDatabase` (`Database/`), хранилища
   поверх них — Npgsql/SQLite + Dapper. PostgreSQL: `Applications:ConnectionString` (PostgreSQL 18 — контейнер
   `postgres` в `docker-compose.yml`, порт 5433 опубликован наружу); схема создаётся при старте
-  (`ApplicationsDatabaseInitializer`) миграциями из `PostgresDatabase.Migrations` (сейчас v3), применённые версии — в
+  (`ApplicationsDatabaseInitializer`) миграциями из `PostgresDatabase.Migrations` (сейчас v4), применённые версии — в
   `schema_migrations`, несколько экземпляров сериализуются `pg_advisory_xact_lock`. SQLite: версия в
   `PRAGMA user_version` (сейчас v7; v1–v5 — та же схема `applications`, что у прежнего хранилища).
 - История подач — `IApplicationStore` (`PostgresApplicationStore` / `SqliteApplicationStore`), таблица
@@ -370,6 +374,8 @@ Modern эталона, плюс кириллица; Latin Modern кирилли�
 - Тексты пользователя — `IUserTextStore` (`PostgresUserTextStore` / `SqliteUserTextStore`), таблица `user_texts`
   (`key` PRIMARY KEY, `text`, `updated_at`): `base-cv` — базовое CV, `achievements` — достижения, `prompt:<id>` —
   изменённый промпт (нет записи — встроенный текст).
+- Источники вакансий — `ISourceStore` (`PostgresSourceStore`, только PostgreSQL), таблица `sources` (`name`,
+  `last_checked_on`, `comment`).
 - `LegacyFileImporter` при старте переносит в `user_texts` то, что раньше хранилось в файлах, если в БД этого ещё
   нет: промпты `Prompts:Directory/<id>.md` (файл затем переименовывается в `<id>.md.imported`, чтобы сброшенный
   промпт не вернулся) и файл `Achievements:DefaultFile` (не трогается; очищенные достижения хранятся как `""`,

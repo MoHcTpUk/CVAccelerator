@@ -1,12 +1,14 @@
 using CvAccelerator.Core.Applications;
 using CvAccelerator.Core.Jobs;
 using CvAccelerator.Core.Processes;
+using CvAccelerator.Core.Sources;
 using CvAccelerator.Core.UserTexts;
 using CvAccelerator.Core.Workspaces;
 using CvAccelerator.Infrastructure.Applications;
 using CvAccelerator.Infrastructure.Database;
 using CvAccelerator.Infrastructure.Jobs;
 using CvAccelerator.Infrastructure.Processes;
+using CvAccelerator.Infrastructure.Sources;
 using CvAccelerator.Infrastructure.UserTexts;
 using CvAccelerator.Infrastructure.Workspaces;
 using Microsoft.Extensions.Configuration;
@@ -58,6 +60,8 @@ public static class InfrastructureServiceCollectionExtensions
         services.TryAddSingleton<SqliteUserTextStore>();
         services.TryAddSingleton<IUserTextStore>(sp =>
             UsesSqlite(sp) ? sp.GetRequiredService<SqliteUserTextStore>() : sp.GetRequiredService<PostgresUserTextStore>());
+        // PostgreSQL only: the sources are not kept in SQLite.
+        services.TryAddSingleton<ISourceStore, PostgresSourceStore>();
 
         // The database first: the import and the ignored marks write to it.
         services.AddHostedService<ApplicationsDatabaseInitializer>();

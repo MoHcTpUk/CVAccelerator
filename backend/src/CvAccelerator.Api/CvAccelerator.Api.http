@@ -189,3 +189,29 @@ Content-Type: application/json
 
 ### Back to the built-in text
 POST {{baseUrl}}/api/prompts/adapt-cv/reset
+
+### Vacancy sources, in the order they were added
+GET {{baseUrl}}/api/sources
+
+### Add a source: name is free text (a link, a Telegram channel…), the date and the comment are optional
+# @name source
+POST {{baseUrl}}/api/sources
+Content-Type: application/json
+
+{
+  "name": "https://t.me/example_jobs",
+  "lastCheckedOn": "2026-11-08",
+  "comment": "Много удалёнки"
+}
+
+### Replace it (an omitted date or comment is cleared)
+PUT {{baseUrl}}/api/sources/{{source.response.body.id}}
+Content-Type: application/json
+
+{
+  "name": "Канал example_jobs",
+  "lastCheckedOn": "2026-11-09"
+}
+
+### Delete it
+DELETE {{baseUrl}}/api/sources/{{source.response.body.id}}
