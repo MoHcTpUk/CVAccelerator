@@ -151,9 +151,7 @@ cd out/app && ASPNETCORE_URLS=http://localhost:5080 dotnet CvAccelerator.Api.dll
 | `Jobs` | `MaxConcurrency` | `3` | одновременно выполняемые задачи — вакансии во вкладках UI работают параллельно, сверх лимита ждут в `Queued`; задача на проверке места не занимает. Каждая задача Orca — отдельный процесс Claude Code и вкладка Orca (в спайке проверено 2 параллельно), плюс лимиты подписки |
 | | `QueueCapacity` | `100` | очередь; сверх — `503` |
 | | `Ttl` / `CleanupInterval` | `02:00:00` / `00:05:00` | сколько живёт завершённая задача и PDF (и задача, ожидающая проверки) |
-| `Applications` | `Database` | `PostgreSql` | БД приложения (история подач, базовое CV, достижения, изменённые промпты): `PostgreSql` или `Sqlite` (выбирается одна — вторая не используется) |
-| | `ConnectionString` | `""` | PostgreSQL (Npgsql), при `Database=PostgreSql`; пустая — хост, порт, база, логин и пароль берутся из `PG*` (Npgsql), которые API заполняет из `.env`: `POSTGRES_HOST` (`localhost`), `POSTGRES_PORT` (`5433`), `POSTGRES_DB` (`cv_accelerator`), `POSTGRES_USER` (`cv_accelerator`), `POSTGRES_PASSWORD`. Схема создаётся/мигрирует при старте |
-| | `SqlitePath` | `~/.cv-accelerator/applications.db` | файл SQLite, при `Database=Sqlite`; создаётся при старте, если нет |
+| `Applications` | `ConnectionString` | `""` | PostgreSQL (Npgsql) — БД приложения (история подач, базовое CV, достижения, изменённые промпты); пустая — хост, порт, база, логин и пароль берутся из `PG*` (Npgsql), которые API заполняет из `.env`: `POSTGRES_HOST` (`localhost`), `POSTGRES_PORT` (`5433`), `POSTGRES_DB` (`cv_accelerator`), `POSTGRES_USER` (`cv_accelerator`), `POSTGRES_PASSWORD`. Схема создаётся/мигрирует при старте |
 | | `IgnoredAfter` / `IgnoredCheckInterval` | `14.00:00:00` / `01:00:00` | подачи старше `IgnoredAfter` без отметок «Ответили» и «Отказано» получают статус «Проигнорировали»; проверка — при старте и затем каждые `IgnoredCheckInterval` (пропущенная — например, пока компьютер спал, — выполняется сразу; неудачная повторяется через 5 мин) |
 | `Prompts` | `Directory` | `~/.cv-accelerator/prompts` | только для переноса: прежние файлы изменённых промптов (`<id>.md`) при старте переносятся в БД, если там такого промпта нет, и переименовываются в `<id>.md.imported` |
 | `Achievements` | `DefaultFile` | `""` | только для переноса: прежний файл достижений при старте копируется в БД, если достижений там ещё нет (файл не меняется). После переноса настройку можно убрать из `.env` |
@@ -186,7 +184,7 @@ cd out/app && ASPNETCORE_URLS=http://localhost:5080 dotnet CvAccelerator.Api.dll
 | `Serilog` | `MinimumLevel` | `Information` (`Debug` в Development) | успешные `GET` (поллинг) пишутся на уровне Debug |
 
 Часто нужные переменные: `ASPNETCORE_URLS`, `OPENROUTER_API_KEY`, `Orca__ExecutablePath`, `Latex__Tectonic__ExecutablePath`,
-`Latex__Tectonic__CacheDirectory`, `Workspace__Root`, `Jobs__MaxConcurrency`, `Pipeline__Steps__0`, `Applications__DatabasePath`.
+`Latex__Tectonic__CacheDirectory`, `Workspace__Root`, `Jobs__MaxConcurrency`, `Pipeline__Steps__0`, `Applications__ConnectionString`.
 
 ### API в WSL, Orca на Windows
 
@@ -314,8 +312,7 @@ docker run -d -p 5080:8080 -e OPENROUTER_API_KEY=sk-or-v1-... -v cv-accelerator-
   настоящим шаблоном (`/opt/tectonic-cache`, `Latex__Tectonic__CacheDirectory`). Первая задача не качает ~42 МБ, а
   компиляция работает и без доступа в сеть; `OnlyCached` выключен, так что недостающий пакет докачается.
 - Данные — в PostgreSQL (`Applications__ConnectionString`): история подач, базовое CV, достижения, промпты. Volume
-  `/data` — `/data/applications.db` при `Applications__Database=Sqlite` и прежние файлы промптов `/data/prompts`
-  (переносятся в БД при старте). При bind mount папка хоста должна быть доступна на запись UID 1654 (пользователь
+  `/data` — прежние файлы промптов `/data/prompts` (переносятся в БД при старте). При bind mount папка хоста должна быть доступна на запись UID 1654 (пользователь
   `app`).
 - Временные папки задач — `/tmp/cv-accelerator/jobs` внутри контейнера, задачи и PDF живут в памяти процесса
   (`Jobs:Ttl`) и не переживают перезапуск.

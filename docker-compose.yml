@@ -11,7 +11,7 @@ services:
       OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
       Applications__ConnectionString: Host=postgres;Port=5432;Database=${POSTGRES_DB:-cv_accelerator};Username=${POSTGRES_USER:-cv_accelerator};Password=${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
     volumes:
-      # applications.db with Applications__Database=Sqlite; prompts/ — old prompt files, moved to the database on start.
+      # prompts/ — old prompt files, moved to the database on start.
       - data:/data
     depends_on:
       postgres:

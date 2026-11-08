@@ -14,7 +14,6 @@ using CvAccelerator.Infrastructure.Workspaces;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using Microsoft.Extensions.Options;
 
 namespace CvAccelerator.Infrastructure;
 
@@ -49,18 +48,9 @@ public static class InfrastructureServiceCollectionExtensions
         services.TryAddSingleton<RunningJobs>();
         services.TryAddSingleton<IJobCanceller>(sp => sp.GetRequiredService<RunningJobs>());
 
-        // One database keeps the application history and the user's texts; the unused one is never created.
         services.TryAddSingleton<PostgresDatabase>();
-        services.TryAddSingleton<SqliteDatabase>();
-        services.TryAddSingleton<PostgresApplicationStore>();
-        services.TryAddSingleton<SqliteApplicationStore>();
-        services.TryAddSingleton<IApplicationStore>(sp =>
-            UsesSqlite(sp) ? sp.GetRequiredService<SqliteApplicationStore>() : sp.GetRequiredService<PostgresApplicationStore>());
-        services.TryAddSingleton<PostgresUserTextStore>();
-        services.TryAddSingleton<SqliteUserTextStore>();
-        services.TryAddSingleton<IUserTextStore>(sp =>
-            UsesSqlite(sp) ? sp.GetRequiredService<SqliteUserTextStore>() : sp.GetRequiredService<PostgresUserTextStore>());
-        // PostgreSQL only: the sources are not kept in SQLite.
+        services.TryAddSingleton<IApplicationStore, PostgresApplicationStore>();
+        services.TryAddSingleton<IUserTextStore, PostgresUserTextStore>();
         services.TryAddSingleton<ISourceStore, PostgresSourceStore>();
 
         // The database first: the import and the ignored marks write to it.
@@ -76,7 +66,4 @@ public static class InfrastructureServiceCollectionExtensions
 
         return services;
     }
-
-    private static bool UsesSqlite(IServiceProvider services) =>
-        services.GetRequiredService<IOptions<ApplicationsOptions>>().Value.Database == ApplicationDatabase.Sqlite;
 }

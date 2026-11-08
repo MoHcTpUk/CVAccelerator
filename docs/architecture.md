@@ -53,7 +53,7 @@ CVAccelerator/
 │     ├─ CvAccelerator.Rendering.Latex/  # Шаг render-latex: Scriban, LatexEscaper, CvTemplateModelBuilder
 │     ├─ CvAccelerator.Export.Pdf/       # Шаг export-pdf: TectonicCompiler, OnePageFitter, стратегии, health, warm-up
 │     └─ CvAccelerator.Infrastructure/   # CliWrapProcessRunner, рабочие папки, InMemoryJobStore, очередь, JobProcessor,
-│                                        #   Database/ (PostgreSQL, SQLite), *ApplicationStore, *UserTextStore,
+│                                        #   Database/ (PostgreSQL), *ApplicationStore, *UserTextStore,
 │                                        #   LegacyFileImporter
 ├─ frontend/                             # Vite + React 19 + TypeScript, TanStack Query, oxlint
 ├─ templates/latex/default/              # cv.tex.scriban + resume.cls + README.md (правила шаблона)
@@ -355,14 +355,12 @@ Modern эталона, плюс кириллица; Latin Modern кирилли�
   BackgroundService` (`Parallel.ForEachAsync`, `Jobs:MaxConcurrency`, по умолчанию 3), `IJobStore`
   (`InMemoryJobStore`, TTL `Jobs:Ttl` 2 ч + `JobStoreCleanupService`; позже Redis/БД без изменения API). Задача и
   PDF живут только в памяти: перезапуск процесса их теряет.
-- БД приложения выбирается `Applications:Database` (`PostgreSql` по умолчанию, либо `Sqlite` по
-  `Applications:SqlitePath`); подключение и миграции — `PostgresDatabase` / `SqliteDatabase` (`Database/`), хранилища
-  поверх них — Npgsql/SQLite + Dapper. PostgreSQL: `Applications:ConnectionString` (PostgreSQL 18 — контейнер
-  `postgres` в `docker-compose.yml`, порт 5433 опубликован наружу); схема создаётся при старте
-  (`ApplicationsDatabaseInitializer`) миграциями из `PostgresDatabase.Migrations` (сейчас v4), применённые версии — в
-  `schema_migrations`, несколько экземпляров сериализуются `pg_advisory_xact_lock`. SQLite: версия в
-  `PRAGMA user_version` (сейчас v7; v1–v5 — та же схема `applications`, что у прежнего хранилища).
-- История подач — `IApplicationStore` (`PostgresApplicationStore` / `SqliteApplicationStore`), таблица
+- БД приложения — PostgreSQL: `Applications:ConnectionString` (PostgreSQL 18 — контейнер `postgres` в
+  `docker-compose.yml`, порт 5433 опубликован наружу); подключение и миграции — `PostgresDatabase` (`Database/`),
+  хранилища поверх него — Npgsql + Dapper. Схема создаётся при старте (`ApplicationsDatabaseInitializer`) миграциями из
+  `PostgresDatabase.Migrations` (сейчас v4), применённые версии — в `schema_migrations`, несколько экземпляров
+  сериализуются `pg_advisory_xact_lock`.
+- История подач — `IApplicationStore` (`PostgresApplicationStore`), таблица
   `applications` (`job_id` UNIQUE — одна подача на задачу; компания, ссылка и `agent_id` у провайдера без агентов —
   NULL; даты — `timestamptz`; PDF — `bytea`). Итоговое CV задачи сохраняется в `IJobStore.SaveResultCvAsync` при
   успехе, чтобы попасть в историю.
@@ -371,10 +369,10 @@ Modern эталона, плюс кириллица; Latin Modern кирилли�
   Запуск — при старте и далее каждые `Applications:IgnoredCheckInterval` (1 ч); срок сверяется с системными часами раз в
   минуту, поэтому запуск, пропущенный во сне компьютера, выполняется сразу после пробуждения; ошибка (БД недоступна) —
   повтор через 5 мин. Отметка «Ответили» или «Отказано» снимает `is_ignored`.
-- Тексты пользователя — `IUserTextStore` (`PostgresUserTextStore` / `SqliteUserTextStore`), таблица `user_texts`
+- Тексты пользователя — `IUserTextStore` (`PostgresUserTextStore`), таблица `user_texts`
   (`key` PRIMARY KEY, `text`, `updated_at`): `base-cv` — базовое CV, `achievements` — достижения, `prompt:<id>` —
   изменённый промпт (нет записи — встроенный текст).
-- Источники вакансий — `ISourceStore` (`PostgresSourceStore`, только PostgreSQL), таблица `sources` (`name`,
+- Источники вакансий — `ISourceStore` (`PostgresSourceStore`), таблица `sources` (`name`,
   `last_checked_on`, `comment`).
 - `LegacyFileImporter` при старте переносит в `user_texts` то, что раньше хранилось в файлах, если в БД этого ещё
   нет: промпты `Prompts:Directory/<id>.md` (файл затем переименовывается в `<id>.md.imported`, чтобы сброшенный
