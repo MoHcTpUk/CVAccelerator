@@ -13,6 +13,11 @@ export function updateSource(id: number, request: SaveSourceRequest): Promise<So
   return putJson<SourceDto>(`/api/sources/${id}`, request)
 }
 
+/** Arranges the sources in the order of `ids` (all of them); returns the list in the new order. */
+export function reorderSources(ids: number[]): Promise<SourceDto[]> {
+  return putJson<SourceDto[]>('/api/sources/order', { ids })
+}
+
 export function deleteSource(id: number): Promise<void> {
   return deleteResource(`/api/sources/${id}`)
 }

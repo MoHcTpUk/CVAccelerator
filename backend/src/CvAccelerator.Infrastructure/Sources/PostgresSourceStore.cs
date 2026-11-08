@@ -20,7 +20,7 @@ public sealed class PostgresSourceStore(PostgresDatabase database) : ISourceStor
     {
         await using var connection = await database.OpenAsync(ct).ConfigureAwait(false);
         var rows = await connection.QueryAsync<Row>(new CommandDefinition(
-            $"SELECT {Columns} FROM sources ORDER BY id",
+            $"SELECT {Columns} FROM sources ORDER BY sort_order, id",
             cancellationToken: ct)).ConfigureAwait(false);
         return [.. rows.Select(r => r.ToRecord())];
     }
@@ -32,8 +32,8 @@ public sealed class PostgresSourceStore(PostgresDatabase database) : ISourceStor
         await using var connection = await database.OpenAsync(ct).ConfigureAwait(false);
         var row = await connection.QuerySingleAsync<Row>(new CommandDefinition(
             $"""
-            INSERT INTO sources (name, last_checked_on, comment)
-            VALUES (@Name, CAST(@LastCheckedOn AS date), @Comment)
+            INSERT INTO sources (name, last_checked_on, comment, sort_order)
+            VALUES (@Name, CAST(@LastCheckedOn AS date), @Comment, (SELECT COALESCE(MAX(sort_order), 0) + 1 FROM sources))
             RETURNING {Columns}
             """,
             new { values.Name, LastCheckedOn = FormatDate(values.LastCheckedOn), values.Comment },
@@ -65,6 +65,32 @@ public sealed class PostgresSourceStore(PostgresDatabase database) : ISourceStor
             new { id },
             cancellationToken: ct)).ConfigureAwait(false);
         return deleted > 0;
+    }
+
+    public async Task<bool> ReorderAsync(IReadOnlyList<long> ids, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(ids);
+
+        await using var connection = await database.OpenAsync(ct).ConfigureAwait(false);
+        await using var transaction = await connection.BeginTransactionAsync(ct).ConfigureAwait(false);
+        var existing = await connection.QueryAsync<long>(new CommandDefinition(
+            "SELECT id FROM sources FOR UPDATE",
+            transaction: transaction,
+            cancellationToken: ct)).ConfigureAwait(false);
+        if (!existing.ToHashSet().SetEquals(ids))
+            return false;
+
+        await connection.ExecuteAsync(new CommandDefinition(
+            """
+            UPDATE sources AS s SET sort_order = o.place
+            FROM unnest(@ids) WITH ORDINALITY AS o(id, place)
+            WHERE s.id = o.id
+            """,
+            new { ids = ids.ToArray() },
+            transaction,
+            cancellationToken: ct)).ConfigureAwait(false);
+        await transaction.CommitAsync(ct).ConfigureAwait(false);
+        return true;
     }
 
     private static string? FormatDate(DateOnly? value) => value?.ToString(DateFormat, CultureInfo.InvariantCulture);

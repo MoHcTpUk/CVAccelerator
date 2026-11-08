@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { createSource, deleteSource, listSources, updateSource } from '../api/sources'
-import type { SaveSourceRequest } from '../api/types'
+import { createSource, deleteSource, listSources, reorderSources, updateSource } from '../api/sources'
+import type { SaveSourceRequest, SourceDto } from '../api/types'
 
 const SOURCES_KEY = ['sources']
 
@@ -21,6 +21,25 @@ export function useUpdateSource() {
   return useMutation({
     mutationFn: ({ id, request }: { id: number; request: SaveSourceRequest }) => updateSource(id, request),
     onSuccess: () => client.invalidateQueries({ queryKey: SOURCES_KEY }),
+  })
+}
+
+/** Shows the new order at once and goes back to the previous one if the server refuses it. */
+export function useReorderSources() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: (ids: number[]) => reorderSources(ids),
+    onMutate: async ids => {
+      await client.cancelQueries({ queryKey: SOURCES_KEY })
+      const previous = client.getQueryData<SourceDto[]>(SOURCES_KEY)
+      if (previous) {
+        const byId = new Map(previous.map(source => [source.id, source]))
+        client.setQueryData(SOURCES_KEY, ids.flatMap(id => byId.get(id) ?? []))
+      }
+      return { previous }
+    },
+    onError: (_error, _ids, context) => client.setQueryData(SOURCES_KEY, context?.previous),
+    onSettled: () => client.invalidateQueries({ queryKey: SOURCES_KEY }),
   })
 }
 

@@ -190,8 +190,16 @@ Content-Type: application/json
 ### Back to the built-in text
 POST {{baseUrl}}/api/prompts/adapt-cv/reset
 
-### Vacancy sources, in the order they were added
+### Vacancy sources, in the order the user arranged them
 GET {{baseUrl}}/api/sources
+
+### Arrange the sources: ids of all of them in the new order (409 if they are not exactly the existing sources)
+PUT {{baseUrl}}/api/sources/order
+Content-Type: application/json
+
+{
+  "ids": [3, 1, 2]
+}
 
 ### Add a source: name is free text (a link, a Telegram channel…), the date and the comment are optional
 # @name source

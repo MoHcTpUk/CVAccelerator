@@ -345,7 +345,8 @@ Modern эталона, плюс кириллица; Latin Modern кирилли�
 | GET   | `/api/profile`          | Данные кандидата из БД: `{ baseCv, achievements }` — `baseCv` текстом, как его ввёл пользователь (`null`, пока не сохранено), `achievements` (пустая строка, пока не сохранены) |
 | PUT   | `/api/profile/base-cv`  | Тело `{ text }` — базовое CV (JSON Resume) текстом; не разбирается `CvJson` или длиннее 100 000 символов → `400`. `200` + профиль |
 | PUT   | `/api/profile/achievements` | Тело `{ text }` — достижения (UI шлёт JSON-массив `[{ job, text }]`), любой текст (пустой тоже), до 100 000 символов. `200` + профиль |
-| GET   | `/api/sources`          | Источники вакансий в порядке добавления: `SourceDto` (`id`, `name` — свободный текст, `lastCheckedOn` — `yyyy-MM-dd` или `null`, `comment`) |
+| GET   | `/api/sources`          | Источники вакансий в порядке, заданном пользователем (новые — в конце): `SourceDto` (`id`, `name` — свободный текст, `lastCheckedOn` — `yyyy-MM-dd` или `null`, `comment`) |
+| PUT   | `/api/sources/order`    | Тело `{ ids }` — id всех источников в новом порядке: нет `ids` или есть повторы → `400`; набор не совпадает с существующими источниками → `409`, порядок не меняется. `200` + список `SourceDto` |
 | POST  | `/api/sources`          | Тело `{ name, lastCheckedOn?, comment? }`: пустой `name` или длиннее 2000 символов, комментарий длиннее 4000 → `400`. `201` + `SourceDto` |
 | PUT   | `/api/sources/{id}`     | То же тело, заменяет запись целиком (отсутствующие дата и комментарий очищаются). `200` + `SourceDto` / `404` |
 | DELETE| `/api/sources/{id}`     | `204` / `404` |
@@ -373,7 +374,7 @@ Modern эталона, плюс кириллица; Latin Modern кирилли�
   (`key` PRIMARY KEY, `text`, `updated_at`): `base-cv` — базовое CV, `achievements` — достижения, `prompt:<id>` —
   изменённый промпт (нет записи — встроенный текст).
 - Источники вакансий — `ISourceStore` (`PostgresSourceStore`), таблица `sources` (`name`,
-  `last_checked_on`, `comment`).
+  `last_checked_on`, `comment`, `sort_order` — место в списке).
 - `LegacyFileImporter` при старте переносит в `user_texts` то, что раньше хранилось в файлах, если в БД этого ещё
   нет: промпты `Prompts:Directory/<id>.md` (файл затем переименовывается в `<id>.md.imported`, чтобы сброшенный
   промпт не вернулся) и файл `Achievements:DefaultFile` (не трогается; очищенные достижения хранятся как `""`,

@@ -8,6 +8,7 @@ namespace CvAccelerator.Api.Endpoints;
 public static class SourcesEndpoints
 {
     public const string SourceNotFoundDetail = "Источник не найден";
+    public const string SourcesChangedDetail = "Список источников изменился, порядок не сохранён";
 
     public const int MaxNameLength = 2000;
     public const int MaxCommentLength = 4000;
@@ -17,6 +18,7 @@ public static class SourcesEndpoints
         var sources = api.MapGroup("/sources");
         sources.MapGet("/", ListAsync);
         sources.MapPost("/", CreateAsync);
+        sources.MapPut("/order", ReorderAsync);
         sources.MapPut("/{id:long}", UpdateAsync);
         sources.MapDelete("/{id:long}", DeleteAsync);
         return api;
@@ -32,6 +34,19 @@ public static class SourcesEndpoints
     {
         var record = await sources.AddAsync(Validate(body), ct).ConfigureAwait(false);
         return TypedResults.Created($"/api/sources/{record.Id}", SourceDto.From(record));
+    }
+
+    private static async Task<IResult> ReorderAsync(ReorderSourcesRequest body, ISourceStore sources, CancellationToken ct)
+    {
+        if (body.Ids is null)
+            throw new BadRequestException("ids: укажите порядок источников");
+        if (body.Ids.Distinct().Count() != body.Ids.Count)
+            throw new BadRequestException("ids: источники не должны повторяться");
+
+        if (!await sources.ReorderAsync(body.Ids, ct).ConfigureAwait(false))
+            return TypedResults.Problem(statusCode: StatusCodes.Status409Conflict, detail: SourcesChangedDetail);
+
+        return await ListAsync(sources, ct).ConfigureAwait(false);
     }
 
     private static async Task<IResult> UpdateAsync(long id, SaveSourceRequest body, ISourceStore sources, CancellationToken ct)

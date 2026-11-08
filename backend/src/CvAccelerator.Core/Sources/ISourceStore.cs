@@ -12,10 +12,16 @@ public sealed record SourceValues(string Name, DateOnly? LastCheckedOn, string? 
 /// <summary>Durable list of the user's vacancy sources.</summary>
 public interface ISourceStore
 {
-    /// <summary>All sources, in the order they were added.</summary>
+    /// <summary>All sources, in the order the user arranged them.</summary>
     Task<IReadOnlyList<SourceRecord>> ListAsync(CancellationToken ct = default);
 
+    /// <summary>Adds a source to the end of the list.</summary>
     Task<SourceRecord> AddAsync(SourceValues values, CancellationToken ct = default);
+
+    /// <summary>Arranges the sources in the order of <paramref name="ids"/>.</summary>
+    /// <param name="ids">Ids of all the sources, each once.</param>
+    /// <returns>False, with nothing changed, if <paramref name="ids"/> are not exactly the existing sources.</returns>
+    Task<bool> ReorderAsync(IReadOnlyList<long> ids, CancellationToken ct = default);
 
     /// <returns>The updated source, or null if there is no such source.</returns>
     Task<SourceRecord?> UpdateAsync(long id, SourceValues values, CancellationToken ct = default);

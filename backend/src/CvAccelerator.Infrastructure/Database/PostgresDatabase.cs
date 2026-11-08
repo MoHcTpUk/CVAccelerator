@@ -58,6 +58,11 @@ public sealed class PostgresDatabase : IAsyncDisposable, IDisposable
                 last_checked_on date NULL,
                 comment text NULL);
             """),
+        (5, """
+            ALTER TABLE sources ADD COLUMN sort_order bigint NOT NULL DEFAULT 0;
+            UPDATE sources SET sort_order = id;
+            ALTER TABLE sources ALTER COLUMN sort_order DROP DEFAULT;
+            """),
     ];
 
     /// <summary>Connection string keyword and the standard PostgreSQL environment variable it falls back to.</summary>

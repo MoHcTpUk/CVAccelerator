@@ -1,7 +1,13 @@
-import { useState } from 'react'
+import { useState, type DragEvent } from 'react'
 import { asApiError } from '../api/client'
 import type { SaveSourceRequest, SourceDto } from '../api/types'
-import { useCreateSource, useDeleteSource, useSources, useUpdateSource } from '../hooks/useSources'
+import {
+  useCreateSource,
+  useDeleteSource,
+  useReorderSources,
+  useSources,
+  useUpdateSource,
+} from '../hooks/useSources'
 import { VacancyLink } from './ApplicationsHistory'
 import { ErrorPanel } from './ErrorPanel'
 
@@ -9,10 +15,23 @@ import { ErrorPanel } from './ErrorPanel'
 const MAX_NAME_LENGTH = 2000
 const MAX_COMMENT_LENGTH = 4000
 
-const COLUMNS = 4
+const COLUMNS = 5
+
+/** Marks a drag as one of this list's rows; a custom type also keeps text inputs from accepting the drop. */
+const DRAG_TYPE = 'application/x-cv-accelerator-source'
 
 /** `yyyy-MM-dd` as «08.11.2026»: a calendar day, so no time zone must shift it. */
 const formatDay = (day: string) => day.split('-').reverse().join('.')
+
+/** Where a dragged row would land: right before or after the row `id`. */
+type DropTarget = { id: number; after: boolean }
+
+/** `ids` with `moved` placed at `target`; `moved` must not be the target row itself. */
+function moveTo(ids: number[], moved: number, target: DropTarget) {
+  const rest = ids.filter(id => id !== moved)
+  const index = rest.indexOf(target.id) + (target.after ? 1 : 0)
+  return [...rest.slice(0, index), moved, ...rest.slice(index)]
+}
 
 /** The user's list of places to look for vacancies, each with the day it was last checked and a comment. */
 export function SourcesList() {
@@ -20,10 +39,55 @@ export function SourcesList() {
   const create = useCreateSource()
   const update = useUpdateSource()
   const remove = useDeleteSource()
+  const reorder = useReorderSources()
   const [adding, setAdding] = useState(false)
   const [editing, setEditing] = useState<number | null>(null)
+  const [dragged, setDragged] = useState<number | null>(null)
+  const [dropTarget, setDropTarget] = useState<DropTarget | null>(null)
 
   const all = sources.data ?? []
+
+  const startDrag = (e: DragEvent<HTMLElement>, id: number) => {
+    e.dataTransfer.setData(DRAG_TYPE, String(id))
+    e.dataTransfer.effectAllowed = 'move'
+    const row = e.currentTarget.closest('tr')
+    if (row) e.dataTransfer.setDragImage(row, 12, 12)
+    setDragged(id)
+  }
+  const endDrag = () => {
+    setDragged(null)
+    setDropTarget(null)
+  }
+  const dragOverRow = (e: DragEvent<HTMLTableRowElement>, id: number) => {
+    if (dragged === null) return
+    if (dragged === id) {
+      setDropTarget(null)
+      return
+    }
+    e.preventDefault()
+    e.dataTransfer.dropEffect = 'move'
+    const { top, height } = e.currentTarget.getBoundingClientRect()
+    const after = e.clientY > top + height / 2
+    setDropTarget(current => (current?.id === id && current.after === after ? current : { id, after }))
+  }
+  const dragLeaveRows = (e: DragEvent<HTMLTableSectionElement>) => {
+    if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDropTarget(null)
+  }
+  const dropOnRows = (e: DragEvent<HTMLTableSectionElement>) => {
+    if (dragged === null) return
+    e.preventDefault()
+    if (dropTarget) {
+      const ids = all.map(source => source.id)
+      const order = moveTo(ids, dragged, dropTarget)
+      if (order.some((id, index) => id !== ids[index])) reorder.mutate(order)
+    }
+    endDrag()
+  }
+  const rowClass = (id: number) => {
+    if (id === dragged) return 'source-dragged'
+    if (id !== dropTarget?.id) return undefined
+    return dropTarget.after ? 'source-drop-after' : 'source-drop-before'
+  }
 
   const closeAdding = () => {
     setAdding(false)
@@ -48,7 +112,11 @@ export function SourcesList() {
       </div>
       <ErrorPanel
         apiError={
-          asApiError(sources.error) ?? asApiError(create.error) ?? asApiError(update.error) ?? asApiError(remove.error)
+          asApiError(sources.error) ??
+          asApiError(create.error) ??
+          asApiError(update.error) ??
+          asApiError(remove.error) ??
+          asApiError(reorder.error)
         }
       />
       {adding && (
@@ -67,16 +135,21 @@ export function SourcesList() {
           <table className="history-table">
             <thead>
               <tr>
+                <th aria-label="Порядок" />
                 <th>Источник</th>
                 <th>Последняя дата проверки</th>
                 <th>Комментарий</th>
                 <th aria-label="Действия" />
               </tr>
             </thead>
-            <tbody>
+            <tbody onDragLeave={dragLeaveRows} onDrop={dropOnRows}>
               {all.map(source =>
                 editing === source.id ? (
-                  <tr key={source.id} className="history-details">
+                  <tr
+                    key={source.id}
+                    className={['history-details', rowClass(source.id)].filter(Boolean).join(' ')}
+                    onDragOver={e => dragOverRow(e, source.id)}
+                  >
                     <td colSpan={COLUMNS}>
                       <SourceForm
                         initial={source}
@@ -87,7 +160,19 @@ export function SourcesList() {
                     </td>
                   </tr>
                 ) : (
-                  <tr key={source.id}>
+                  <tr key={source.id} className={rowClass(source.id)} onDragOver={e => dragOverRow(e, source.id)}>
+                    <td className="source-handle-cell">
+                      <span
+                        className="source-handle"
+                        draggable={!reorder.isPending}
+                        title="Перетащите, чтобы изменить порядок"
+                        aria-hidden="true"
+                        onDragStart={e => startDrag(e, source.id)}
+                        onDragEnd={endDrag}
+                      >
+                        ⠿
+                      </span>
+                    </td>
                     <td className="history-url">
                       <VacancyLink text={source.name} />
                     </td>
