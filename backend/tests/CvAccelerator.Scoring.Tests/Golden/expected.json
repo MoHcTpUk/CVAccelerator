@@ -1,0 +1,91 @@
+{
+  "cjk_boundaries": {
+    "injectable_keywords": [],
+    "missing_keywords": [
+      "Java"
+    ],
+    "overall_score": 42.7,
+    "sub_scores": {
+      "date_consistency": 100.0,
+      "keyword_match": 66.7,
+      "section_completeness": 40.0,
+      "skills_coverage": 0.0,
+      "title_match": 0.0
+    }
+  },
+  "cyrillic": {
+    "injectable_keywords": [
+      "Docker"
+    ],
+    "missing_keywords": [
+      "работа в команде"
+    ],
+    "overall_score": 70.6,
+    "sub_scores": {
+      "date_consistency": 100.0,
+      "keyword_match": 60.0,
+      "section_completeness": 80.0,
+      "skills_coverage": 66.7,
+      "title_match": 75.0
+    }
+  },
+  "dotnet_symbols": {
+    "injectable_keywords": [
+      "C++",
+      "Kubernetes"
+    ],
+    "missing_keywords": [
+      "Java"
+    ],
+    "overall_score": 73.3,
+    "sub_scores": {
+      "date_consistency": 66.7,
+      "keyword_match": 66.7,
+      "section_completeness": 100.0,
+      "skills_coverage": 50.0,
+      "title_match": 100.0
+    }
+  },
+  "mixed_dates_title_overlap": {
+    "injectable_keywords": [],
+    "missing_keywords": [
+      "Roadmapping"
+    ],
+    "overall_score": 33.1,
+    "sub_scores": {
+      "date_consistency": 33.3,
+      "keyword_match": 50.0,
+      "section_completeness": 40.0,
+      "skills_coverage": 0.0,
+      "title_match": 25.0
+    }
+  },
+  "no_role_one_date": {
+    "injectable_keywords": [],
+    "missing_keywords": [
+      "Rust"
+    ],
+    "overall_score": 43.6,
+    "sub_scores": {
+      "date_consistency": null,
+      "keyword_match": 66.7,
+      "section_completeness": 40.0,
+      "skills_coverage": 0.0,
+      "title_match": null
+    }
+  },
+  "unstructured_fallback": {
+    "injectable_keywords": [],
+    "missing_keywords": [
+      "SQL"
+    ],
+    "overall_score": 13.3,
+    "sub_scores": {
+      "date_consistency": null,
+      "keyword_match": 0.0,
+      "section_completeness": 80.0,
+      "skills_coverage": 0.0,
+      "title_match": 0.0
+    }
+  }
+}

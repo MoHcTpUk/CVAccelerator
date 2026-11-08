@@ -11,6 +11,7 @@
     <ProjectReference Include="..\CvAccelerator.Llm.OpenRouter\CvAccelerator.Llm.OpenRouter.csproj" />
     <ProjectReference Include="..\CvAccelerator.Rendering.Latex\CvAccelerator.Rendering.Latex.csproj" />
     <ProjectReference Include="..\CvAccelerator.Export.Pdf\CvAccelerator.Export.Pdf.csproj" />
+    <ProjectReference Include="..\CvAccelerator.Scoring\CvAccelerator.Scoring.csproj" />
     <ProjectReference Include="..\CvAccelerator.Infrastructure\CvAccelerator.Infrastructure.csproj" />
   </ItemGroup>
 

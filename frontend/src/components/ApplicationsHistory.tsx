@@ -88,6 +88,7 @@ export function ApplicationsHistory({ highlightId = null }: Props) {
                 <th>Компания</th>
                 <th>Вакансия</th>
                 <th>Провайдер · агент · модель</th>
+                <th title="Совпадение CV с вакансией: базовое CV → итоговое">ATS score</th>
                 <th aria-label="Действия" />
               </tr>
             </thead>
@@ -155,7 +156,7 @@ function HistoryStats({
   )
 }
 
-const COLUMNS = 6
+const COLUMNS = 7
 
 interface RowProps {
   application: ApplicationDto
@@ -227,6 +228,9 @@ function HistoryRow({
         </td>
         <td className="hint">
           {formatLlm(a)}
+        </td>
+        <td title={a.atsScore ? `Базовое CV: ${a.atsScore.baseOverall.toFixed(1)}` : undefined}>
+          {a.atsScore ? a.atsScore.overall.toFixed(1) : '—'}
         </td>
         <td>
           <div className="history-actions">

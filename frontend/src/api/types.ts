@@ -25,6 +25,15 @@ export interface JobStepDto {
   /** The step's report of what it did (Markdown), e.g. the adaptation agent's summary of changes. */
   summary: string | null;
 }
+/** Components of the ATS score, 0–100; null — the component could not be evaluated. */
+export interface AtsSubScoresDto {
+  keywordMatch: number; skillsCoverage: number; titleMatch: number | null; sectionCompleteness: number;
+  dateConsistency: number | null
+}
+/** Match of the final CV with the vacancy, by the Resume Matcher formula; `baseOverall` is the base CV's score. */
+export interface AtsScoreDto {
+  overall: number; baseOverall: number; subScores: AtsSubScoresDto; missingKeywords: string[]; injectableKeywords: string[]
+}
 export interface JobErrorDto { step: string; message: string; details: string | null }
 export interface JobDto {
   id: string; status: JobStatus; providerId: string; agentId: string | null; modelId: string;
@@ -36,6 +45,8 @@ export interface JobDto {
   applicationId: number | null;
   /** The «Описание правок» an agent is working on now; set only while the CV is being refined. */
   refinementPrompt: string | null;
+  /** Null until calculated, or when it could not be: the step's message tells why. */
+  atsScore: AtsScoreDto | null;
 }
 /** Base and proposed CV, serialized identically by the server so a line diff shows only real changes. */
 export interface JobReviewDto { baseCv: string; proposedCv: string }
@@ -53,7 +64,7 @@ export interface ApplicationDto {
   providerId: string; agentId: string | null; modelId: string; adaptedAt: string; submittedAt: string;
   pdfFileName: string; pdfUrl: string; cvUrl: string; vacancyText: string | null;
   comment: string | null; color: ApplicationColor | null; isFavorite: boolean; isRejected: boolean;
-  isAnswered: boolean; isIgnored: boolean;
+  isAnswered: boolean; isIgnored: boolean; atsScore: AtsScoreDto | null;
 }
 export type ApplicationColor = 'red' | 'orange' | 'yellow' | 'green' | 'blue' | 'purple';
 /** Omitted fields stay as they are; an empty string clears the comment or the color. */

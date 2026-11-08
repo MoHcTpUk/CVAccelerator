@@ -63,6 +63,12 @@ public sealed class PostgresDatabase : IAsyncDisposable, IDisposable
             UPDATE sources SET sort_order = id;
             ALTER TABLE sources ALTER COLUMN sort_order DROP DEFAULT;
             """),
+        (6, """
+            ALTER TABLE applications
+                ADD COLUMN ats_score real NULL,
+                ADD COLUMN ats_score_base real NULL,
+                ADD COLUMN ats_details jsonb NULL;
+            """),
     ];
 
     /// <summary>Connection string keyword and the standard PostgreSQL environment variable it falls back to.</summary>

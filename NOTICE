@@ -1,0 +1,6 @@
+CV Accelerator includes code ported from third-party software.
+
+Resume Matcher v1.4.0 — https://github.com/srbhr/Resume-Matcher
+Licensed under the Apache License, Version 2.0: https://www.apache.org/licenses/LICENSE-2.0
+The ATS score formula and the keyword matching rules (apps/backend/app/services/ats.py and
+apps/backend/app/services/refiner.py) were rewritten in C# in backend/src/CvAccelerator.Scoring/ResumeMatcherScorer.cs.

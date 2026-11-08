@@ -1,4 +1,6 @@
+using System.Text.Json;
 using CvAccelerator.Core.Applications;
+using CvAccelerator.Core.Scoring;
 using CvAccelerator.Infrastructure.Database;
 using Dapper;
 using Npgsql;
@@ -16,7 +18,7 @@ public sealed class PostgresApplicationStore(PostgresDatabase database) : IAppli
         vacancy_text AS VacancyText, provider_id AS ProviderId, agent_id AS AgentId, model_id AS ModelId,
         adapted_at AS AdaptedAt, submitted_at AS SubmittedAt, pdf_file_name AS PdfFileName,
         comment AS Comment, color AS Color, is_favorite AS IsFavorite, is_rejected AS IsRejected,
-        is_answered AS IsAnswered, is_ignored AS IsIgnored
+        is_answered AS IsAnswered, is_ignored AS IsIgnored, ats_details::text AS AtsDetails
         """;
 
     public Task InitializeAsync(CancellationToken ct = default) => database.InitializeAsync(ct);
@@ -149,9 +151,11 @@ public sealed class PostgresApplicationStore(PostgresDatabase database) : IAppli
             """
             INSERT INTO applications (job_id, company_name, vacancy_url, vacancy_text, provider_id, agent_id,
                                       model_id, adapted_at, submitted_at, cv_json, pdf, pdf_file_name, comment,
-                                      color, is_favorite, is_rejected, is_answered)
+                                      color, is_favorite, is_rejected, is_answered, ats_score, ats_score_base,
+                                      ats_details)
             VALUES (@JobId, @CompanyName, @VacancyUrl, @VacancyText, @ProviderId, @AgentId, @ModelId, @AdaptedAt,
-                    @SubmittedAt, @CvJson, @Pdf, @PdfFileName, @Comment, @Color, @IsFavorite, @IsRejected, @IsAnswered)
+                    @SubmittedAt, @CvJson, @Pdf, @PdfFileName, @Comment, @Color, @IsFavorite, @IsRejected, @IsAnswered,
+                    @AtsScore, @AtsScoreBase, CAST(@AtsDetails AS jsonb))
             RETURNING id
             """,
             new
@@ -174,6 +178,9 @@ public sealed class PostgresApplicationStore(PostgresDatabase database) : IAppli
                 IsFavorite = isFavorite,
                 IsRejected = isRejected,
                 IsAnswered = isAnswered,
+                AtsScore = application.AtsScore?.Overall,
+                AtsScoreBase = application.AtsScore?.BaseOverall,
+                AtsDetails = application.AtsScore is { } score ? JsonSerializer.Serialize(score, JsonSerializerOptions.Web) : null,
             },
             cancellationToken: ct));
 
@@ -198,11 +205,12 @@ public sealed class PostgresApplicationStore(PostgresDatabase database) : IAppli
         public bool IsRejected { get; init; }
         public bool IsAnswered { get; init; }
         public bool IsIgnored { get; init; }
+        public string? AtsDetails { get; init; }
 
         public ApplicationRecord ToRecord() => new(
             Id, JobId, CompanyName, VacancyUrl, VacancyText, ProviderId, NullIfEmpty(AgentId), ModelId,
             ToUtc(AdaptedAt), ToUtc(SubmittedAt), PdfFileName, Comment, Color, IsFavorite, IsRejected, IsAnswered,
-            IsIgnored);
+            IsIgnored, AtsDetails is null ? null : JsonSerializer.Deserialize<AtsScoreResult>(AtsDetails, JsonSerializerOptions.Web));
 
         // Npgsql reads timestamptz as a UTC DateTime.
         private static DateTimeOffset ToUtc(DateTime value) => new(DateTime.SpecifyKind(value, DateTimeKind.Utc));

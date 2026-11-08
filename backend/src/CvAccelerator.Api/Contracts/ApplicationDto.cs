@@ -1,5 +1,6 @@
 using CvAccelerator.Api.Endpoints;
 using CvAccelerator.Core.Applications;
+using CvAccelerator.Core.Scoring;
 
 namespace CvAccelerator.Api.Contracts;
 
@@ -37,7 +38,8 @@ public sealed record ApplicationDto(
     bool IsFavorite,
     bool IsRejected,
     bool IsAnswered,
-    bool IsIgnored)
+    bool IsIgnored,
+    AtsScoreResult? AtsScore)
 {
     public static ApplicationDto From(ApplicationRecord record, bool withVacancyText = false) => new(
         record.Id,
@@ -58,5 +60,6 @@ public sealed record ApplicationDto(
         record.IsFavorite,
         record.IsRejected,
         record.IsAnswered,
-        record.IsIgnored);
+        record.IsIgnored,
+        record.AtsScore);
 }

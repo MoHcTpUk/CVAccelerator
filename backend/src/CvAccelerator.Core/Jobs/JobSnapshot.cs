@@ -1,4 +1,5 @@
 using CvAccelerator.Core.Pipeline;
+using CvAccelerator.Core.Scoring;
 
 namespace CvAccelerator.Core.Jobs;
 
@@ -74,6 +75,9 @@ public sealed record JobSnapshot
     /// <summary>Set once the result is recorded in the application history (<see cref="Applications.IApplicationStore"/>).</summary>
     public long? ApplicationId { get; init; }
 
+    /// <summary>Match of the final CV with the vacancy; <c>null</c> until calculated, or when it could not be.</summary>
+    public AtsScoreResult? AtsScore { get; init; }
+
     public static JobSnapshot CreateQueued(
         JobId id,
         AdaptationRequest request,
@@ -126,6 +130,7 @@ public sealed record JobSnapshot
             CurrentStep = reviewStep,
             PausedAtStep = reviewStep,
             ReviewRequestedAt = now,
+            AtsScore = null,
             Steps = [.. Steps.Select((s, i) => i == reviewIndex
                 ? s with { Status = JobStepStatus.Running, FinishedAt = null, Message = reviewMessage }
                 : i > reviewIndex

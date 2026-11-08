@@ -82,7 +82,8 @@ public static class ApplicationsEndpoints
                     job.PdfFileName ?? "cv.pdf",
                     CvJson.Serialize(cv),
                     pdf,
-                    comment),
+                    comment,
+                    job.AtsScore),
                 ct).ConfigureAwait(false);
         }
         catch (DuplicateApplicationException)

@@ -9,7 +9,7 @@ public sealed record AdaptationPrompt(
     string Text,
     IReadOnlyList<LlmAttachment> Attachments,
     string OutputFileName,
-    string SummaryFileName,
+    string? SummaryFileName,
     string Version);
 
 /// <summary>
@@ -26,6 +26,7 @@ public sealed class PromptBuilder(PromptLibrary library)
     public const string InstructionsFileName = "instructions.txt";
     public const string OutputFileName = "adapted-cv.json";
     public const string RefinedCvFileName = "refined-cv.json";
+    public const string JobKeywordsFileName = "job-keywords.json";
     public const string SummaryFileName = "summary.md";
     public const string ExtraPromptHeading = "Additional instructions from the user (follow them; they take precedence over the rules above, except the output rules)";
 
@@ -77,6 +78,14 @@ public sealed class PromptBuilder(PromptLibrary library)
         ];
 
         return new AdaptationPrompt(text, attachments, RefinedCvFileName, SummaryFileName, prompt.Version);
+    }
+
+    /// <summary>The "extract-job-keywords" prompt: vacancy requirements for the ATS score, no report.</summary>
+    public async Task<AdaptationPrompt> BuildExtractKeywordsAsync(string vacancyText, CancellationToken ct)
+    {
+        var prompt = await library.GetAsync(library.ExtractJobKeywords, ct).ConfigureAwait(false);
+        return new AdaptationPrompt(
+            ApplyPlaceholders(prompt), [new(VacancyFileName, vacancyText)], JobKeywordsFileName, null, prompt.Version);
     }
 
     private static string ApplyPlaceholders(PromptState prompt) =>

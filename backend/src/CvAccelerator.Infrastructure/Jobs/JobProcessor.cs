@@ -144,6 +144,7 @@ public sealed partial class JobProcessor(
     {
         var pdf = context.Artifacts.Get(ArtifactKeys.Pdf);
         context.Artifacts.TryGet(ArtifactKeys.AdaptedCv, out var cv);
+        context.Artifacts.TryGet(ArtifactKeys.AtsScore, out var atsScore);
         var fileName = fileNameBuilder.Build(cv);
 
         await store.SavePdfAsync(id, pdf, ct).ConfigureAwait(false);
@@ -157,6 +158,7 @@ public sealed partial class JobProcessor(
                 FinishedAt = timeProvider.GetUtcNow(),
                 CurrentStep = null,
                 PdfFileName = fileName,
+                AtsScore = atsScore,
             },
             ct).ConfigureAwait(false);
 

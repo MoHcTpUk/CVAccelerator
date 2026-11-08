@@ -1,0 +1,85 @@
+[
+  {
+    "name": "dotnet_symbols",
+    "keywords": { "role": ".NET Engineer", "required_skills": ["C#", ".NET", "C++", "ASP.NET Core"], "preferred_skills": ["Kubernetes", "Java"], "keywords": ["microservices", "CI/CD", "c#"] },
+    "resume": {
+      "personalInfo": { "name": "Test Person", "title": ".NET Engineer", "email": "t@example.com", "phone": "", "location": "Berlin" },
+      "summary": "Backend developer working with C# and ASP.NET Core microservices.",
+      "workExperience": [ { "title": "Developer", "company": "Acme", "location": "Berlin", "years": "Mar 2022 -- Present", "description": ["Built JavaScript tools and CI/CD pipelines", "Moved services to .NET 10"] } ],
+      "education": [ { "institution": "TU", "degree": "BSc Computer Science", "years": "2013 -- 2017", "description": null } ],
+      "personalProjects": [],
+      "additional": { "technicalSkills": ["C#", ".NET"], "languages": ["English"], "certificationsTraining": [], "awards": [] }
+    },
+    "master": {
+      "summary": "Worked on Kubernetes clusters.",
+      "workExperience": [], "education": [], "personalProjects": [],
+      "additional": { "technicalSkills": ["C++"], "languages": [], "certificationsTraining": [], "awards": [] }
+    }
+  },
+  {
+    "name": "cyrillic",
+    "keywords": { "role": "Разработчик баз данных", "required_skills": ["PostgreSQL", "оптимизация запросов"], "preferred_skills": ["Docker"], "keywords": ["базы данных", "работа в команде"] },
+    "resume": {
+      "personalInfo": { "name": "Иван Иванов", "title": "Старший разработчик", "email": "", "phone": "+7000", "location": "Москва" },
+      "summary": "Разработчик баз данных, оптимизация запросов в PostgreSQL.",
+      "workExperience": [ { "title": "Разработчик", "company": "Компания", "location": "", "years": "2019 -- 2024", "description": ["Проектировал базы данных"] } ],
+      "education": [],
+      "personalProjects": [],
+      "additional": { "technicalSkills": ["PostgreSQL"], "languages": ["Русский"], "certificationsTraining": [], "awards": [] }
+    },
+    "master": {
+      "summary": "", "workExperience": [], "education": [], "personalProjects": [],
+      "additional": { "technicalSkills": ["Docker"], "languages": [], "certificationsTraining": [], "awards": [] }
+    }
+  },
+  {
+    "name": "mixed_dates_title_overlap",
+    "keywords": { "role": "Senior Product Manager of Payments", "required_skills": ["Roadmapping"], "preferred_skills": [], "keywords": ["Agile"] },
+    "resume": {
+      "personalInfo": { "name": "A", "title": "Lead Product Manager", "email": "a@b.c", "phone": "", "location": "" },
+      "summary": "",
+      "workExperience": [
+        { "title": "PM", "company": "X", "location": "", "years": "Jan 2020 - Mar 2023", "description": [] },
+        { "title": "PM", "company": "Y", "location": "", "years": "2018-05 - 01/2020", "description": ["Agile"] },
+        { "title": "PM", "company": "Z", "location": "", "years": "Sep '15 - 2017", "description": [] }
+      ],
+      "education": [], "personalProjects": [],
+      "additional": { "technicalSkills": [], "languages": [], "certificationsTraining": [], "awards": [] }
+    },
+    "master": { "summary": "", "workExperience": [], "education": [], "personalProjects": [], "additional": {} }
+  },
+  {
+    "name": "no_role_one_date",
+    "keywords": { "role": "", "required_skills": [], "preferred_skills": [], "keywords": ["Go", "Rust", "gRPC"] },
+    "resume": {
+      "personalInfo": { "name": "B", "title": "Engineer", "email": "", "phone": "", "location": "" },
+      "summary": "Go developer",
+      "workExperience": [ { "title": "Dev", "company": "Q", "location": "", "years": "2021", "description": ["gRPC services"] } ],
+      "education": [], "personalProjects": [],
+      "additional": { "technicalSkills": [], "languages": [], "certificationsTraining": [], "awards": [] }
+    },
+    "master": { "summary": "", "workExperience": [], "education": [], "personalProjects": [], "additional": {} }
+  },
+  {
+    "name": "unstructured_fallback",
+    "keywords": { "role": "Analyst", "required_skills": ["SQL"], "preferred_skills": [], "keywords": [] },
+    "resume": {
+      "personalInfo": { "name": "C", "title": "Skills and Experience Profile", "email": "c@d.e", "phone": "", "location": "" },
+      "summary": "", "workExperience": [], "education": [], "personalProjects": [],
+      "additional": { "technicalSkills": [], "languages": [], "certificationsTraining": [], "awards": [] }
+    },
+    "master": { "summary": "", "workExperience": [], "education": [], "personalProjects": [], "additional": {} }
+  },
+  {
+    "name": "cjk_boundaries",
+    "keywords": { "role": "工程师", "required_skills": ["Python", "数据库"], "preferred_skills": ["Java"], "keywords": [] },
+    "resume": {
+      "personalInfo": { "name": "D", "title": "高级工程师", "email": "d@e.f", "phone": "", "location": "" },
+      "summary": "使用Python开发数据库系统",
+      "workExperience": [], "education": [],
+      "personalProjects": [ { "name": "P", "role": "Lead", "years": "2020 -- 2021", "description": ["JavaScript"] } ],
+      "additional": { "technicalSkills": [], "languages": [], "certificationsTraining": [], "awards": [] }
+    },
+    "master": { "summary": "", "workExperience": [], "education": [], "personalProjects": [], "additional": {} }
+  }
+]

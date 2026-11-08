@@ -109,7 +109,8 @@ public sealed partial class CvAdaptationStep(
         }
     }
 
-    private static string StripFence(string text)
+    /// <summary>Removes one enclosing Markdown fence, if the text has it.</summary>
+    public static string StripFence(string text)
     {
         if (!text.StartsWith("```", StringComparison.Ordinal))
             return text;

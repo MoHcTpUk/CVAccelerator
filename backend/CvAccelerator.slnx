@@ -8,5 +8,9 @@
     <Project Path="src/CvAccelerator.Llm.Orca/CvAccelerator.Llm.Orca.csproj" />
     <Project Path="src/CvAccelerator.Llm.OpenRouter/CvAccelerator.Llm.OpenRouter.csproj" />
     <Project Path="src/CvAccelerator.Rendering.Latex/CvAccelerator.Rendering.Latex.csproj" />
+    <Project Path="src/CvAccelerator.Scoring/CvAccelerator.Scoring.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/CvAccelerator.Scoring.Tests/CvAccelerator.Scoring.Tests.csproj" />
   </Folder>
 </Solution>

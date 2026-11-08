@@ -708,6 +708,24 @@ input[aria-invalid='true'] {
   margin: 8px 0 0;
 }
 
+.ats-score-total {
+  margin: 0;
+  font-size: 1.25em;
+  font-weight: 600;
+}
+
+.ats-score-table {
+  margin-top: 8px;
+  border-collapse: collapse;
+}
+
+.ats-score-table th,
+.ats-score-table td {
+  padding: 2px 16px 2px 0;
+  font-weight: normal;
+  text-align: left;
+}
+
 .error-panel {
   background: var(--error-bg);
   border-color: var(--error);

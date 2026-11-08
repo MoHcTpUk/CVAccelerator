@@ -37,15 +37,21 @@ public sealed partial class PromptLibrary
     public const string AdaptCvResourceName = "CvAccelerator.Adaptation.Prompts.adapt-cv.md";
     public const string RefineCvId = "refine-cv";
     public const string RefineCvResourceName = "CvAccelerator.Adaptation.Prompts.refine-cv.md";
+    public const string ExtractJobKeywordsId = "extract-job-keywords";
+    public const string ExtractJobKeywordsResourceName = "CvAccelerator.Adaptation.Prompts.extract-job-keywords.md";
 
     private readonly IUserTextStore _store;
 
     public PromptLibrary(IUserTextStore store)
-        : this(store, LoadEmbeddedTemplate(AdaptCvResourceName), LoadEmbeddedTemplate(RefineCvResourceName))
+        : this(
+            store,
+            LoadEmbeddedTemplate(AdaptCvResourceName),
+            LoadEmbeddedTemplate(RefineCvResourceName),
+            LoadEmbeddedTemplate(ExtractJobKeywordsResourceName))
     {
     }
 
-    internal PromptLibrary(IUserTextStore store, string adaptCvTemplate, string refineCvTemplate)
+    internal PromptLibrary(IUserTextStore store, string adaptCvTemplate, string refineCvTemplate, string extractJobKeywordsTemplate)
     {
         ArgumentNullException.ThrowIfNull(store);
         _store = store;
@@ -85,12 +91,27 @@ public sealed partial class PromptLibrary
                 new("{{SUMMARY_FILE}}", PromptBuilder.SummaryFileName, "файл с отчётом об изменениях для UI"),
             ]);
 
-        Definitions = [AdaptCv, RefineCv];
+        var (extractVersion, extractText) = ParseTemplate(extractJobKeywordsTemplate);
+        ExtractJobKeywords = new PromptDefinition(
+            ExtractJobKeywordsId,
+            "Извлечение требований для ATS score",
+            "Инструкции агенту: какие требования и ключевые слова взять из вакансии для расчёта ATS score. " +
+            "Результат должен оставаться JSON с полями role, required_skills, preferred_skills и keywords.",
+            extractVersion,
+            extractText,
+            [
+                new("{{VACANCY_FILE}}", PromptBuilder.VacancyFileName, "файл с текстом вакансии"),
+                new("{{OUTPUT_FILE}}", PromptBuilder.JobKeywordsFileName, "файл, в который агент пишет JSON с требованиями"),
+            ]);
+
+        Definitions = [AdaptCv, RefineCv, ExtractJobKeywords];
     }
 
     public PromptDefinition AdaptCv { get; }
 
     public PromptDefinition RefineCv { get; }
+
+    public PromptDefinition ExtractJobKeywords { get; }
 
     public IReadOnlyList<PromptDefinition> Definitions { get; }
 

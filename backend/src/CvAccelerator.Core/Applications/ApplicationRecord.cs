@@ -1,3 +1,5 @@
+using CvAccelerator.Core.Scoring;
+
 namespace CvAccelerator.Core.Applications;
 
 /// <summary>A CV sent to an employer, as listed in the history (without the CV and PDF themselves).</summary>
@@ -30,7 +32,8 @@ public sealed record ApplicationRecord(
     bool IsFavorite = false,
     bool IsRejected = false,
     bool IsAnswered = false,
-    bool IsIgnored = false);
+    bool IsIgnored = false,
+    AtsScoreResult? AtsScore = null);
 
 /// <summary>
 /// Change of the user's marks on an application: null leaves a field as is, an empty string clears it. Marking the
@@ -61,4 +64,5 @@ public sealed record NewApplication(
     string PdfFileName,
     string CvJson,
     byte[] Pdf,
-    string? Comment = null);
+    string? Comment = null,
+    AtsScoreResult? AtsScore = null);

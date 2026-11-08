@@ -146,7 +146,7 @@ cd out/app && ASPNETCORE_URLS=http://localhost:5080 dotnet CvAccelerator.Api.dll
 
 | Секция | Ключ | По умолчанию | Назначение |
 |--------|------|--------------|------------|
-| `Pipeline` | `Steps` | `["adapt", "review", "render-latex", "export-pdf"]` | шаги по порядку; `copy-base-cv` вместо `adapt` — офлайн; без `review` пауза на проверку невозможна |
+| `Pipeline` | `Steps` | `["adapt", "review", "ats-score", "render-latex", "export-pdf"]` | шаги по порядку; `copy-base-cv` вместо `adapt` — офлайн; без `review` пауза на проверку невозможна |
 | | `RequiredArtifacts` | `["pdf"]` | что цепочка обязана произвести (проверяется при старте) |
 | `Jobs` | `MaxConcurrency` | `3` | одновременно выполняемые задачи — вакансии во вкладках UI работают параллельно, сверх лимита ждут в `Queued`; задача на проверке места не занимает. Каждая задача Orca — отдельный процесс Claude Code и вкладка Orca (в спайке проверено 2 параллельно), плюс лимиты подписки |
 | | `QueueCapacity` | `100` | очередь; сверх — `503` |

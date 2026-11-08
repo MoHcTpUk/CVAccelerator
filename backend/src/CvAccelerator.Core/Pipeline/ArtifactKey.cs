@@ -1,5 +1,6 @@
 using CvAccelerator.Core.Cv;
 using CvAccelerator.Core.Rendering;
+using CvAccelerator.Core.Scoring;
 
 namespace CvAccelerator.Core.Pipeline;
 
@@ -43,6 +44,7 @@ public sealed class ArtifactKey<T> : ArtifactKey where T : notnull
 public static class ArtifactKeys
 {
     public static readonly ArtifactKey<CvDocument> AdaptedCv = new("adapted-cv");
+    public static readonly ArtifactKey<AtsScoreResult> AtsScore = new("ats-score");
     public static readonly ArtifactKey<LatexDocument> Latex = new("latex");
     public static readonly ArtifactKey<byte[]> Pdf = new("pdf");
 }

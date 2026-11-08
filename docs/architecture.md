@@ -99,7 +99,7 @@ public sealed class PipelineContext
   произведён предыдущим шагом, `RequiredArtifacts` произведены; иначе `PipelineConfigurationException` и приложение
   не стартует.
   ```json
-  "Pipeline": { "Steps": [ "adapt", "review", "render-latex", "export-pdf" ], "RequiredArtifacts": [ "pdf" ] }
+  "Pipeline": { "Steps": [ "adapt", "review", "ats-score", "render-latex", "export-pdf" ], "RequiredArtifacts": [ "pdf" ] }
   ```
 - Шаг `copy-base-cv` (без LLM) кладёт базовое CV как `adapted-cv` — офлайн-режим:
   `Pipeline__Steps__0=copy-base-cv` (элементы массива переопределяются по индексу).
@@ -127,7 +127,22 @@ public sealed class PipelineContext
   (`JobSnapshot.Cancel`; `JobProcessor` пропускает отменённую задачу, взятую из очереди). Для `Running` —
   `IJobCanceller` (`RunningJobs`) отменяет токен задачи; пайплайн прерывается, процессор помечает задачу `Cancelled`.
   Выполнявшийся шаг становится `Failed` с сообщением «Выполнение отменено».
-- Будущие шаги добавляются без правки существующих: `ats-score`, `cover-letter`, `translate`, `export-docx` и т.д.
+- Будущие шаги добавляются без правки существующих: `cover-letter`, `translate`, `export-docx` и т.д.
+- **ATS score** (`AtsScoreStep`, `ats-score`, Reads `adapted-cv`, Writes `ats-score`, проект `CvAccelerator.Scoring`).
+  Стоит после `review`, поэтому оценивается итоговое CV с правками пользователя. Отдельный вызов LLM (промпт
+  `extract-job-keywords`) извлекает из вакансии `role`, `required_skills`, `preferred_skills`, `keywords`; затем
+  детерминированный `ResumeMatcherScorer` считает score базового и итогового CV на одних и тех же словах. Шаг
+  необязательный: любая ошибка, кроме отмены задачи, оставляет `atsScore = null` с сообщением «Score не рассчитан: …», PDF
+  собирается дальше. Результат: `JobDto.atsScore`, колонки `ats_score`, `ats_score_base`, `ats_details` таблицы `applications`.
+  - Формула — порт Resume Matcher v1.4.0 (Apache-2.0, `services/ats.py` и функции ключевых слов из `services/refiner.py`):
+    ключевые слова 40%, навыки 20%, название должности 15%, полнота разделов 15%, единый формат дат 10%; неоцениваемый
+    компонент отдаёт вес остальным. Совместимость закреплена эталонами `backend/tests/CvAccelerator.Scoring.Tests/Golden`
+    (`generate.py` считает их настоящим кодом upstream; при обновлении сверить `ats.py` и пересобрать эталоны).
+  - Ограничения. Это дословное совпадение со словами вакансии, а не балл конкретной ATS и не проверка правдивости: промпт
+    `adapt-cv` разрешает добавлять навыки и достижения, поэтому рост score ожидаем по построению. `meta` не учитывается.
+    При разных языках вакансии и CV keyword match будет низким. На экране проверки score ещё не виден. Каждая задача — один
+    дополнительный вызов LLM (для Orca — воркер); при повторном подтверждении слова извлекаются заново и значения могут
+    немного отличаться.
 
 ## 5. Подсистема 1 — Адаптация CV (LLM)
 
@@ -492,4 +507,4 @@ Modern эталона, плюс кириллица; Latin Modern кирилли�
 Реализовано полностью по плану из 8 частей — [`docs/plan/`](plan/README.md); журнал, отклонения и открытые риски —
 [`docs/plan/PROGRESS.md`](plan/PROGRESS.md); сквозная проверка — [`docs/e2e-report.md`](e2e-report.md).
 Не реализовано в этой итерации (кандидаты на следующую): SSE-прогресс, персистентный job store,
-другие агенты в каталоге, шаги `ats-score`, `cover-letter`.
+другие агенты в каталоге, шаг `cover-letter`.

@@ -1,6 +1,7 @@
 using CvAccelerator.Core.Jobs;
 using CvAccelerator.Api.Endpoints;
 using CvAccelerator.Core.Pipeline;
+using CvAccelerator.Core.Scoring;
 
 namespace CvAccelerator.Api.Contracts;
 
@@ -39,7 +40,8 @@ public sealed record JobDto(
     string? FileName,
     string? ReviewUrl,
     long? ApplicationId,
-    string? RefinementPrompt)
+    string? RefinementPrompt,
+    AtsScoreResult? AtsScore)
 {
     public static JobDto From(JobSnapshot job)
     {
@@ -70,7 +72,8 @@ public sealed record JobDto(
             succeeded ? job.PdfFileName : null,
             JobsEndpoints.CanReview(job) ? JobsEndpoints.ReviewPath(job.Id) : null,
             job.ApplicationId,
-            job.RefinementPrompt);
+            job.RefinementPrompt,
+            job.AtsScore);
     }
 
     private static JobErrorDto From(PipelineError error) => new(error.Step, error.Message, error.Details);

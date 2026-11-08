@@ -28,6 +28,7 @@ import { LlmSelector } from './LlmSelector'
 import { PdfPreview } from './PdfPreview'
 import { PipelineTabs, type PipelineTab } from './PipelineTabs'
 import { ResetButton } from './ResetButton'
+import { AtsScorePanel } from './AtsScorePanel'
 import { StepPanel } from './StepPanel'
 import { SubmittedButton } from './SubmittedButton'
 import { VacancyInput } from './VacancyInput'
@@ -306,6 +307,7 @@ export function VacancyWorkspace({ tab, hidden, onChange, shared, onOpenApplicat
           {step.name === 'review' && current.status === 'Succeeded' && !current.reviewUrl && (
             <p className="hint">CV отмечено как отправленное: изменить и пересобрать PDF уже нельзя.</p>
           )}
+          {step.name === 'ats-score' && current.atsScore && <AtsScorePanel score={current.atsScore} />}
           {errorTab === step.name && <ErrorPanel jobError={jobError} />}
           {step.name === 'export-pdf' && current.status === 'Succeeded' && (
             <section className="preview-panel" aria-label="Результат PDF">

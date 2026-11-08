@@ -11,6 +11,7 @@ using CvAccelerator.Infrastructure;
 using CvAccelerator.Llm.OpenRouter;
 using CvAccelerator.Llm.Orca;
 using CvAccelerator.Rendering.Latex;
+using CvAccelerator.Scoring;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Options;
 using Serilog;
@@ -36,6 +37,7 @@ if (orcaEnabled)
 builder.Services.AddOpenRouterLlmClient(builder.Configuration);
 builder.Services.AddLatexRendering(builder.Configuration);
 builder.Services.AddPdfExport(builder.Configuration);
+builder.Services.AddCvScoring();
 
 // On shutdown the Orca client must have time to stop its worker and close the terminal.
 if (orcaEnabled)
