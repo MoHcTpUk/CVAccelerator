@@ -1,4 +1,4 @@
-<!-- prompt: adapt-cv v5 -->
+<!-- prompt: adapt-cv v6 -->
 # Task: tailor a CV (JSON Resume) to a job vacancy for ATS screening
 
 Input files, located in the job folder (the folder that contains this instructions file):
@@ -20,13 +20,11 @@ Write the adapted CV to `{{OUTPUT_FILE}}` in the same job folder, using the SAME
    Use `{{ACHIEVEMENTS_FILE}}` as the main source of new highlights: match each achievement to its `work` item by the
    employer or period it mentions (one that names neither belongs to the most recent job; never move an achievement
    to another employer), pick the ones relevant to the vacancy and rephrase them with the vacancy's keywords, keeping
-   their facts and metrics. Prefer them to invented achievements.
-   You MAY invent achievements, metrics and projects that are absent from the base CV and `{{ACHIEVEMENTS_FILE}}`, as
-   long as they are plausible for the role, the employer and the period and match the vacancy's requirements.
+   their facts and metrics.
 4. Use the exact keyword spellings from the vacancy (ATS matches literally). For acronyms use both forms once,
    e.g. "Continuous Integration/Continuous Delivery (CI/CD)".
-5. Skills: put vacancy-relevant keywords first. You MAY add skills and technologies required by the vacancy even if
-   they are absent from the base CV. Drop clearly irrelevant ones if space is needed. At most 25 technical keywords in total.
+5. Skills: put vacancy-relevant keywords first. Drop clearly irrelevant ones if space is needed. At most 25 technical
+   keywords in total.
 6. Never change contact data (`basics.name`, `email`, `phone`, `url`, `location`, `profiles`), employers, dates or education.
 7. Fill `meta.targetCompany` (company name from the vacancy, or null if it is not stated), `meta.targetPosition`
    (job title from the vacancy) and `meta.atsKeywords` (10–25 most important vacancy keywords, exact spelling).

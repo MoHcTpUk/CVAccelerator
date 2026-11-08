@@ -35,6 +35,32 @@ public sealed class PromptBuilder(PromptLibrary library)
 
     private const int MaxKeywordLength = 80;
 
+    private const string AllowInventionSection = """
+
+
+        ## Invented content
+        You MAY invent achievements, metrics and projects that are absent from the base CV and `{{ACHIEVEMENTS_FILE}}`, as
+        long as they are plausible for the role, the employer and the period and match the vacancy's requirements.
+
+        You MAY add skills and technologies required by the vacancy even if
+        they are absent from the base CV.
+
+        If you think it's necessary to come up with a metric or an achievement that wasn't in original CV to successfully pass the ATS and make resume a better fit for the job - go ahead and do it, but make sure it's a genuine metric that sounds and looks realistic.
+
+        """;
+
+    private const string ForbidInventionSection = """
+
+
+        ## Invented content
+        This section takes precedence over every rule above, including the ATS keywords section.
+
+        Do NOT invent anything. Every achievement, metric, project, responsibility, skill and technology in the CV must come from the base CV or `{{ACHIEVEMENTS_FILE}}`. You may rephrase, reorder and shorten them, but must keep their facts and numbers.
+
+        Do NOT add skills or technologies required by the vacancy if they are absent from the base CV and `{{ACHIEVEMENTS_FILE}}`. Leave out a vacancy keyword rather than claim experience the candidate has not stated, even if that lowers the ATS score.
+
+        """;
+
     private static readonly JsonSerializerOptions KeywordsJsonOptions = new()
     {
         WriteIndented = true,
@@ -50,6 +76,7 @@ public sealed class PromptBuilder(PromptLibrary library)
         var text = ApplyPlaceholders(prompt);
         // Appended after the main prompt, so they work with the user's edit of the template too.
         text += KeywordsSection(keywords);
+        text += ApplyPlaceholders(prompt, request.AllowInvention ? AllowInventionSection : ForbidInventionSection);
         if (!string.IsNullOrWhiteSpace(request.ExtraPrompt))
             text += $"\n\n## {ExtraPromptHeading}\n{request.ExtraPrompt.Trim()}\n";
 
@@ -150,7 +177,10 @@ public sealed class PromptBuilder(PromptLibrary library)
         && !term.Any(c => char.IsControl(c) || c == '`');
 
     private static string ApplyPlaceholders(PromptState prompt) =>
+        ApplyPlaceholders(prompt, $"<!-- prompt: {prompt.Version} -->\n{prompt.Text}");
+
+    private static string ApplyPlaceholders(PromptState prompt, string text) =>
         prompt.Definition.Placeholders.Aggregate(
-            $"<!-- prompt: {prompt.Version} -->\n{prompt.Text}",
+            text,
             (current, placeholder) => current.Replace(placeholder.Name, placeholder.Value, StringComparison.Ordinal));
 }

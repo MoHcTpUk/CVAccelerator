@@ -16,6 +16,8 @@ export interface CreateJobRequest {
   achievements?: string;
   /** The user's instructions for this vacancy, appended to the adaptation prompt; optional. */
   extraPrompt?: string;
+  /** The agent may invent achievements, metrics and skills absent from the candidate's data; left out — it must not. */
+  allowInvention?: boolean;
 }
 export interface CreateJobResponse { jobId: string }
 export interface JobStepDto {
