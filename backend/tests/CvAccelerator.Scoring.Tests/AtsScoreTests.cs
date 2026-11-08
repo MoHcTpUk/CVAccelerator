@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using CvAccelerator.Adaptation;
 using CvAccelerator.Adaptation.Llm;
 using CvAccelerator.Adaptation.Prompts;
 using CvAccelerator.Core.Cv;
@@ -130,7 +131,7 @@ public sealed class AtsScoreTests
     }
 
     private static AtsScoreStep Step(ILlmClient llm) =>
-        new(new PromptBuilder(new PromptLibrary(new EmptyTexts())), llm, NullLogger<AtsScoreStep>.Instance);
+        new(new JobKeywordExtractor(new PromptBuilder(new PromptLibrary(new EmptyTexts())), llm), NullLogger<AtsScoreStep>.Instance);
 
     private static CvDocument BaseCv() => new() { Basics = new CvBasics { Summary = "Developer" } };
 

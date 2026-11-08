@@ -113,6 +113,8 @@ public sealed partial class JobProcessor(
                 context.Artifacts.Set(ArtifactKeys.AdaptedCv, approvedCv);
                 // The checkpoint is skipped on resume: its result is the approved CV.
                 await SaveStepArtifactAsync(id, resumeAfter!, [ArtifactKeys.AdaptedCv], context.Artifacts).ConfigureAwait(false);
+                if (snapshot.JobKeywords is { } keywords)
+                    context.Artifacts.Set(ArtifactKeys.JobKeywords, keywords);
             }
 
             var result = await pipelineRunner.RunAsync(context, jobCt).ConfigureAwait(false);
@@ -168,6 +170,7 @@ public sealed partial class JobProcessor(
     private async Task PauseAsync(JobId id, string step, PipelineContext context, CancellationToken ct)
     {
         await store.SaveProposedCvAsync(id, context.Artifacts.Get(ArtifactKeys.AdaptedCv), ct).ConfigureAwait(false);
+        context.Artifacts.TryGet(ArtifactKeys.JobKeywords, out var keywords);
         await store.UpdateAsync(
             id,
             s => s with
@@ -175,6 +178,7 @@ public sealed partial class JobProcessor(
                 Status = JobStatus.AwaitingReview,
                 CurrentStep = step,
                 PausedAtStep = step,
+                JobKeywords = keywords,
                 ReviewRequestedAt = timeProvider.GetUtcNow(),
             },
             ct).ConfigureAwait(false);

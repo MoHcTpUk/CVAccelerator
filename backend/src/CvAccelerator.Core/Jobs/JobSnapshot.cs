@@ -78,6 +78,9 @@ public sealed record JobSnapshot
     /// <summary>Match of the final CV with the vacancy; <c>null</c> until calculated, or when it could not be.</summary>
     public AtsScoreResult? AtsScore { get; init; }
 
+    /// <summary>Vacancy terms the CV was adapted to, kept across the review pause so the score uses the same ones.</summary>
+    public JobKeywords? JobKeywords { get; init; }
+
     public static JobSnapshot CreateQueued(
         JobId id,
         AdaptationRequest request,

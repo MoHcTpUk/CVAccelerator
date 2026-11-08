@@ -3,6 +3,7 @@ using CvAccelerator.Adaptation.Llm;
 using CvAccelerator.Adaptation.Prompts;
 using CvAccelerator.Core.Cv;
 using CvAccelerator.Core.Pipeline;
+using CvAccelerator.Core.Scoring;
 using Microsoft.Extensions.Logging;
 
 namespace CvAccelerator.Adaptation;
@@ -13,6 +14,7 @@ namespace CvAccelerator.Adaptation;
 /// </summary>
 public sealed partial class CvAdaptationStep(
     PromptBuilder promptBuilder,
+    JobKeywordExtractor keywordExtractor,
     LlmProviderCatalog providerCatalog,
     ILlmClient llmClient,
     ILogger<CvAdaptationStep> logger) : IPipelineStep
@@ -36,7 +38,7 @@ public sealed partial class CvAdaptationStep(
 
     public IReadOnlyCollection<ArtifactKey> Reads { get; } = [];
 
-    public IReadOnlyCollection<ArtifactKey> Writes { get; } = [ArtifactKeys.AdaptedCv];
+    public IReadOnlyCollection<ArtifactKey> Writes { get; } = [ArtifactKeys.JobKeywords, ArtifactKeys.AdaptedCv];
 
     public async Task ExecuteAsync(PipelineContext context, CancellationToken cancellationToken)
     {
@@ -51,7 +53,8 @@ public sealed partial class CvAdaptationStep(
             return;
         }
 
-        var prompt = await promptBuilder.BuildAsync(request, cancellationToken).ConfigureAwait(false);
+        var keywords = await TryExtractKeywordsAsync(context, cancellationToken).ConfigureAwait(false);
+        var prompt = await promptBuilder.BuildAsync(request, keywords, cancellationToken).ConfigureAwait(false);
         LogPromptBuilt(prompt.Version, request.ProviderId, request.AgentId ?? "-", request.ModelId);
 
         var directory = Directory.CreateDirectory(Path.Combine(context.WorkDir.FullName, DirectoryName));
@@ -127,6 +130,22 @@ public sealed partial class CvAdaptationStep(
         return body.Trim();
     }
 
+    /// <summary>The keyword list only improves the prompt: any error but cancellation leaves the adaptation without it.</summary>
+    private async Task<JobKeywords?> TryExtractKeywordsAsync(PipelineContext context, CancellationToken ct)
+    {
+        try
+        {
+            var keywords = await keywordExtractor.ExtractAsync(context, StepName, ct).ConfigureAwait(false);
+            context.Artifacts.Set(ArtifactKeys.JobKeywords, keywords);
+            return keywords;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
+        {
+            LogKeywordsNotExtracted(ex);
+            return null;
+        }
+    }
+
     private static Task WriteAsync(DirectoryInfo directory, string fileName, string content, CancellationToken ct) =>
         File.WriteAllTextAsync(Path.Combine(directory.FullName, fileName), content, Utf8NoBom, ct);
 
@@ -138,6 +157,9 @@ public sealed partial class CvAdaptationStep(
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Prompt {PromptVersion} built for provider {ProviderId}, agent {AgentId}, model {ModelId}")]
     private partial void LogPromptBuilt(string promptVersion, string providerId, string agentId, string modelId);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Vacancy keywords not extracted; adapting the CV without the list")]
+    private partial void LogKeywordsNotExtracted(Exception exception);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "No vacancy text: the base CV is used without adaptation")]
     private partial void LogNoVacancy();
