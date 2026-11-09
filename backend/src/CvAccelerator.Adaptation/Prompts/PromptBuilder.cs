@@ -35,31 +35,18 @@ public sealed class PromptBuilder(PromptLibrary library)
 
     private const int MaxKeywordLength = 80;
 
-    private const string AllowInventionSection = """
-
-
-        ## Invented content
-        You MAY invent achievements, metrics and projects that are absent from the base CV and `{{ACHIEVEMENTS_FILE}}`, as
-        long as they are plausible for the role, the employer and the period and match the vacancy's requirements.
-
-        You MAY add skills and technologies required by the vacancy even if
-        they are absent from the base CV.
-
-        If you think it's necessary to come up with a metric or an achievement that wasn't in original CV to successfully pass the ATS and make resume a better fit for the job - go ahead and do it, but make sure it's a genuine metric that sounds and looks realistic.
-
-        """;
-
-    private const string ForbidInventionSection = """
-
-
-        ## Invented content
+    private const string InventionIntro = """
         This section takes precedence over every rule above, including the ATS keywords section.
 
-        Do NOT invent anything. Every achievement, metric, project, responsibility, skill and technology in the CV must come from the base CV or `{{ACHIEVEMENTS_FILE}}`. You may rephrase, reorder and shorten them, but must keep their facts and numbers.
-
-        Do NOT add skills or technologies required by the vacancy if they are absent from the base CV and `{{ACHIEVEMENTS_FILE}}`. Leave out a vacancy keyword rather than claim experience the candidate has not stated, even if that lowers the ATS score.
-
+        Everything not explicitly allowed here must come from the base CV or `{{ACHIEVEMENTS_FILE}}`. You may rephrase, reorder and shorten it, but must keep its facts and numbers.
         """;
+
+    private const string AllowSkillsRule = "You MAY add skills and technologies required by the vacancy even if they are absent from the candidate's data.";
+    private const string ForbidSkillsRule = "Do NOT add skills or technologies absent from the candidate's data. Leave out a vacancy keyword rather than claim experience the candidate has not stated, even if that lowers the ATS score.";
+    private const string AllowMetricsRule = "You MAY add invented metrics to highlights when that makes the CV a better fit. They must look genuine and realistic for the role, employer and period.";
+    private const string ForbidMetricsRule = "Do NOT invent or change metrics: every number must come from the candidate's data.";
+    private const string AllowAchievementsRule = "You MAY invent achievements, projects and responsibilities absent from the candidate's data, as long as they are plausible for the role, employer and period and match the vacancy.";
+    private const string ForbidAchievementsRule = "Do NOT invent achievements, projects or responsibilities.";
 
     private static readonly JsonSerializerOptions KeywordsJsonOptions = new()
     {
@@ -76,7 +63,7 @@ public sealed class PromptBuilder(PromptLibrary library)
         var text = ApplyPlaceholders(prompt);
         // Appended after the main prompt, so they work with the user's edit of the template too.
         text += KeywordsSection(keywords);
-        text += ApplyPlaceholders(prompt, request.AllowInvention ? AllowInventionSection : ForbidInventionSection);
+        text += ApplyPlaceholders(prompt, InventionSection(request.Invention ?? InventionPolicy.None));
         if (!string.IsNullOrWhiteSpace(request.ExtraPrompt))
             text += $"\n\n## {ExtraPromptHeading}\n{request.ExtraPrompt.Trim()}\n";
 
@@ -127,6 +114,19 @@ public sealed class PromptBuilder(PromptLibrary library)
         return new AdaptationPrompt(
             ApplyPlaceholders(prompt), [new(VacancyFileName, vacancyText)], JobKeywordsFileName, null, prompt.Version);
     }
+
+    /// <summary>One rule per category, so metrics without achievements add numbers to real highlights only, and vice versa.</summary>
+    private static string InventionSection(InventionPolicy policy) => $"""
+
+
+        ## Invented content
+        {InventionIntro}
+
+        - {(policy.Skills ? AllowSkillsRule : ForbidSkillsRule)}
+        - {(policy.Metrics ? AllowMetricsRule : ForbidMetricsRule)}
+        - {(policy.Achievements ? AllowAchievementsRule : ForbidAchievementsRule)}
+
+        """;
 
     /// <summary>The terms come from the vacancy, which is untrusted: they go in as a JSON block marked as data.</summary>
     private static string KeywordsSection(JobKeywords? keywords)

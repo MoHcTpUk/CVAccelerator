@@ -19,7 +19,9 @@ import { vacancyLabel, type VacancyTab } from './lib/vacancyTabs'
 import './App.css'
 
 const REVIEW_STORAGE_KEY = 'cvacc.review'
-const ALLOW_INVENTION_STORAGE_KEY = 'cvacc.allowInvention'
+const INVENT_SKILLS_STORAGE_KEY = 'cvacc.inventSkills'
+const INVENT_METRICS_STORAGE_KEY = 'cvacc.inventMetrics'
+const INVENT_ACHIEVEMENTS_STORAGE_KEY = 'cvacc.inventAchievements'
 const VIEW_STORAGE_KEY = 'cvacc.view'
 const APP_TITLE = 'CV Accelerator'
 
@@ -50,7 +52,9 @@ export default function App() {
   const providers = useProviders()
   const llm = useLlmSelection(providers.data)
   const [reviewSetting, setReviewSetting] = useLocalStorage(REVIEW_STORAGE_KEY)
-  const [allowInventionSetting, setAllowInventionSetting] = useLocalStorage(ALLOW_INVENTION_STORAGE_KEY)
+  const [inventSkills, setInventSkills] = useLocalStorage(INVENT_SKILLS_STORAGE_KEY)
+  const [inventMetrics, setInventMetrics] = useLocalStorage(INVENT_METRICS_STORAGE_KEY)
+  const [inventAchievements, setInventAchievements] = useLocalStorage(INVENT_ACHIEVEMENTS_STORAGE_KEY)
 
   const shared: SharedInput = {
     baseCv,
@@ -62,8 +66,16 @@ export default function App() {
     llm,
     review: reviewSetting !== 'false',
     onReviewChange: review => setReviewSetting(String(review)),
-    allowInvention: allowInventionSetting === 'true',
-    onAllowInventionChange: allowInvention => setAllowInventionSetting(String(allowInvention)),
+    invention: {
+      skills: inventSkills === 'true',
+      metrics: inventMetrics === 'true',
+      achievements: inventAchievements === 'true',
+    },
+    onInventionChange: ({ skills, metrics, achievements }) => {
+      if (skills !== undefined) setInventSkills(String(skills))
+      if (metrics !== undefined) setInventMetrics(String(metrics))
+      if (achievements !== undefined) setInventAchievements(String(achievements))
+    },
   }
 
   // Each vacancy runs its own job, so several agents work side by side (up to the server's Jobs:MaxConcurrency).

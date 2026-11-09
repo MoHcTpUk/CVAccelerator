@@ -7,6 +7,8 @@ export interface ProviderDto { id: string; displayName: string; defaultModelId: 
 export interface ModelDto {
   id: string; name: string | null; contextLength: number | null; promptPrice: number | null; completionPrice: number | null
 }
+/** Categories of content the agent may invent when they are absent from the candidate's data. */
+export interface InventionPolicy { skills: boolean; metrics: boolean; achievements: boolean }
 export interface CreateJobRequest {
   /** `agentId` is left out for a provider without agents. */
   vacancyText: string; baseCv: unknown; providerId: string; agentId?: string; modelId: string; review?: boolean;
@@ -16,8 +18,8 @@ export interface CreateJobRequest {
   achievements?: string;
   /** The user's instructions for this vacancy, appended to the adaptation prompt; optional. */
   extraPrompt?: string;
-  /** The agent may invent achievements, metrics and skills absent from the candidate's data; left out — it must not. */
-  allowInvention?: boolean;
+  /** What the agent may invent beyond the candidate's data, by category; left out — nothing. */
+  invention?: InventionPolicy;
 }
 export interface CreateJobResponse { jobId: string }
 export interface JobStepDto {

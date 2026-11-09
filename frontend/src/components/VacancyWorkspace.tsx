@@ -1,6 +1,6 @@
 import { lazy, Suspense, useId, useState } from 'react'
 import { asApiError } from '../api/client'
-import type { CreateJobRequest, JobStepDto, ProviderDto } from '../api/types'
+import type { CreateJobRequest, InventionPolicy, JobStepDto, ProviderDto } from '../api/types'
 import { useSubmitApplication } from '../hooks/useApplications'
 import type { AutosavedText } from '../hooks/useAutosavedText'
 import { useCancelJob } from '../hooks/useCancelJob'
@@ -24,6 +24,7 @@ import { CancelButton } from './CancelButton'
 import { CommentInput } from './CommentInput'
 import { ErrorPanel } from './ErrorPanel'
 import { ExtraPromptInput } from './ExtraPromptInput'
+import { InventionSelect } from './InventionSelect'
 import { LlmSelector } from './LlmSelector'
 import { PdfPreview } from './PdfPreview'
 import { PipelineTabs, type PipelineTab } from './PipelineTabs'
@@ -52,8 +53,8 @@ export interface SharedInput {
   llm: LlmSelectionState
   review: boolean
   onReviewChange: (review: boolean) => void
-  allowInvention: boolean
-  onAllowInventionChange: (allowInvention: boolean) => void
+  invention: InventionPolicy
+  onInventionChange: (changes: Partial<InventionPolicy>) => void
 }
 
 interface Props {
@@ -69,7 +70,7 @@ interface Props {
 export function VacancyWorkspace({ tab, hidden, onChange, shared, onOpenApplication }: Props) {
   const { jobId, vacancyText, companyName, vacancyUrl, comment } = tab
   const extraPrompt = tab.extraPrompt ?? ''
-  const { baseCv, savedBaseCv, achievements, llm, review, allowInvention } = shared
+  const { baseCv, savedBaseCv, achievements, llm, review, invention } = shared
   const cv = validateCv(baseCv.value)
   const scope = useId()
 
@@ -90,7 +91,7 @@ export function VacancyWorkspace({ tab, hidden, onChange, shared, onOpenApplicat
       ...(llm.agentId && { agentId: llm.agentId }),
       modelId: llm.modelId,
       review,
-      allowInvention,
+      invention,
       // Empty fields are left out: they are optional.
       ...(companyName.trim() && { companyName: companyName.trim() }),
       ...(vacancyUrl.trim() && { vacancyUrl: vacancyUrl.trim() }),
@@ -394,14 +395,7 @@ export function VacancyWorkspace({ tab, hidden, onChange, shared, onOpenApplicat
           <input type="checkbox" checked={review} onChange={e => shared.onReviewChange(e.target.checked)} />
           Проверить изменения
         </label>
-        <label className="checkbox footer-checkbox">
-          <input
-            type="checkbox"
-            checked={allowInvention}
-            onChange={e => shared.onAllowInventionChange(e.target.checked)}
-          />
-          Придумывать
-        </label>
+        <InventionSelect value={invention} onChange={shared.onInventionChange} />
         <div className="footer-actions">
           <ResetButton
             jobStatus={current?.status ?? null}

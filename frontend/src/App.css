@@ -343,6 +343,67 @@ h3 {
   min-height: 36px;
 }
 
+.invention-field {
+  flex: 0 0 190px;
+}
+
+.invention-select {
+  position: relative;
+}
+
+/* Looks like the selects next to it. */
+.invention-select summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  list-style: none;
+  cursor: pointer;
+}
+
+.invention-select summary::-webkit-details-marker {
+  display: none;
+}
+
+.invention-select summary::after {
+  content: '▾';
+  flex: none;
+  color: var(--muted);
+}
+
+.invention-select summary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+}
+
+.invention-select-value {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The footer is at the bottom of the screen, so the list opens upwards. */
+.invention-select-options {
+  position: absolute;
+  bottom: 100%;
+  left: 0;
+  right: 0;
+  z-index: 400;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 4px;
+  padding: 10px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 35%);
+}
+
 .footer-actions {
   display: flex;
   gap: 8px;
@@ -418,6 +479,7 @@ h3 {
   }
 
   .app-footer select,
+  .invention-select summary,
   .app-footer input:not([type='checkbox']) {
     padding: 6px 8px;
   }

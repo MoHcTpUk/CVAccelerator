@@ -1,4 +1,5 @@
 using System.Text.Json;
+using CvAccelerator.Core.Jobs;
 
 namespace CvAccelerator.Api.Contracts;
 
@@ -10,9 +11,9 @@ namespace CvAccelerator.Api.Contracts;
 /// are optional and go to the application history. <see cref="Achievements"/> — the user's optional notes on their
 /// achievements and completed tasks, the agent's source material for work highlights; left out, the saved ones are used
 /// (<c>PUT /api/profile/achievements</c>). <see cref="ExtraPrompt"/> — the user's optional instructions for this vacancy,
-/// appended to the adaptation prompt. <see cref="AllowInvention"/> lets the agent invent achievements, metrics and skills
-/// absent from the candidate's data (default: it must not). An empty <see cref="VacancyText"/> makes a PDF of the base CV
-/// without adaptation.
+/// appended to the adaptation prompt. <see cref="Invention"/> lets the agent invent skills, metrics and achievements
+/// absent from the candidate's data, per category (default: nothing). An empty <see cref="VacancyText"/> makes a PDF of
+/// the base CV without adaptation.
 /// </summary>
 public sealed record CreateJobRequest(
     string? VacancyText,
@@ -25,7 +26,7 @@ public sealed record CreateJobRequest(
     string? VacancyUrl = null,
     string? Achievements = null,
     string? ExtraPrompt = null,
-    bool? AllowInvention = null);
+    InventionPolicy? Invention = null);
 
 public sealed record CreateJobResponse(string JobId);
 

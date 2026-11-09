@@ -14,8 +14,8 @@ namespace CvAccelerator.Core.Jobs;
 /// <param name="ExtraPrompt">
 /// The user's additional instructions for this vacancy, appended to the adaptation prompt. Empty when not given.
 /// </param>
-/// <param name="AllowInvention">
-/// The agent may invent achievements, metrics and skills absent from the candidate's data; otherwise it must not.
+/// <param name="Invention">
+/// What the agent may invent beyond the candidate's data, by category; <c>null</c> forbids everything.
 /// </param>
 public sealed record AdaptationRequest(
     string VacancyText,
@@ -28,4 +28,10 @@ public sealed record AdaptationRequest(
     string? VacancyUrl = null,
     string Achievements = "",
     string ExtraPrompt = "",
-    bool AllowInvention = false);
+    InventionPolicy? Invention = null);
+
+/// <summary>Categories of content the agent may invent when they are absent from the candidate's data.</summary>
+public sealed record InventionPolicy(bool Skills = false, bool Metrics = false, bool Achievements = false)
+{
+    public static InventionPolicy None { get; } = new();
+}
