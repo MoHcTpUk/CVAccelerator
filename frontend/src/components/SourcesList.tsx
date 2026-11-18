@@ -23,6 +23,13 @@ const DRAG_TYPE = 'application/x-cv-accelerator-source'
 /** `yyyy-MM-dd` as «08.11.2026»: a calendar day, so no time zone must shift it. */
 const formatDay = (day: string) => day.split('-').reverse().join('.')
 
+/** Today in the user's time zone as `yyyy-MM-dd`. */
+function today() {
+  const now = new Date()
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
+}
+
 /** Where a dragged row would land: right before or after the row `id`. */
 type DropTarget = { id: number; after: boolean }
 
@@ -97,6 +104,11 @@ export function SourcesList() {
     setEditing(null)
     update.reset()
   }
+  const markCheckedToday = (source: SourceDto) =>
+    update.mutate({
+      id: source.id,
+      request: { name: source.name, lastCheckedOn: today(), comment: source.comment ?? '' },
+    })
   const confirmDelete = (source: SourceDto) => {
     if (window.confirm(`Удалить источник «${source.name}»?`)) remove.mutate(source.id)
   }
@@ -180,6 +192,18 @@ export function SourcesList() {
                     <td className="history-comment">{source.comment ?? '—'}</td>
                     <td>
                       <div className="history-actions">
+                        <button
+                          type="button"
+                          className="button secondary"
+                          title="Отметить, что источник проверен сегодня"
+                          disabled={
+                            source.lastCheckedOn === today() ||
+                            (update.isPending && update.variables?.id === source.id)
+                          }
+                          onClick={() => markCheckedToday(source)}
+                        >
+                          Сегодня
+                        </button>
                         <button type="button" className="button secondary" onClick={() => setEditing(source.id)}>
                           Изменить
                         </button>
