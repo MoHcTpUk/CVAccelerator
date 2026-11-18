@@ -126,6 +126,15 @@ export function VacancyWorkspace({ tab, hidden, onChange, shared, onOpenApplicat
   const cancelling = cancelJob.isPending || (cancelJob.isSuccess && cancelJob.variables === current?.id)
   const now = useNow(current?.status === 'Queued' || current?.status === 'Running')
 
+  // Missing keywords picked in the ATS score for the next refinement; those no longer missing drop out.
+  const [keywordPicks, setKeywordPicks] = useState<{ jobId: string; keywords: string[] } | null>(null)
+  const missingKeywords = current?.atsScore?.missingKeywords ?? []
+  const pickedKeywords =
+    current && keywordPicks?.jobId === current.id ? keywordPicks.keywords.filter(k => missingKeywords.includes(k)) : []
+  const setPickedKeywords = (keywords: string[]) => current && setKeywordPicks({ jobId: current.id, keywords })
+  // The picks go to the agent with «Доработать агентом», which needs the review editor.
+  const canPickKeywords = current?.reviewUrl != null
+
   const conditions = {
     vacancyText,
     cvValid: cv.status === 'valid',
@@ -293,7 +302,15 @@ export function VacancyWorkspace({ tab, hidden, onChange, shared, onOpenApplicat
       step={step}
       now={now}
       refinementPrompt={current?.refinementPrompt}
-      headerAside={step.name === scoreStep && current?.atsScore && <AtsScorePanel score={current.atsScore} />}
+      headerAside={
+        step.name === scoreStep &&
+        current?.atsScore && (
+          <AtsScorePanel
+            score={current.atsScore}
+            picks={canPickKeywords ? { selected: pickedKeywords, onChange: setPickedKeywords } : undefined}
+          />
+        )
+      }
     >
       {!current ? (
         <div className="placeholder">Шаг выполнится после запуска адаптации.</div>
@@ -315,7 +332,7 @@ export function VacancyWorkspace({ tab, hidden, onChange, shared, onOpenApplicat
           {/* Open while the job awaits the review and after success, until the CV is marked as sent. */}
           {step.name === 'review' && current.reviewUrl && (
             <Suspense fallback={<div className="hint">Загрузка редактора…</div>}>
-              <CvReviewPanel job={current} />
+              <CvReviewPanel job={current} keywords={pickedKeywords} onKeywordsChange={setPickedKeywords} />
             </Suspense>
           )}
           {step.name === 'review' && current.status === 'Succeeded' && !current.reviewUrl && (

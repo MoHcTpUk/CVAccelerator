@@ -15,14 +15,39 @@ const instructionsDraftKey = (jobId: string) => `cvacc.reviewInstructions.${jobI
 /** As the backend's limit for «Описание правок». */
 const MAX_INSTRUCTIONS_LENGTH = 4000
 
+/** The «Описание правок» sent to the agent: the user's text and a request to add the picked keywords. */
+function buildInstructions(instructions: string, keywords: string[]) {
+  const parts = [instructions.trim()]
+  if (keywords.length > 0)
+    parts.push(
+      `Добавь в CV недостающие навыки из вакансии: ${keywords.join(', ')}. ` +
+        'Внеси их в skills и, где уместно, в summary и описание опыта; пиши их так же, как в вакансии.',
+    )
+  return parts.filter(Boolean).join('\n\n')
+}
+
+interface Props {
+  job: JobDto
+  /** Missing keywords picked in the ATS score, to add on the refinement. */
+  keywords: string[]
+  onKeywordsChange: (keywords: string[]) => void
+}
+
 /** Review of the adapted CV: Git-style diff against the base CV, manual edits, approval. */
-export default function CvReviewPanel({ job }: { job: JobDto }) {
+export default function CvReviewPanel({ job, keywords, onKeywordsChange }: Props) {
   const review = useReview(job)
 
   return (
     <section className="review-panel" aria-label="Проверка изменений">
       {review.data ? (
-        <ReviewEditor key={job.id} jobId={job.id} review={review.data} regenerate={job.status === 'Succeeded'} />
+        <ReviewEditor
+          key={job.id}
+          jobId={job.id}
+          review={review.data}
+          regenerate={job.status === 'Succeeded'}
+          keywords={keywords}
+          onKeywordsChange={onKeywordsChange}
+        />
       ) : review.error ? (
         <div className="field-error" role="alert">
           Не удалось загрузить изменения: {review.error.message}
@@ -34,7 +59,19 @@ export default function CvReviewPanel({ job }: { job: JobDto }) {
   )
 }
 
-function ReviewEditor({ jobId, review, regenerate }: { jobId: string; review: JobReviewDto; regenerate: boolean }) {
+function ReviewEditor({
+  jobId,
+  review,
+  regenerate,
+  keywords,
+  onKeywordsChange,
+}: {
+  jobId: string
+  review: JobReviewDto
+  regenerate: boolean
+  keywords: string[]
+  onKeywordsChange: (keywords: string[]) => void
+}) {
   const [storedMode, setStoredMode] = useLocalStorage(MODE_STORAGE_KEY)
   const mode: DiffMode = storedMode === 'split' ? 'split' : 'unified'
   const [text, setText] = useState(() => readStorage('sessionStorage', reviewDraftKey(jobId)) ?? review.proposedCv)
@@ -44,7 +81,9 @@ function ReviewEditor({ jobId, review, regenerate }: { jobId: string; review: Jo
   const [instructions, setInstructions] = useState(() => readStorage('sessionStorage', instructionsDraftKey(jobId)) ?? '')
   const approve = useApproveJob(jobId)
   const refine = useRefineJob(jobId)
-  const refining = instructions.trim() !== ''
+  const fullInstructions = buildInstructions(instructions, keywords)
+  const refining = fullInstructions !== ''
+  const tooLong = fullInstructions.length > MAX_INSTRUCTIONS_LENGTH
   const busy = approve.isPending || refine.isPending
   const instructionsId = useId()
 
@@ -68,12 +107,14 @@ function ReviewEditor({ jobId, review, regenerate }: { jobId: string; review: Jo
   }
 
   const submit = () => {
-    if (validation.status !== 'valid') return
+    if (validation.status !== 'valid' || tooLong) return
     // Drafts are cleared before the request: the job leaves the review at once, so a success callback would not run.
     writeStorage('sessionStorage', reviewDraftKey(jobId), null)
     writeStorage('sessionStorage', instructionsDraftKey(jobId), null)
-    if (refining) refine.mutate({ cv: validation.cv, instructions: instructions.trim() })
-    else approve.mutate(validation.cv)
+    if (refining) {
+      onKeywordsChange([])
+      refine.mutate({ cv: validation.cv, instructions: fullInstructions })
+    } else approve.mutate(validation.cv)
   }
 
   return (
@@ -133,6 +174,19 @@ function ReviewEditor({ jobId, review, regenerate }: { jobId: string; review: Jo
           placeholder="Например: сделать summary короче, убрать пункт про Kafka, добавить Terraform в навыки"
           onChange={e => updateInstructions(e.target.value)}
         />
+        {keywords.length > 0 && (
+          <div className="hint">
+            Добавить навыки: {keywords.join(', ')}{' '}
+            <button type="button" className="link-button" disabled={busy} onClick={() => onKeywordsChange([])}>
+              очистить
+            </button>
+          </div>
+        )}
+        {tooLong && (
+          <div role="alert" className="field-error">
+            Описание правок вместе с навыками длиннее {MAX_INSTRUCTIONS_LENGTH} символов
+          </div>
+        )}
         {refining && <div className="hint">Агент доработает отредактированное CV по этому описанию и вернёт его на проверку.</div>}
       </div>
       <div className="review-actions">
@@ -143,7 +197,7 @@ function ReviewEditor({ jobId, review, regenerate }: { jobId: string; review: Jo
         <button
           type="button"
           className="button primary"
-          disabled={validation.status !== 'valid' || busy}
+          disabled={validation.status !== 'valid' || busy || tooLong}
           onClick={submit}
         >
           {busy

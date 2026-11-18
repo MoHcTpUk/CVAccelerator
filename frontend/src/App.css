@@ -1581,3 +1581,37 @@ input[aria-invalid='true'] {
   padding: 10px 0 2px;
   background: var(--surface);
 }
+
+.ats-keyword-picks {
+  margin: 8px 0 0;
+  padding: 0;
+  border: 0;
+}
+
+.ats-keyword-picks legend {
+  padding: 0;
+  margin-bottom: 4px;
+}
+
+.ats-keyword-pick {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0 12px 4px 0;
+  cursor: pointer;
+}
+
+.link-button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent-text);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.link-button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
