@@ -236,7 +236,8 @@ Kubernetes, не упоминай PHP»), подсказка «Необязат�
 - Галочка «Проверить изменения» → `review` в запросе; по умолчанию **включена**; `localStorage` `cvacc.review` (`'false'` — выкл).
 - «Придумывать» — выпадающий список с чекбоксами «Навыки», «Метрики», «Достижения» (не закрывается при выборе;
   закрывается кликом снаружи или Esc с возвратом фокуса). Сводка: «Ничего» / «Всё» / перечисление.
-  `localStorage` `cvacc.inventSkills|inventMetrics|inventAchievements` (`'true'` — вкл., по умолчанию выкл.).
+  `localStorage` `cvacc.inventSkills|inventMetrics|inventAchievements`. Навыки и метрики по умолчанию **включены**
+  (`'false'` — выкл.), достижения по умолчанию выключены (`'true'` — вкл.).
   В запрос — всегда объект `invention` ([F40](03-adaptation.md#F40)).
 
 ---
@@ -456,7 +457,7 @@ Unhealthy-проверок, **кроме** проверок невыбранны
 | localStorage | `cvacc.view` | раздел |
 | localStorage | `cvacc.provider`, `cvacc.agent`, `cvacc.model` | выбор LLM |
 | localStorage | `cvacc.review` | `'false'` — без ревью |
-| localStorage | `cvacc.inventSkills`, `cvacc.inventMetrics`, `cvacc.inventAchievements` | `'true'` — разрешено |
+| localStorage | `cvacc.inventSkills`, `cvacc.inventMetrics`, `cvacc.inventAchievements` | навыки/метрики: `'false'` — запрещено; достижения: `'true'` — разрешено |
 | localStorage | `cvacc.reviewMode` | `split` / иначе unified |
 | localStorage (наследие) | `cvacc.baseCv`, `cvacc.achievements` | переносятся на сервер и удаляются ([F117](#F117)) |
 | sessionStorage | `cvacc.vacancies`, `cvacc.activeVacancy` | вкладки вакансий |

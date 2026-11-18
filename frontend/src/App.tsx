@@ -67,8 +67,8 @@ export default function App() {
     review: reviewSetting !== 'false',
     onReviewChange: review => setReviewSetting(String(review)),
     invention: {
-      skills: inventSkills === 'true',
-      metrics: inventMetrics === 'true',
+      skills: inventSkills !== 'false',
+      metrics: inventMetrics !== 'false',
       achievements: inventAchievements === 'true',
     },
     onInventionChange: ({ skills, metrics, achievements }) => {
