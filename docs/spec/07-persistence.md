@@ -59,6 +59,12 @@ ALTER TABLE sources ALTER COLUMN sort_order DROP DEFAULT;
 -- v6
 ALTER TABLE applications ADD COLUMN ats_score real NULL, ADD COLUMN ats_score_base real NULL,
                          ADD COLUMN ats_details jsonb NULL;
+-- v7: успешные задачи переживают перезапуск API (состояние в jsonb, PDF отдельно); TTL — Jobs:Ttl от finished_at
+CREATE TABLE finished_jobs (job_id text PRIMARY KEY, finished_at timestamptz NOT NULL, state jsonb NOT NULL,
+                            pdf bytea NOT NULL);
+CREATE INDEX ix_finished_jobs_finished_at ON finished_jobs (finished_at);
+-- v8: подача, записанная без задачи (запасные данные браузера), может быть без CV и PDF
+ALTER TABLE applications ALTER COLUMN cv_json DROP NOT NULL, ALTER COLUMN pdf DROP NOT NULL;
 ```
 
 **Требование к новой архитектуре:** существующая БД пользователя должна открываться без потери данных (либо

@@ -1,6 +1,25 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { createApplication, deleteApplication, getApplication, listApplications, updateApplication } from '../api/applications'
-import type { ApplicationDto, CreateApplicationRequest, UpdateApplicationRequest } from '../api/types'
+import {
+  createApplication,
+  deleteApplication,
+  getApplication,
+  listApplications,
+  updateApplication,
+  uploadApplicationCv,
+} from '../api/applications'
+import type { ApplicationDto, CreateApplicationRequest, JobDto, UpdateApplicationRequest } from '../api/types'
+
+/** «Отправлено» with the PDF the browser holds: it goes with the fallback in case the job is gone from the server. */
+export interface SubmitApplicationInput extends CreateApplicationRequest {
+  pdf?: Blob | null
+}
+
+async function toBase64(blob: Blob): Promise<string> {
+  const bytes = new Uint8Array(await blob.arrayBuffer())
+  let binary = ''
+  for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
+  return btoa(binary)
+}
 
 const APPLICATIONS_KEY = ['applications']
 
@@ -14,13 +33,20 @@ export function useApplication(id: number, enabled: boolean) {
   return useQuery({ queryKey: [...APPLICATIONS_KEY, id], queryFn: ({ signal }) => getApplication(id, signal), enabled })
 }
 
-/** Marks the job's CV as sent, with the comment; the job is refetched to show its `applicationId`. */
+/**
+ * Marks the job's CV as sent, with the comment; the job is refetched to show its `applicationId`. When the job is gone
+ * from the server, the server records the fallback (with the PDF) instead.
+ */
 export function useSubmitApplication() {
   const client = useQueryClient()
   return useMutation({
-    mutationFn: (request: CreateApplicationRequest) => createApplication(request),
-    onSuccess: (_, { jobId }) => {
-      void client.invalidateQueries({ queryKey: ['job', jobId] })
+    mutationFn: async ({ pdf, ...request }: SubmitApplicationInput) =>
+      createApplication(
+        request.fallback && pdf ? { ...request, fallback: { ...request.fallback, pdfBase64: await toBase64(pdf) } } : request,
+      ),
+    onSuccess: ({ id }, { jobId }) => {
+      // Set in place, not refetched: a job gone from the server would answer 404 and the tab would forget it.
+      client.setQueryData<JobDto>(['job', jobId], job => job && { ...job, applicationId: id })
       void client.invalidateQueries({ queryKey: APPLICATIONS_KEY })
     },
   })
@@ -55,6 +81,18 @@ function applyChanges(a: ApplicationDto, changes: UpdateApplicationRequest): App
     ...(changes.isAnswered !== undefined && { isAnswered: changes.isAnswered }),
     ...((changes.isAnswered === true || changes.isRejected === true) && { isIgnored: false }),
   }
+}
+
+/** Uploads a PDF or a CV JSON into an application; the list shows the new links once the server answers. */
+export function useUploadApplicationCv() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, file }: { id: number; file: File }) => uploadApplicationCv(id, file),
+    onSuccess: updated => {
+      client.setQueryData<ApplicationDto[]>(APPLICATIONS_KEY, list => list?.map(a => (a.id === updated.id ? updated : a)))
+      void client.invalidateQueries({ queryKey: APPLICATIONS_KEY })
+    },
+  })
 }
 
 export function useDeleteApplication() {

@@ -25,6 +25,14 @@ public interface IApplicationStore
     /// <returns>The updated application, or null if there is no such application.</returns>
     Task<ApplicationRecord?> UpdateAnnotationsAsync(long id, ApplicationAnnotationsUpdate update, CancellationToken ct = default);
 
+    /// <summary>Replaces the PDF and its file name (a CV uploaded by the user into the history).</summary>
+    /// <returns>The updated application, or null if there is no such application.</returns>
+    Task<ApplicationRecord?> ReplacePdfAsync(long id, byte[] pdf, string pdfFileName, CancellationToken ct = default);
+
+    /// <summary>Replaces the final CV JSON (serialized with <c>CvJson.Serialize</c>).</summary>
+    /// <returns>The updated application, or null if there is no such application.</returns>
+    Task<ApplicationRecord?> ReplaceCvJsonAsync(long id, string cvJson, CancellationToken ct = default);
+
     /// <summary>
     /// Marks as ignored («Проигнорировали») the applications submitted before <paramref name="submittedBefore"/> that are
     /// neither answered nor rejected.

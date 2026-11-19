@@ -2,7 +2,13 @@ import { useEffect, useRef, useState } from 'react'
 import { applicationsExportUrl } from '../api/applications'
 import { asApiError } from '../api/client'
 import type { ApplicationColor, ApplicationDto, UpdateApplicationRequest } from '../api/types'
-import { useApplication, useApplications, useDeleteApplication, useUpdateApplication } from '../hooks/useApplications'
+import {
+  useApplication,
+  useApplications,
+  useDeleteApplication,
+  useUpdateApplication,
+  useUploadApplicationCv,
+} from '../hooks/useApplications'
 import {
   type ApplicationOutcome,
   applicationColors,
@@ -31,6 +37,7 @@ export function ApplicationsHistory({ highlightId = null }: Props) {
   const applications = useApplications()
   const remove = useDeleteApplication()
   const update = useUpdateApplication()
+  const upload = useUploadApplicationCv()
   const [query, setQuery] = useState('')
   const [outcome, setOutcome] = useState<ApplicationOutcome>('all')
   const [expanded, setExpanded] = useState<number | null>(null)
@@ -66,7 +73,8 @@ export function ApplicationsHistory({ highlightId = null }: Props) {
       </div>
       {all.length > 0 && <HistoryStats items={all} outcome={outcome} onChange={setOutcome} />}
       <ErrorPanel
-        apiError={asApiError(applications.error) ?? asApiError(remove.error) ?? asApiError(update.error)}
+        apiError={asApiError(applications.error) ?? asApiError(remove.error) ?? asApiError(update.error) ??
+          asApiError(upload.error)}
       />
       <div className="field history-search">
         <label htmlFor="history-search">Поиск по компании</label>
@@ -103,6 +111,8 @@ export function ApplicationsHistory({ highlightId = null }: Props) {
                   onEdit={() => setEditing(editing === a.id ? null : a.id)}
                   onUpdate={changes => update.mutate({ id: a.id, changes })}
                   onDelete={() => confirmDelete(a)}
+                  onUpload={file => upload.mutate({ id: a.id, file })}
+                  uploading={upload.isPending && upload.variables.id === a.id}
                   deleting={remove.isPending && remove.variables === a.id}
                   highlighted={highlighted === a.id}
                   onHighlightEnd={() => setHighlighted(null)}
@@ -163,11 +173,13 @@ interface RowProps {
   expanded: boolean
   editing: boolean
   deleting: boolean
+  uploading: boolean
   highlighted: boolean
   onToggle: () => void
   onEdit: () => void
   onUpdate: (changes: UpdateApplicationRequest) => void
   onDelete: () => void
+  onUpload: (file: File) => void
   onHighlightEnd: () => void
 }
 
@@ -176,15 +188,18 @@ function HistoryRow({
   expanded,
   editing,
   deleting,
+  uploading,
   highlighted,
   onToggle,
   onEdit,
   onUpdate,
   onDelete,
+  onUpload,
   onHighlightEnd,
 }: RowProps) {
   const details = useApplication(a.id, expanded)
   const rowRef = useRef<HTMLTableRowElement>(null)
+  const fileRef = useRef<HTMLInputElement>(null)
   useEffect(() => {
     if (highlighted) rowRef.current?.scrollIntoView({ block: 'center', behavior: 'smooth' })
   }, [highlighted])
@@ -234,12 +249,36 @@ function HistoryRow({
         </td>
         <td>
           <div className="history-actions">
-            <a className="button secondary" href={a.pdfUrl} target="_blank" rel="noreferrer">
-              PDF
-            </a>
-            <a className="button secondary" href={a.cvUrl} download>
-              JSON
-            </a>
+            {a.pdfUrl && (
+              <a className="button secondary" href={a.pdfUrl} target="_blank" rel="noreferrer">
+                PDF
+              </a>
+            )}
+            {a.cvUrl && (
+              <a className="button secondary" href={a.cvUrl} download>
+                JSON
+              </a>
+            )}
+            <button
+              type="button"
+              className="button secondary"
+              disabled={uploading}
+              title="Загрузить CV в эту запись: PDF заменит PDF, JSON — CV JSON"
+              onClick={() => fileRef.current?.click()}
+            >
+              {uploading ? 'Загрузка…' : 'Загрузить CV'}
+            </button>
+            <input
+              ref={fileRef}
+              type="file"
+              accept=".pdf,.json,application/pdf,application/json"
+              hidden
+              onChange={e => {
+                const file = e.target.files?.[0]
+                e.target.value = ''
+                if (file) onUpload(file)
+              }}
+            />
             <button type="button" className="button secondary" aria-expanded={expanded} onClick={onToggle}>
               Вакансия
             </button>

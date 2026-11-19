@@ -100,6 +100,32 @@ public sealed class InMemoryJobStore(IOptions<JobsOptions> options, TimeProvider
     public Task<StepArtifact?> GetStepArtifactAsync(JobId id, string step, CancellationToken ct = default) =>
         Task.FromResult(TryGetLive(id)?.StepArtifacts.GetValueOrDefault(step));
 
+    /// <summary>
+    /// Puts back a job saved before a restart (<see cref="PersistentJobStore"/>); a job already in memory is kept.
+    /// Returns <c>false</c> when the restored job is already expired.
+    /// </summary>
+    public bool Restore(
+        JobSnapshot snapshot,
+        AdaptationRequest request,
+        byte[]? pdf,
+        CvDocument? proposedCv,
+        CvDocument? approvedCv,
+        CvDocument? resultCv,
+        IReadOnlyDictionary<string, StepArtifact>? stepArtifacts)
+    {
+        ArgumentNullException.ThrowIfNull(snapshot);
+        ArgumentNullException.ThrowIfNull(request);
+
+        if (IsExpired(snapshot, timeProvider.GetUtcNow()))
+            return false;
+
+        var entry = new Entry(snapshot, request) { Pdf = pdf, ProposedCv = proposedCv, ApprovedCv = approvedCv, ResultCv = resultCv };
+        foreach (var (step, artifact) in stepArtifacts ?? new Dictionary<string, StepArtifact>())
+            entry.StepArtifacts[step] = artifact;
+        _entries.TryAdd(snapshot.Id, entry);
+        return true;
+    }
+
     /// <summary>Removes finished jobs whose TTL has elapsed. Returns the number of removed jobs.</summary>
     public int EvictExpired()
     {

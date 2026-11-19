@@ -28,5 +28,5 @@ export function usePdfBlob(job: JobDto | undefined) {
     return () => URL.revokeObjectURL(url)
   }, [blob])
 
-  return { blobUrl, isLoading: pdfUrl !== null && query.isPending, error: pdfUrl !== null ? query.error : null }
+  return { blob: blob ?? null, blobUrl, isLoading: pdfUrl !== null && query.isPending, error: pdfUrl !== null ? query.error : null }
 }

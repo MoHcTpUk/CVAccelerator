@@ -7,8 +7,8 @@ using Npgsql;
 namespace CvAccelerator.Infrastructure.Database;
 
 /// <summary>
-/// The application database in PostgreSQL (<see cref="ApplicationsOptions.ConnectionString"/>): the application history
-/// and the user's texts. Hands out pooled connections; the schema is created or migrated on the first use.
+/// The application database in PostgreSQL (<see cref="ApplicationsOptions.ConnectionString"/>): the application history,
+/// the user's texts and the succeeded jobs. Hands out pooled connections; the schema is created or migrated on the first use.
 /// </summary>
 public sealed class PostgresDatabase : IAsyncDisposable, IDisposable
 {
@@ -68,6 +68,19 @@ public sealed class PostgresDatabase : IAsyncDisposable, IDisposable
                 ADD COLUMN ats_score real NULL,
                 ADD COLUMN ats_score_base real NULL,
                 ADD COLUMN ats_details jsonb NULL;
+            """),
+        (7, """
+            CREATE TABLE finished_jobs (
+                job_id text PRIMARY KEY,
+                finished_at timestamptz NOT NULL,
+                state jsonb NOT NULL,
+                pdf bytea NOT NULL);
+            CREATE INDEX ix_finished_jobs_finished_at ON finished_jobs (finished_at);
+            """),
+        (8, """
+            ALTER TABLE applications
+                ALTER COLUMN cv_json DROP NOT NULL,
+                ALTER COLUMN pdf DROP NOT NULL;
             """),
     ];
 

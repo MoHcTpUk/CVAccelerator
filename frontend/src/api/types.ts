@@ -57,7 +57,15 @@ export interface JobReviewDto { baseCv: string; proposedCv: string }
 export interface ProblemDetails { type?: string; title?: string; status?: number; detail?: string; traceId?: string }
 export interface HealthDto { status: string; checks: { name: string; status: string; description?: string; durationMs?: number }[] }
 /** «Отправлено»: the succeeded job and an optional comment recorded with it. */
-export interface CreateApplicationRequest { jobId: string; comment?: string }
+export interface CreateApplicationRequest { jobId: string; comment?: string; fallback?: ApplicationFallback }
+/**
+ * The job as the browser saw it; recorded instead when the job is gone from the server (expired or lost on a restart).
+ * `pdfBase64` is the PDF the browser downloaded, if any.
+ */
+export interface ApplicationFallback {
+  companyName: string | null; vacancyUrl: string | null; vacancyText: string; providerId: string; agentId: string | null
+  modelId: string; adaptedAt: string | null; pdfFileName: string | null; pdfBase64: string | null; atsScore: AtsScoreDto | null
+}
 export interface CreateApplicationResponse { id: number }
 /**
  * A sent CV in the history. `vacancyText` is set only when a single application is requested. `isIgnored`
@@ -66,7 +74,8 @@ export interface CreateApplicationResponse { id: number }
 export interface ApplicationDto {
   id: number; jobId: string; companyName: string | null; vacancyUrl: string | null;
   providerId: string; agentId: string | null; modelId: string; adaptedAt: string; submittedAt: string;
-  pdfFileName: string; pdfUrl: string; cvUrl: string; vacancyText: string | null;
+  /** `pdfUrl` and `cvUrl` are null for an application recorded after its job was lost, without the PDF or the CV. */
+  pdfFileName: string; pdfUrl: string | null; cvUrl: string | null; vacancyText: string | null;
   comment: string | null; color: ApplicationColor | null; isFavorite: boolean; isRejected: boolean;
   isAnswered: boolean; isIgnored: boolean; atsScore: AtsScoreDto | null;
 }

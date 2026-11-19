@@ -17,6 +17,12 @@ public static class ApplicationsEndpoints
 
     public const int MaxCommentLength = 4000;
 
+    /// <summary>Largest PDF accepted by <c>PUT /api/applications/{id}/pdf</c>.</summary>
+    public const int MaxPdfBytes = 20 * 1024 * 1024;
+
+    /// <summary>Largest CV JSON accepted by <c>PUT /api/applications/{id}/cv</c>.</summary>
+    public const int MaxCvJsonBytes = 2 * 1024 * 1024;
+
     public static string ApplicationPath(long id) => $"/api/applications/{id}";
 
     public static string PdfPath(long id) => $"/api/applications/{id}/pdf";
@@ -34,6 +40,8 @@ public static class ApplicationsEndpoints
         applications.MapGet("/{id:long}", GetAsync);
         applications.MapGet("/{id:long}/pdf", GetPdfAsync);
         applications.MapGet("/{id:long}/cv", GetCvAsync);
+        applications.MapPut("/{id:long}/pdf", UploadPdfAsync);
+        applications.MapPut("/{id:long}/cv", UploadCvAsync);
         applications.MapPatch("/{id:long}", UpdateAsync);
         applications.MapDelete("/{id:long}", DeleteAsync);
         return api;
@@ -52,6 +60,8 @@ public static class ApplicationsEndpoints
 
         var job = await jobs.GetAsync(jobId, ct).ConfigureAwait(false);
         var request = await jobs.GetRequestAsync(jobId, ct).ConfigureAwait(false);
+        if ((job is null || request is null) && body.Fallback is { } fallback)
+            return await CreateFromFallbackAsync(jobId, fallback, comment, applications, timeProvider, ct).ConfigureAwait(false);
         if (job is null || request is null)
             return TypedResults.Problem(statusCode: StatusCodes.Status404NotFound, detail: JobsEndpoints.JobNotFoundDetail);
         if (job.Status != JobStatus.Succeeded)
@@ -94,6 +104,63 @@ public static class ApplicationsEndpoints
         await jobs.UpdateAsync(jobId, s => s with { ApplicationId = id }, CancellationToken.None).ConfigureAwait(false);
         return TypedResults.Created(ApplicationPath(id), new CreateApplicationResponse(id));
     }
+
+    /// <summary>The job is gone from the server: records what the browser sent, the CV JSON is not saved.</summary>
+    private static async Task<IResult> CreateFromFallbackAsync(
+        JobId jobId,
+        ApplicationFallback fallback,
+        string? comment,
+        IApplicationStore applications,
+        TimeProvider timeProvider,
+        CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(fallback.ProviderId) || string.IsNullOrWhiteSpace(fallback.ModelId))
+            throw new BadRequestException("fallback: ожидаются providerId и modelId");
+
+        byte[]? pdf = null;
+        if (!string.IsNullOrEmpty(fallback.PdfBase64))
+        {
+            try
+            {
+                pdf = Convert.FromBase64String(fallback.PdfBase64);
+            }
+            catch (FormatException)
+            {
+                throw new BadRequestException("fallback.pdfBase64: ожидается PDF в base64");
+            }
+        }
+
+        var now = timeProvider.GetUtcNow();
+        long id;
+        try
+        {
+            id = await applications.AddAsync(
+                new NewApplication(
+                    jobId.ToString(),
+                    NullIfBlank(fallback.CompanyName),
+                    NullIfBlank(fallback.VacancyUrl),
+                    fallback.VacancyText ?? "",
+                    fallback.ProviderId.Trim(),
+                    NullIfBlank(fallback.AgentId),
+                    fallback.ModelId.Trim(),
+                    fallback.AdaptedAt ?? now,
+                    now,
+                    NullIfBlank(fallback.PdfFileName) ?? "cv.pdf",
+                    CvJson: null,
+                    pdf,
+                    comment,
+                    fallback.AtsScore),
+                ct).ConfigureAwait(false);
+        }
+        catch (DuplicateApplicationException)
+        {
+            return Conflict(AlreadySubmittedDetail);
+        }
+
+        return TypedResults.Created(ApplicationPath(id), new CreateApplicationResponse(id));
+    }
+
+    private static string? NullIfBlank(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
     private static async Task<IResult> ListAsync(IApplicationStore applications, CancellationToken ct)
     {
@@ -142,6 +209,65 @@ public static class ApplicationsEndpoints
         var disposition = new ContentDispositionHeaderValue("attachment");
         disposition.SetHttpFileName(Path.ChangeExtension(record!.PdfFileName, ".json"));
         return new FileWithDispositionResult(Encoding.UTF8.GetBytes(cv), "application/json", disposition.ToString());
+    }
+
+    /// <summary>
+    /// Replaces the application's PDF with the request body (<c>application/pdf</c>); <paramref name="fileName"/> becomes
+    /// its file name. Returns the updated application.
+    /// </summary>
+    private static async Task<IResult> UploadPdfAsync(
+        long id, string? fileName, HttpRequest request, IApplicationStore applications, CancellationToken ct)
+    {
+        var pdf = await ReadBodyAsync(request, MaxPdfBytes, ct).ConfigureAwait(false)
+            ?? throw new BadRequestException($"PDF: не больше {MaxPdfBytes / 1024 / 1024} МБ");
+        if (!pdf.AsSpan().StartsWith("%PDF-"u8))
+            throw new BadRequestException("Ожидается PDF-файл");
+
+        var name = Path.GetFileName(fileName?.Trim() ?? "");
+        if (name.Length == 0 || name.Length > 255)
+            name = "cv.pdf";
+        else if (!name.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase))
+            name += ".pdf";
+
+        var record = await applications.ReplacePdfAsync(id, pdf, name, ct).ConfigureAwait(false);
+        return record is null ? NotFound() : TypedResults.Ok(ApplicationDto.From(record));
+    }
+
+    /// <summary>Replaces the application's final CV JSON with the request body, validated and saved canonically.</summary>
+    private static async Task<IResult> UploadCvAsync(
+        long id, HttpRequest request, IApplicationStore applications, CancellationToken ct)
+    {
+        var bytes = await ReadBodyAsync(request, MaxCvJsonBytes, ct).ConfigureAwait(false)
+            ?? throw new BadRequestException($"CV JSON: не больше {MaxCvJsonBytes / 1024 / 1024} МБ");
+        CvDocument cv;
+        try
+        {
+            cv = CvJson.Parse(Encoding.UTF8.GetString(bytes));
+        }
+        catch (CvJsonException ex)
+        {
+            throw new BadRequestException(ex.Message);
+        }
+
+        var record = await applications.ReplaceCvJsonAsync(id, CvJson.Serialize(cv), ct).ConfigureAwait(false);
+        return record is null ? NotFound() : TypedResults.Ok(ApplicationDto.From(record));
+    }
+
+    /// <returns>The body, or null when it is larger than <paramref name="maxBytes"/>.</returns>
+    private static async Task<byte[]?> ReadBodyAsync(HttpRequest request, int maxBytes, CancellationToken ct)
+    {
+        if (request.ContentLength > maxBytes)
+            return null;
+        using var buffer = new MemoryStream();
+        var chunk = new byte[81920];
+        int read;
+        while ((read = await request.Body.ReadAsync(chunk, ct).ConfigureAwait(false)) > 0)
+        {
+            if (buffer.Length + read > maxBytes)
+                return null;
+            buffer.Write(chunk, 0, read);
+        }
+        return buffer.ToArray();
     }
 
     /// <summary>Comment, color, favorite, rejection and answer marks; returns the updated application.</summary>

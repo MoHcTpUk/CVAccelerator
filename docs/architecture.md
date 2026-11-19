@@ -349,7 +349,7 @@ Modern эталона, плюс кириллица; Latin Modern кирилли�
 | GET   | `/api/jobs/{id}/events` | SSE — **не реализовано в этой итерации** (поллинг `GET /api/jobs/{id}`)   |
 | GET   | `/api/jobs/{id}/pdf`    | `application/pdf` (inline; `?download=1` → attachment), имя `cv-<company>-<date>.pdf` |
 | GET   | `/api/jobs/{id}/steps/{step}/artifact` | Результат шага (attachment): `adapt`/`review` — CV `.json`, `render-latex` — `.tex`, `export-pdf` — `.pdf`; имя `cv-<company>-<date>.<ext>`. `404`, пока шаг не сохранил результат (не выполнен, упал или скрыт) |
-| POST  | `/api/applications`     | «Отправлено»: тело `{ jobId, comment? }` (комментарий до 4000 символов, иначе `400`) → `201 { id }` + `Location`. `404` — задачи нет (истёк TTL), `409` — задача не `Succeeded` или уже отправлена. В `JobDto` после этого `applicationId` |
+| POST  | `/api/applications`     | «Отправлено»: тело `{ jobId, comment?, fallback? }` (комментарий до 4000 символов, иначе `400`) → `201 { id }` + `Location`. Задачи нет (истёк TTL, потеряна) — запись из `fallback` (данные и PDF из браузера, без CV JSON; `pdfUrl`/`cvUrl` тогда `null`), без него `404`, `409` — задача не `Succeeded` или уже отправлена. В `JobDto` после этого `applicationId` |
 | GET   | `/api/applications`     | История подач: избранные сверху, дальше новые сверху. `ApplicationDto` (`companyName`, `vacancyUrl`, `providerId`, `agentId` (`null` у провайдера без агентов), `modelId`, `adaptedAt`, `submittedAt`, `pdfFileName`, `pdfUrl`, `cvUrl`, `comment`, `color`, `isFavorite`, `isRejected`, `isAnswered`, `isIgnored`) |
 | GET   | `/api/applications/export` | Вся история в CSV (attachment `applications-YYYY-MM-DD.csv`): разделитель — запятая, RFC 4180, UTF-8 с BOM, даты в локальном часовом поясе сервера; колонки — даты подачи и адаптации, компания, ссылка, провайдер, агент, модель, PDF, избранное, отказ, ответили, проигнорировали, цвет, комментарий, текст вакансии |
 | GET   | `/api/applications/{id}`| То же + `vacancyText` |
@@ -373,8 +373,10 @@ Modern эталона, плюс кириллица; Latin Modern кирилли�
 
 - Задачи: `IJobQueue` (`ChannelJobQueue`, bounded `Channel<JobId>`, `Jobs:QueueCapacity`) + `JobProcessor :
   BackgroundService` (`Parallel.ForEachAsync`, `Jobs:MaxConcurrency`, по умолчанию 3), `IJobStore`
-  (`InMemoryJobStore`, TTL `Jobs:Ttl` 2 ч + `JobStoreCleanupService`; позже Redis/БД без изменения API). Задача и
-  PDF живут только в памяти: перезапуск процесса их теряет.
+  (`PersistentJobStore` поверх `InMemoryJobStore`, TTL `Jobs:Ttl` 2 ч + `JobStoreCleanupService`). Успешно
+  завершённые задачи (снимок, запрос, CV, артефакты шагов, PDF) дублируются в таблицу `finished_jobs` и после
+  перезапуска API подгружаются в память при первом обращении: результат виден и его можно отметить «Отправлено».
+  Выполняющиеся и ожидающие проверки задачи по-прежнему теряются при перезапуске.
 - БД приложения — PostgreSQL: `Applications:ConnectionString` (PostgreSQL 18 — контейнер `postgres` в
   `docker-compose.yml`, порт 5433 опубликован наружу); подключение и миграции — `PostgresDatabase` (`Database/`),
   хранилища поверх него — Npgsql + Dapper. Схема создаётся при старте (`ApplicationsDatabaseInitializer`) миграциями из

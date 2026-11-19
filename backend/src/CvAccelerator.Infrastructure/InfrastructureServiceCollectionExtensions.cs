@@ -42,7 +42,8 @@ public static class InfrastructureServiceCollectionExtensions
         services.TryAddSingleton<IProcessRunner, CliWrapProcessRunner>();
         services.TryAddSingleton<IWorkspaceFactory, FileSystemWorkspaceFactory>();
         services.TryAddSingleton<InMemoryJobStore>();
-        services.TryAddSingleton<IJobStore>(sp => sp.GetRequiredService<InMemoryJobStore>());
+        services.TryAddSingleton<PersistentJobStore>();
+        services.TryAddSingleton<IJobStore>(sp => sp.GetRequiredService<PersistentJobStore>());
         services.TryAddSingleton<IJobQueue, ChannelJobQueue>();
         services.TryAddSingleton<PdfFileNameBuilder>();
         services.TryAddSingleton<RunningJobs>();

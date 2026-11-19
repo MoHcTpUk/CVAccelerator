@@ -4,8 +4,25 @@ using CvAccelerator.Core.Scoring;
 
 namespace CvAccelerator.Api.Contracts;
 
-/// <summary>Body of <c>POST /api/applications</c>: the succeeded job whose CV was sent and an optional comment.</summary>
-public sealed record CreateApplicationRequest(string? JobId, string? Comment = null);
+/// <summary>
+/// Body of <c>POST /api/applications</c>: the succeeded job whose CV was sent and an optional comment.
+/// <see cref="Fallback"/> is what the browser knows of the job; it is recorded instead when the job is gone from the
+/// server (expired or lost on a restart).
+/// </summary>
+public sealed record CreateApplicationRequest(string? JobId, string? Comment = null, ApplicationFallback? Fallback = null);
+
+/// <summary>The job as the browser saw it; <see cref="PdfBase64"/> is the PDF it downloaded, if any.</summary>
+public sealed record ApplicationFallback(
+    string? CompanyName,
+    string? VacancyUrl,
+    string? VacancyText,
+    string? ProviderId,
+    string? AgentId,
+    string? ModelId,
+    DateTimeOffset? AdaptedAt,
+    string? PdfFileName,
+    string? PdfBase64,
+    AtsScoreResult? AtsScore);
 
 public sealed record CreateApplicationResponse(long Id);
 
@@ -30,8 +47,8 @@ public sealed record ApplicationDto(
     DateTime AdaptedAt,
     DateTime SubmittedAt,
     string PdfFileName,
-    string PdfUrl,
-    string CvUrl,
+    string? PdfUrl,
+    string? CvUrl,
     string? VacancyText,
     string? Comment,
     string? Color,
@@ -52,8 +69,8 @@ public sealed record ApplicationDto(
         record.AdaptedAt.UtcDateTime,
         record.SubmittedAt.UtcDateTime,
         record.PdfFileName,
-        ApplicationsEndpoints.PdfPath(record.Id),
-        ApplicationsEndpoints.CvPath(record.Id),
+        record.HasPdf ? ApplicationsEndpoints.PdfPath(record.Id) : null,
+        record.HasCv ? ApplicationsEndpoints.CvPath(record.Id) : null,
         withVacancyText ? record.VacancyText : null,
         record.Comment,
         record.Color,

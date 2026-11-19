@@ -18,7 +18,8 @@ public sealed class PostgresApplicationStore(PostgresDatabase database) : IAppli
         vacancy_text AS VacancyText, provider_id AS ProviderId, agent_id AS AgentId, model_id AS ModelId,
         adapted_at AS AdaptedAt, submitted_at AS SubmittedAt, pdf_file_name AS PdfFileName,
         comment AS Comment, color AS Color, is_favorite AS IsFavorite, is_rejected AS IsRejected,
-        is_answered AS IsAnswered, is_ignored AS IsIgnored, ats_details::text AS AtsDetails
+        is_answered AS IsAnswered, is_ignored AS IsIgnored, ats_details::text AS AtsDetails,
+        pdf IS NOT NULL AS HasPdf, cv_json IS NOT NULL AS HasCv
         """;
 
     public Task InitializeAsync(CancellationToken ct = default) => database.InitializeAsync(ct);
@@ -120,6 +121,32 @@ public sealed class PostgresApplicationStore(PostgresDatabase database) : IAppli
         return row?.ToRecord();
     }
 
+    public async Task<ApplicationRecord?> ReplacePdfAsync(
+        long id, byte[] pdf, string pdfFileName, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(pdf);
+        ArgumentException.ThrowIfNullOrWhiteSpace(pdfFileName);
+
+        await using var connection = await OpenAsync(ct).ConfigureAwait(false);
+        var row = await connection.QuerySingleOrDefaultAsync<Row>(new CommandDefinition(
+            $"UPDATE applications SET pdf = @pdf, pdf_file_name = @pdfFileName WHERE id = @id RETURNING {Columns}",
+            new { id, pdf, pdfFileName },
+            cancellationToken: ct)).ConfigureAwait(false);
+        return row?.ToRecord();
+    }
+
+    public async Task<ApplicationRecord?> ReplaceCvJsonAsync(long id, string cvJson, CancellationToken ct = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(cvJson);
+
+        await using var connection = await OpenAsync(ct).ConfigureAwait(false);
+        var row = await connection.QuerySingleOrDefaultAsync<Row>(new CommandDefinition(
+            $"UPDATE applications SET cv_json = @cvJson WHERE id = @id RETURNING {Columns}",
+            new { id, cvJson },
+            cancellationToken: ct)).ConfigureAwait(false);
+        return row?.ToRecord();
+    }
+
     public async Task<int> MarkIgnoredAsync(DateTimeOffset submittedBefore, CancellationToken ct = default)
     {
         await using var connection = await OpenAsync(ct).ConfigureAwait(false);
@@ -206,11 +233,14 @@ public sealed class PostgresApplicationStore(PostgresDatabase database) : IAppli
         public bool IsAnswered { get; init; }
         public bool IsIgnored { get; init; }
         public string? AtsDetails { get; init; }
+        public bool HasPdf { get; init; }
+        public bool HasCv { get; init; }
 
         public ApplicationRecord ToRecord() => new(
             Id, JobId, CompanyName, VacancyUrl, VacancyText, ProviderId, NullIfEmpty(AgentId), ModelId,
             ToUtc(AdaptedAt), ToUtc(SubmittedAt), PdfFileName, Comment, Color, IsFavorite, IsRejected, IsAnswered,
-            IsIgnored, AtsDetails is null ? null : JsonSerializer.Deserialize<AtsScoreResult>(AtsDetails, JsonSerializerOptions.Web));
+            IsIgnored, AtsDetails is null ? null : JsonSerializer.Deserialize<AtsScoreResult>(AtsDetails, JsonSerializerOptions.Web),
+            HasPdf, HasCv);
 
         // Npgsql reads timestamptz as a UTC DateTime.
         private static DateTimeOffset ToUtc(DateTime value) => new(DateTime.SpecifyKind(value, DateTimeKind.Utc));

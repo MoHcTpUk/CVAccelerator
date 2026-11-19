@@ -135,9 +135,13 @@ JobDto {
 <a id="F99"></a>
 ## F99. `POST /api/applications` — «Отправлено»
 
-Тело `{ jobId, comment? }`.
+Тело `{ jobId, comment?, fallback? }`; `fallback` — что браузер знает о задаче: `{ companyName, vacancyUrl,
+vacancyText, providerId, agentId, modelId, adaptedAt, pdfFileName, pdfBase64, atsScore }` (PDF — тот, что браузер
+скачал для предпросмотра; фронтенд шлёт `fallback` всегда).
 1. `jobId` не GUID → 400 «jobId: ожидается идентификатор задачи». `comment` обрезается; > 4000 → 400 «comment: не длиннее 4000 символов».
-2. Нет задачи/запроса → 404 «Задача не найдена». `Status ≠ Succeeded` → 409 «CV ещё не готово: задача не завершилась
+2. Нет задачи/запроса и есть `fallback` → запись из него: CV JSON = NULL, PDF из `pdfBase64` (нет → NULL; не base64 →
+   400), `AdaptedAt = adaptedAt ?? now`, `PdfFileName ?? "cv.pdf"`; без `providerId`/`modelId` → 400; дубликат → 409;
+   `201 { id }`. Нет задачи/запроса без `fallback` → 404 «Задача не найдена». `Status ≠ Succeeded` → 409 «CV ещё не готово: задача не завершилась
    успешно». `ApplicationId` задан → 409 «Эта задача уже отмечена как отправленная».
 3. Нет PDF или итогового CV → 404.
 4. Запись: `JobId`, компания, ссылка, текст вакансии, провайдер/агент/модель — **из запроса задачи**;
@@ -154,7 +158,7 @@ JobDto {
 `200 ApplicationDto[]` в порядке [F82](07-persistence.md#F82) (избранные, затем новые сверху).
 ```
 ApplicationDto { id, jobId, companyName, vacancyUrl, providerId, agentId, modelId, adaptedAt, submittedAt,
-                 pdfFileName, pdfUrl: "/api/applications/{id}/pdf", cvUrl: "/api/applications/{id}/cv",
+                 pdfFileName, pdfUrl: "/api/applications/{id}/pdf" | null, cvUrl: "/api/applications/{id}/cv" | null,
                  vacancyText: null (в списке), comment, color, isFavorite, isRejected, isAnswered, isIgnored, atsScore }
 ```
 
@@ -179,6 +183,10 @@ ApplicationDto { id, jobId, companyName, vacancyUrl, providerId, agentId, modelI
 - `/{id}` → `200 ApplicationDto` **с** `vacancyText`; 404 «Запись истории не найдена».
 - `/{id}/pdf[?download=1|true]` → PDF `inline`/`attachment` с именем `pdfFileName`; 404.
 - `/{id}/cv` → итоговое CV `application/json`, `attachment`, имя = `pdfFileName` с расширением `.json`; 404.
+- `PUT /{id}/pdf?fileName=` — тело: PDF (`application/pdf`, ≤ 20 МБ, начинается с `%PDF-`, иначе 400) заменяет PDF
+  записи; `pdfFileName` = имя файла без пути (без `.pdf` — дописывается; пустое/> 255 — `cv.pdf`). `200 ApplicationDto` / 404.
+- `PUT /{id}/cv` — тело: CV JSON (≤ 2 МБ, должен разбираться как CV, иначе 400 с ошибкой разбора) заменяет итоговое CV
+  записи (сохраняется канонически). `200 ApplicationDto` / 404.
 
 ---
 

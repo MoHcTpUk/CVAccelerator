@@ -15,6 +15,11 @@ namespace CvAccelerator.Core.Applications;
 /// No reply for too long («Проигнорировали»): set by <see cref="IApplicationStore.MarkIgnoredAsync"/>, cleared when the
 /// application is marked answered or rejected.
 /// </param>
+/// <param name="HasPdf">
+/// The PDF is saved; <c>false</c> for an application recorded after its job was lost (e.g. the API was restarted)
+/// without a PDF from the browser.
+/// </param>
+/// <param name="HasCv">The final CV JSON is saved; <c>false</c> for an application recorded after its job was lost.</param>
 public sealed record ApplicationRecord(
     long Id,
     string JobId,
@@ -33,7 +38,9 @@ public sealed record ApplicationRecord(
     bool IsRejected = false,
     bool IsAnswered = false,
     bool IsIgnored = false,
-    AtsScoreResult? AtsScore = null);
+    AtsScoreResult? AtsScore = null,
+    bool HasPdf = true,
+    bool HasCv = true);
 
 /// <summary>
 /// Change of the user's marks on an application: null leaves a field as is, an empty string clears it. Marking the
@@ -49,7 +56,10 @@ public static class ApplicationColors
     public static readonly IReadOnlyList<string> All = ["red", "orange", "yellow", "green", "blue", "purple"];
 }
 
-/// <summary>Application to record; <see cref="CvJson"/> is the final CV serialized with <c>CvJson.Serialize</c>.</summary>
+/// <summary>
+/// Application to record; <see cref="CvJson"/> is the final CV serialized with <c>CvJson.Serialize</c>. Both the CV and
+/// the PDF are <c>null</c> when the job was lost and the browser could not send them.
+/// </summary>
 /// <param name="Comment">The user's note entered before sending, or null.</param>
 public sealed record NewApplication(
     string JobId,
@@ -62,7 +72,7 @@ public sealed record NewApplication(
     DateTimeOffset AdaptedAt,
     DateTimeOffset SubmittedAt,
     string PdfFileName,
-    string CvJson,
-    byte[] Pdf,
+    string? CvJson,
+    byte[]? Pdf,
     string? Comment = null,
     AtsScoreResult? AtsScore = null);

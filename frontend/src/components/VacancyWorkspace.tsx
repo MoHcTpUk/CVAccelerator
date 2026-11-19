@@ -443,6 +443,20 @@ export function VacancyWorkspace({ tab, hidden, onChange, shared, onOpenApplicat
                 jobId: current.id,
                 // An empty comment is left out: it is optional.
                 ...(comment.trim() && { comment: comment.trim() }),
+                // Recorded instead if the job is gone from the server (e.g. the API was restarted).
+                fallback: {
+                  companyName: current.companyName ?? (companyName.trim() || null),
+                  vacancyUrl: current.vacancyUrl ?? (vacancyUrl.trim() || null),
+                  vacancyText,
+                  providerId: current.providerId,
+                  agentId: current.agentId,
+                  modelId: current.modelId,
+                  adaptedAt: current.finishedAt,
+                  pdfFileName: current.fileName,
+                  pdfBase64: null,
+                  atsScore: current.atsScore,
+                },
+                pdf: pdf.blob,
               })
             }
           />
