@@ -1,0 +1,50 @@
+# Production compose for the server (scripts/deploy.sh copies it to $REMOTE_DIR/compose.yaml).
+# The image is built locally and shipped with docker save/load — no registry, no build on the server.
+# PostgreSQL is not published outside the host: only 127.0.0.1:${POSTGRES_PORT:-5433}.
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  cv-accelerator:
+    image: cv-accelerator:latest
+    # tini as PID 1: dotnet as PID 1 hangs on abort() (e.g. PostgreSQL not up yet after a reboot) instead of exiting
+    # and being restarted.
+    init: true
+    ports:
+      - "${APP_PORT:-5080}:8080"
+    environment:
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      Applications__ConnectionString: Host=postgres;Port=5432;Database=${POSTGRES_DB:-cv_accelerator};Username=${POSTGRES_USER:-cv_accelerator};Password=${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    volumes:
+      - data:/data
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+    logging: *logging
+
+  postgres:
+    image: postgres:18
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5433}:5432"
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-cv_accelerator}
+      POSTGRES_USER: ${POSTGRES_USER:-cv_accelerator}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    volumes:
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+    logging: *logging
+
+volumes:
+  data:
+  pgdata:
