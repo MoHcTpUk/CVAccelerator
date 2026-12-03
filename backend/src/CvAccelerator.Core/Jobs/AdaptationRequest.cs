@@ -17,6 +17,10 @@ namespace CvAccelerator.Core.Jobs;
 /// <param name="Invention">
 /// What the agent may invent beyond the candidate's data, by category; <c>null</c> forbids everything.
 /// </param>
+/// <param name="OnePage">
+/// The CV must fit one A4 page: the agent's prompts get the page limit and the PDF layout is densified until it fits.
+/// <c>false</c> — no limit, the PDF is compiled once with the standard layout and may have several pages.
+/// </param>
 public sealed record AdaptationRequest(
     string VacancyText,
     CvDocument BaseCv,
@@ -28,7 +32,8 @@ public sealed record AdaptationRequest(
     string? VacancyUrl = null,
     string Achievements = "",
     string ExtraPrompt = "",
-    InventionPolicy? Invention = null);
+    InventionPolicy? Invention = null,
+    bool OnePage = true);
 
 /// <summary>Categories of content the agent may invent when they are absent from the candidate's data.</summary>
 public sealed record InventionPolicy(bool Skills = false, bool Metrics = false, bool Achievements = false)

@@ -12,7 +12,9 @@ namespace CvAccelerator.Api.Contracts;
 /// achievements and completed tasks, the agent's source material for work highlights; left out, the saved ones are used
 /// (<c>PUT /api/profile/achievements</c>). <see cref="ExtraPrompt"/> — the user's optional instructions for this vacancy,
 /// appended to the adaptation prompt. <see cref="Invention"/> lets the agent invent skills, metrics and achievements
-/// absent from the candidate's data, per category (default: nothing). An empty <see cref="VacancyText"/> makes a PDF of
+/// absent from the candidate's data, per category (default: nothing). <see cref="OnePage"/> — the CV must fit one A4
+/// page (default: yes); <c>false</c> drops the page limit from the agent's prompts and lets the PDF have several pages.
+/// An empty <see cref="VacancyText"/> makes a PDF of
 /// the base CV without adaptation.
 /// </summary>
 public sealed record CreateJobRequest(
@@ -26,7 +28,8 @@ public sealed record CreateJobRequest(
     string? VacancyUrl = null,
     string? Achievements = null,
     string? ExtraPrompt = null,
-    InventionPolicy? Invention = null);
+    InventionPolicy? Invention = null,
+    bool? OnePage = null);
 
 public sealed record CreateJobResponse(string JobId);
 

@@ -1,4 +1,4 @@
-<!-- prompt: refine-cv v2 -->
+<!-- prompt: refine-cv v3 -->
 # Task: refine an already adapted CV (JSON Resume) according to the user's edit instructions
 
 Input files, located in the job folder (the folder that contains this instructions file):
@@ -16,9 +16,8 @@ Write the refined CV to `{{OUTPUT_FILE}}` in the same job folder, using the SAME
 ## Steps
 1. Read `{{INSTRUCTIONS_FILE}}` and apply exactly the changes it asks for. Do not make other changes.
 2. Keep everything the instructions do not mention as it is in `{{CURRENT_CV_FILE}}`, including the order of items.
-3. Keep the rules of the adaptation: use the exact keyword spellings from the vacancy, keep the language of the CV for
-   every visible text field, and keep the CV within ONE A4 page (the text must not grow by more than 10% compared
-   with `{{CURRENT_CV_FILE}}`).
+3. Keep the rules of the adaptation: use the exact keyword spellings from the vacancy and keep the language of the CV
+   for every visible text field.
 4. Never change contact data (`basics.name`, `email`, `phone`, `url`, `location`, `profiles`), employers, dates or
    education, unless the instructions explicitly ask for it.
 5. Keep `meta` and all other existing fields, such as `$schema` and `languages`. Update `meta.atsKeywords` only if the

@@ -19,6 +19,7 @@ import { vacancyLabel, type VacancyTab } from './lib/vacancyTabs'
 import './App.css'
 
 const REVIEW_STORAGE_KEY = 'cvacc.review'
+const ONE_PAGE_STORAGE_KEY = 'cvacc.onePage'
 const INVENT_SKILLS_STORAGE_KEY = 'cvacc.inventSkills'
 const INVENT_METRICS_STORAGE_KEY = 'cvacc.inventMetrics'
 const INVENT_ACHIEVEMENTS_STORAGE_KEY = 'cvacc.inventAchievements'
@@ -52,6 +53,7 @@ export default function App() {
   const providers = useProviders()
   const llm = useLlmSelection(providers.data)
   const [reviewSetting, setReviewSetting] = useLocalStorage(REVIEW_STORAGE_KEY)
+  const [onePageSetting, setOnePageSetting] = useLocalStorage(ONE_PAGE_STORAGE_KEY)
   const [inventSkills, setInventSkills] = useLocalStorage(INVENT_SKILLS_STORAGE_KEY)
   const [inventMetrics, setInventMetrics] = useLocalStorage(INVENT_METRICS_STORAGE_KEY)
   const [inventAchievements, setInventAchievements] = useLocalStorage(INVENT_ACHIEVEMENTS_STORAGE_KEY)
@@ -66,6 +68,8 @@ export default function App() {
     llm,
     review: reviewSetting !== 'false',
     onReviewChange: review => setReviewSetting(String(review)),
+    onePage: onePageSetting !== 'false',
+    onOnePageChange: onePage => setOnePageSetting(String(onePage)),
     invention: {
       skills: inventSkills !== 'false',
       metrics: inventMetrics !== 'false',

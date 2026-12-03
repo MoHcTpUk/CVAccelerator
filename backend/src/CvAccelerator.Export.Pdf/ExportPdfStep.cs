@@ -1,10 +1,19 @@
+using System.Globalization;
 using CvAccelerator.Core.Pipeline;
 using Microsoft.Extensions.Logging;
 
 namespace CvAccelerator.Export.Pdf;
 
-/// <summary>Compiles the rendered LaTeX to a one-page A4 PDF, densifying the layout when needed.</summary>
-public sealed partial class ExportPdfStep(OnePageFitter fitter, ILogger<ExportPdfStep> logger) : IPipelineStep
+/// <summary>
+/// Compiles the rendered LaTeX to an A4 PDF. With the one-page limit (<see cref="Core.Jobs.AdaptationRequest.OnePage"/>)
+/// the layout is densified until the PDF has one page; without it the document is compiled once with the standard
+/// layout and may have several pages.
+/// </summary>
+public sealed partial class ExportPdfStep(
+    OnePageFitter fitter,
+    ILatexCompiler compiler,
+    PdfInspector inspector,
+    ILogger<ExportPdfStep> logger) : IPipelineStep
 {
     public const string StepName = "export-pdf";
 
@@ -25,6 +34,20 @@ public sealed partial class ExportPdfStep(OnePageFitter fitter, ILogger<ExportPd
         var latex = context.Artifacts.Get(ArtifactKeys.Latex);
         var directory = new DirectoryInfo(Path.Combine(context.WorkDir.FullName, LatexDirectoryName));
 
+        if (!context.Request.OnePage)
+        {
+            var pdf = await compiler.CompileAsync(latex, directory, cancellationToken).ConfigureAwait(false);
+            var pages = inspector.GetPageCount(pdf);
+            context.Progress.Report(new StepProgress(
+                StepName,
+                StepState.Running,
+                string.Create(CultureInfo.InvariantCulture, $"Без подгонки под одну страницу: {pages} стр.")));
+
+            LogExportedWithoutFit(pages, OnePageFitter.FormatLayout(latex.Layout), pdf.Length);
+            context.Artifacts.Set(ArtifactKeys.Pdf, pdf);
+            return;
+        }
+
         var result = await fitter.FitAsync(cv, latex, directory, context.Progress, cancellationToken).ConfigureAwait(false);
 
         LogExported(result.Attempts, OnePageFitter.FormatLayout(result.Layout), result.Pdf.Length);
@@ -33,4 +56,7 @@ public sealed partial class ExportPdfStep(OnePageFitter fitter, ILogger<ExportPd
 
     [LoggerMessage(Level = LogLevel.Information, Message = "PDF exported after {Attempts} attempt(s), layout {Layout}, {PdfBytes} bytes")]
     private partial void LogExported(int attempts, string layout, int pdfBytes);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "PDF exported without the one-page fit: {Pages} page(s), layout {Layout}, {PdfBytes} bytes")]
+    private partial void LogExportedWithoutFit(int pages, string layout, int pdfBytes);
 }

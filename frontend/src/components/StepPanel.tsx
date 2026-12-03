@@ -7,6 +7,8 @@ import { StepSummary } from './StepSummary'
 
 interface Props {
   step: JobStepDto
+  /** The job keeps the CV to one A4 page; names the PDF step. */
+  onePage: boolean
   now: number
   /** The «Описание правок» an agent works on now; shown instead of the report of the review step. */
   refinementPrompt?: string | null
@@ -29,12 +31,12 @@ function downloadLabel(fileName: string) {
  * Header of a step tab: name, status, duration, the step's result for download, the latest progress message and the
  * step's report of what it did, then the step's own content.
  */
-export function StepPanel({ step, now, refinementPrompt, headerAside, children }: Props) {
+export function StepPanel({ step, onePage, now, refinementPrompt, headerAside, children }: Props) {
   const duration = formatDuration(step.startedAt, step.finishedAt, now)
   return (
     <>
       <div className="panel-header">
-        <h2>{stepLabel(step.name)}</h2>
+        <h2>{stepLabel(step.name, onePage)}</h2>
         <span className={`badge status-${step.status.toLowerCase()}`}>{stepIcons[step.status].label}</span>
         {duration && <span className="hint">{duration}</span>}
         {headerAside}

@@ -1,4 +1,4 @@
-<!-- prompt: adapt-cv v6 -->
+<!-- prompt: adapt-cv v7 -->
 # Task: tailor a CV (JSON Resume) to a job vacancy for ATS screening
 
 Input files, located in the job folder (the folder that contains this instructions file):
@@ -33,7 +33,6 @@ Write the adapted CV to `{{OUTPUT_FILE}}` in the same job folder, using the SAME
    skills), even when the vacancy is in another language: translate the job title, requirements and soft skills into
    the language of the base CV. Names of technologies, products and companies stay as written. Only `meta` fields
    (PDF metadata, not visible on the page) keep the vacancy's exact wording.
-9. The CV must fit ONE A4 page: the total amount of text must not exceed the base CV by more than 10%.
 
 ## Report
 After writing `{{OUTPUT_FILE}}`, write `{{SUMMARY_FILE}}` in the same job folder: a short report for the user, in

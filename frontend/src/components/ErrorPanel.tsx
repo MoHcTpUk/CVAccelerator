@@ -5,17 +5,19 @@ import { stepLabel } from '../lib/stepLabels'
 interface Props {
   jobError?: JobErrorDto | null
   apiError?: ApiError | null
+  /** The failed job keeps the CV to one A4 page; names the PDF step. */
+  onePage?: boolean
 }
 
 /** Failed job (step, message, collapsible details) or a failed API call (ProblemDetails title + detail). */
-export function ErrorPanel({ jobError, apiError }: Props) {
+export function ErrorPanel({ jobError, apiError, onePage = true }: Props) {
   if (!jobError && !apiError) return null
 
   return (
     <section className="panel error-panel" role="alert" aria-label="Ошибка">
       {jobError ? (
         <>
-          <h2>Ошибка на шаге «{stepLabel(jobError.step)}»</h2>
+          <h2>Ошибка на шаге «{stepLabel(jobError.step, onePage)}»</h2>
           <p className="error-message">{jobError.message}</p>
           {jobError.details && (
             <details>

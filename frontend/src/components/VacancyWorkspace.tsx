@@ -40,7 +40,8 @@ const CvReviewPanel = lazy(() => import('./CvReviewPanel'))
 
 /**
  * What all vacancies share. The base CV and the achievements belong to the candidate, not to a vacancy: they are kept
- * on the server and saved as the user types. The provider, agent, model and review choice apply to the next start.
+ * on the server and saved as the user types. The provider, agent, model, review and page limit choices apply to the next
+ * start.
  */
 export interface SharedInput {
   baseCv: AutosavedText
@@ -53,6 +54,9 @@ export interface SharedInput {
   llm: LlmSelectionState
   review: boolean
   onReviewChange: (review: boolean) => void
+  /** «Уместить на 1 страницу»: the page limit for the agent and the PDF. */
+  onePage: boolean
+  onOnePageChange: (onePage: boolean) => void
   invention: InventionPolicy
   onInventionChange: (changes: Partial<InventionPolicy>) => void
 }
@@ -70,7 +74,7 @@ interface Props {
 export function VacancyWorkspace({ tab, hidden, onChange, shared, onOpenApplication }: Props) {
   const { jobId, vacancyText, companyName, vacancyUrl, comment } = tab
   const extraPrompt = tab.extraPrompt ?? ''
-  const { baseCv, savedBaseCv, achievements, llm, review, invention } = shared
+  const { baseCv, savedBaseCv, achievements, llm, review, onePage, invention } = shared
   const cv = validateCv(baseCv.value)
   const scope = useId()
 
@@ -91,6 +95,7 @@ export function VacancyWorkspace({ tab, hidden, onChange, shared, onOpenApplicat
       ...(llm.agentId && { agentId: llm.agentId }),
       modelId: llm.modelId,
       review,
+      onePage,
       invention,
       // Empty fields are left out: they are optional.
       ...(companyName.trim() && { companyName: companyName.trim() }),
@@ -115,6 +120,8 @@ export function VacancyWorkspace({ tab, hidden, onChange, shared, onOpenApplicat
   useCompletionSound(current)
   // A rejected POST is about the latest attempt, so it hides the previous job's failure.
   const jobError = !createJob.error && current?.status === 'Failed' ? current.error : null
+  // Step names follow the job's page limit; before a job is started, the footer's choice.
+  const stepOnePage = current ? current.onePage : onePage
   const apiError =
     asApiError(createJob.error) ??
     asApiError(cancelJob.error) ??
@@ -189,7 +196,7 @@ export function VacancyWorkspace({ tab, hidden, onChange, shared, onOpenApplicat
     },
     ...steps.map(step => ({
       id: step.name,
-      label: stepLabel(step.name),
+      label: stepLabel(step.name, stepOnePage),
       status: step.status,
       hint: formatDuration(step.startedAt, step.finishedAt, now),
     })),
@@ -245,7 +252,7 @@ export function VacancyWorkspace({ tab, hidden, onChange, shared, onOpenApplicat
           onOpenApplication={onOpenApplication}
         />
         <VacancyInput value={vacancyText} onChange={value => onChange({ vacancyText: value })} />
-        {errorTab === INPUT_TAB && <ErrorPanel jobError={jobError} />}
+        {errorTab === INPUT_TAB && <ErrorPanel jobError={jobError} onePage={stepOnePage} />}
       </div>
     </>
   )
@@ -300,6 +307,7 @@ export function VacancyWorkspace({ tab, hidden, onChange, shared, onOpenApplicat
   const renderStep = (step: JobStepDto) => (
     <StepPanel
       step={step}
+      onePage={stepOnePage}
       now={now}
       refinementPrompt={current?.refinementPrompt}
       headerAside={
@@ -338,7 +346,7 @@ export function VacancyWorkspace({ tab, hidden, onChange, shared, onOpenApplicat
           {step.name === 'review' && current.status === 'Succeeded' && !current.reviewUrl && (
             <p className="hint">CV отмечено как отправленное: изменить и пересобрать PDF уже нельзя.</p>
           )}
-          {errorTab === step.name && <ErrorPanel jobError={jobError} />}
+          {errorTab === step.name && <ErrorPanel jobError={jobError} onePage={stepOnePage} />}
           {step.name === 'export-pdf' && current.status === 'Succeeded' && (
             <section className="preview-panel" aria-label="Результат PDF">
               <div className="panel-header">
@@ -411,6 +419,13 @@ export function VacancyWorkspace({ tab, hidden, onChange, shared, onOpenApplicat
         <label className="checkbox footer-checkbox">
           <input type="checkbox" checked={review} onChange={e => shared.onReviewChange(e.target.checked)} />
           Проверить изменения
+        </label>
+        <label
+          className="checkbox footer-checkbox"
+          title="Агент держит CV в пределах одной страницы A4, а PDF уплотняется, пока не поместится. Без галочки PDF может занять несколько страниц. Правило из отредактированного промпта действует в любом случае."
+        >
+          <input type="checkbox" checked={onePage} onChange={e => shared.onOnePageChange(e.target.checked)} />
+          Уместить на 1 страницу
         </label>
         <InventionSelect value={invention} onChange={shared.onInventionChange} />
         <div className="footer-actions">

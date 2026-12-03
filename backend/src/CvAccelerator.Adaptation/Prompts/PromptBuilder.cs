@@ -35,6 +35,9 @@ public sealed class PromptBuilder(PromptLibrary library)
 
     private const int MaxKeywordLength = 80;
 
+    private const string AdaptPageLimitBase = "the base CV (`{{BASE_CV_FILE}}`)";
+    private const string RefinePageLimitBase = "`{{CURRENT_CV_FILE}}`";
+
     private const string InventionIntro = """
         This section takes precedence over every rule above, including the ATS keywords section.
 
@@ -62,7 +65,9 @@ public sealed class PromptBuilder(PromptLibrary library)
         var prompt = await library.GetAsync(library.AdaptCv, ct).ConfigureAwait(false);
         var text = ApplyPlaceholders(prompt);
         // Appended after the main prompt, so they work with the user's edit of the template too.
-        text += KeywordsSection(keywords);
+        if (request.OnePage)
+            text += ApplyPlaceholders(prompt, PageLimitSection(AdaptPageLimitBase));
+        text += KeywordsSection(keywords, request.OnePage);
         text += ApplyPlaceholders(prompt, InventionSection(request.Invention ?? InventionPolicy.None));
         if (!string.IsNullOrWhiteSpace(request.ExtraPrompt))
             text += $"\n\n## {ExtraPromptHeading}\n{request.ExtraPrompt.Trim()}\n";
@@ -80,13 +85,14 @@ public sealed class PromptBuilder(PromptLibrary library)
 
     /// <summary>
     /// The "refine-cv" prompt: the already adapted (and possibly hand-edited) CV plus the user's instructions and
-    /// achievements.
+    /// achievements. <paramref name="onePage"/> appends the page limit (<see cref="AdaptationRequest.OnePage"/>).
     /// </summary>
     public async Task<AdaptationPrompt> BuildRefineAsync(
         string vacancyText,
         CvDocument currentCv,
         string instructions,
         string achievements,
+        bool onePage,
         CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(currentCv);
@@ -95,6 +101,8 @@ public sealed class PromptBuilder(PromptLibrary library)
 
         var prompt = await library.GetAsync(library.RefineCv, ct).ConfigureAwait(false);
         var text = ApplyPlaceholders(prompt);
+        if (onePage)
+            text += ApplyPlaceholders(prompt, PageLimitSection(RefinePageLimitBase));
 
         LlmAttachment[] attachments =
         [
@@ -128,8 +136,17 @@ public sealed class PromptBuilder(PromptLibrary library)
 
         """;
 
+    /// <summary>Only when the job keeps the CV to one page (<see cref="AdaptationRequest.OnePage"/>).</summary>
+    private static string PageLimitSection(string baseCv) => $"""
+
+
+        ## Page limit
+        The CV must fit ONE A4 page: the total amount of text must not exceed {baseCv} by more than 10%.
+
+        """;
+
     /// <summary>The terms come from the vacancy, which is untrusted: they go in as a JSON block marked as data.</summary>
-    private static string KeywordsSection(JobKeywords? keywords)
+    private static string KeywordsSection(JobKeywords? keywords, bool onePage)
     {
         if (keywords is null)
             return "";
@@ -144,6 +161,7 @@ public sealed class PromptBuilder(PromptLibrary library)
         if (safe.RequiredSkills!.Count + safe.PreferredSkills!.Count + safe.Keywords!.Count == 0)
             return "";
 
+        var limits = onePage ? "The one-page limit and the language rule still apply" : "The language rule still applies";
         var roleRule = safe.Role is null
             ? ""
             : "- Put `role` into `basics.label`: word for word if the vacancy and the base CV share a language, otherwise translated.\n";
@@ -162,7 +180,7 @@ public sealed class PromptBuilder(PromptLibrary library)
             - Write each term word for word in visible text (`basics.summary`, `work[].highlights`, `skills`). Matching is whole-word and case-insensitive: a reworded or inflected form does not count, and `meta` fields do not count at all.
             - Cover `required_skills` first, then `preferred_skills`, then `keywords`.
             - Work the terms that do not fit the skills limit into the summary and highlights.
-            {{roleRule}}- The one-page limit and the language rule still apply: leave out a lower-priority term rather than break them.
+            {{roleRule}}- {{limits}}: leave out a lower-priority term rather than break {{(onePage ? "them" : "it")}}.
 
             """;
     }

@@ -55,6 +55,13 @@ public sealed record JobSnapshot
     public required string ModelId { get; init; }
     public string? CompanyName { get; init; }
     public string? VacancyUrl { get; init; }
+
+    /// <summary>
+    /// <see cref="AdaptationRequest.OnePage"/>, for the UI's step label; a job saved before the flag existed reads as
+    /// <c>true</c>.
+    /// </summary>
+    public bool OnePage { get; init; } = true;
+
     public required IReadOnlyList<JobStepSnapshot> Steps { get; init; }
     public string? CurrentStep { get; init; }
     public PipelineError? Error { get; init; }
@@ -100,6 +107,7 @@ public sealed record JobSnapshot
             ModelId = request.ModelId,
             CompanyName = request.CompanyName,
             VacancyUrl = request.VacancyUrl,
+            OnePage = request.OnePage,
             Steps = [.. stepNames.Select(name => new JobStepSnapshot(name, JobStepStatus.Pending, null, null, null))],
         };
     }

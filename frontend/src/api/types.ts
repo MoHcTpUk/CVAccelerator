@@ -20,6 +20,8 @@ export interface CreateJobRequest {
   extraPrompt?: string;
   /** What the agent may invent beyond the candidate's data, by category; left out — nothing. */
   invention?: InventionPolicy;
+  /** The CV must fit one A4 page; left out — yes. `false` — no page limit, the PDF may have several pages. */
+  onePage?: boolean;
 }
 export interface CreateJobResponse { jobId: string }
 export interface JobStepDto {
@@ -42,6 +44,8 @@ export interface JobErrorDto { step: string; message: string; details: string | 
 export interface JobDto {
   id: string; status: JobStatus; providerId: string; agentId: string | null; modelId: string;
   companyName: string | null; vacancyUrl: string | null;
+  /** The job keeps the CV to one A4 page (`CreateJobRequest.onePage`). */
+  onePage: boolean;
   createdAt: string; startedAt: string | null; finishedAt: string | null;
   currentStep: string | null; steps: JobStepDto[]; error: JobErrorDto | null;
   pdfUrl: string | null; fileName: string | null; reviewUrl: string | null;

@@ -82,7 +82,7 @@ public static class JobsEndpoints
             ?? await userTexts.GetAsync(UserTextKeys.Achievements, ct).ConfigureAwait(false));
         var request = new AdaptationRequest(
             vacancyText, baseCv, providerId, agentId, modelId, review, companyName, vacancyUrl, achievements,
-            extraPrompt, body.Invention);
+            extraPrompt, body.Invention, body.OnePage ?? true);
         // Without a review the "review" step passes instantly: it is not shown.
         var stepNames = review
             ? pipeline.StepNames
