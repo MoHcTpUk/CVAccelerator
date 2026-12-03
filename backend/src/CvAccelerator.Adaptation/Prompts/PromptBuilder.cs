@@ -38,19 +38,6 @@ public sealed class PromptBuilder(PromptLibrary library, IOptions<CompressOption
 
     private const int MaxKeywordLength = 80;
 
-    private const string InventionIntro = """
-        This section takes precedence over every rule above, including the ATS keywords section.
-
-        Everything not explicitly allowed here must come from the base CV or `{{ACHIEVEMENTS_FILE}}`. You may rephrase, reorder and shorten it, but must keep its facts and numbers.
-        """;
-
-    private const string AllowSkillsRule = "You MAY add skills and technologies required by the vacancy even if they are absent from the candidate's data.";
-    private const string ForbidSkillsRule = "Do NOT add skills or technologies absent from the candidate's data. Leave out a vacancy keyword rather than claim experience the candidate has not stated, even if that lowers the ATS score.";
-    private const string AllowMetricsRule = "You MAY add invented metrics to highlights when that makes the CV a better fit. They must look genuine and realistic for the role, employer and period.";
-    private const string ForbidMetricsRule = "Do NOT invent or change metrics: every number must come from the candidate's data.";
-    private const string AllowAchievementsRule = "You MAY invent achievements, projects and responsibilities absent from the candidate's data, as long as they are plausible for the role, employer and period and match the vacancy.";
-    private const string ForbidAchievementsRule = "Do NOT invent achievements, projects or responsibilities.";
-
     private static readonly JsonSerializerOptions KeywordsJsonOptions = new()
     {
         WriteIndented = true,
@@ -68,7 +55,8 @@ public sealed class PromptBuilder(PromptLibrary library, IOptions<CompressOption
         if (request.OnePage)
             text += PageLimitSection(MaxChars);
         text += KeywordsSection(keywords, request.OnePage);
-        text += ApplyPlaceholders(prompt, InventionSection(request.Invention ?? InventionPolicy.None));
+        var invention = await library.GetAsync(library.Invention, ct).ConfigureAwait(false);
+        text += InventionSection(invention, request.Invention ?? InventionPolicy.None);
         if (!string.IsNullOrWhiteSpace(request.ExtraPrompt))
             text += $"\n\n## {ExtraPromptHeading}\n{request.ExtraPrompt.Trim()}\n";
 
@@ -80,7 +68,8 @@ public sealed class PromptBuilder(PromptLibrary library, IOptions<CompressOption
             new(AchievementsFileName, request.Achievements),
         ];
 
-        return new AdaptationPrompt(text, attachments, OutputFileName, SummaryFileName, prompt.Version);
+        return new AdaptationPrompt(
+            text, attachments, OutputFileName, SummaryFileName, $"{prompt.Version} + {invention.Version}");
     }
 
     /// <summary>
@@ -152,18 +141,12 @@ public sealed class PromptBuilder(PromptLibrary library, IOptions<CompressOption
             ApplyPlaceholders(prompt), [new(VacancyFileName, vacancyText)], JobKeywordsFileName, null, prompt.Version);
     }
 
-    /// <summary>One rule per category, so metrics without achievements add numbers to real highlights only, and vice versa.</summary>
-    private static string InventionSection(InventionPolicy policy) => $"""
-
-
-        ## Invented content
-        {InventionIntro}
-
-        - {(policy.Skills ? AllowSkillsRule : ForbidSkillsRule)}
-        - {(policy.Metrics ? AllowMetricsRule : ForbidMetricsRule)}
-        - {(policy.Achievements ? AllowAchievementsRule : ForbidAchievementsRule)}
-
-        """;
+    /// <summary>
+    /// The "invention" prompt with the blocks of <paramref name="policy"/>: one rule per category, so metrics without
+    /// achievements add numbers to real highlights only, and vice versa.
+    /// </summary>
+    private static string InventionSection(PromptState invention, InventionPolicy policy) =>
+        "\n\n" + InventionTemplate.Render(ApplyPlaceholders(invention), policy).TrimEnd() + "\n";
 
     private int MaxChars => (compress?.Value ?? new CompressOptions()).MaxChars;
 

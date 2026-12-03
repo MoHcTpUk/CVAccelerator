@@ -14,13 +14,15 @@ public sealed record PromptPlaceholder(string Name, string Value, string Descrip
 /// <param name="Title">For the UI (Russian), as is <paramref name="Description"/>.</param>
 /// <param name="DefaultVersion">From the template's version line, e.g. "adapt-cv v4".</param>
 /// <param name="DefaultText">The template without its version line.</param>
+/// <param name="Validate">Checks the user's text before it is saved: a message for the UI (Russian), <c>null</c> if valid.</param>
 public sealed record PromptDefinition(
     string Id,
     string Title,
     string Description,
     string DefaultVersion,
     string DefaultText,
-    IReadOnlyList<PromptPlaceholder> Placeholders);
+    IReadOnlyList<PromptPlaceholder> Placeholders,
+    Func<string, string?>? Validate = null);
 
 /// <summary>A prompt as used now: the user's text or, if there is none, the default.</summary>
 /// <param name="Version">"adapt-cv v4" for the default text, "adapt-cv custom-1a2b3c4d" (text hash) for the user's one.</param>
@@ -41,6 +43,8 @@ public sealed partial class PromptLibrary
     public const string ExtractJobKeywordsResourceName = "CvAccelerator.Adaptation.Prompts.extract-job-keywords.md";
     public const string CompressCvId = "compress-cv";
     public const string CompressCvResourceName = "CvAccelerator.Adaptation.Prompts.compress-cv.md";
+    public const string InventionId = "invention";
+    public const string InventionResourceName = "CvAccelerator.Adaptation.Prompts.invention.md";
 
     private readonly IUserTextStore _store;
 
@@ -50,7 +54,8 @@ public sealed partial class PromptLibrary
             LoadEmbeddedTemplate(AdaptCvResourceName),
             LoadEmbeddedTemplate(RefineCvResourceName),
             LoadEmbeddedTemplate(ExtractJobKeywordsResourceName),
-            LoadEmbeddedTemplate(CompressCvResourceName))
+            LoadEmbeddedTemplate(CompressCvResourceName),
+            LoadEmbeddedTemplate(InventionResourceName))
     {
     }
 
@@ -59,7 +64,8 @@ public sealed partial class PromptLibrary
         string adaptCvTemplate,
         string refineCvTemplate,
         string extractJobKeywordsTemplate,
-        string compressCvTemplate)
+        string compressCvTemplate,
+        string inventionTemplate)
     {
         ArgumentNullException.ThrowIfNull(store);
         _store = store;
@@ -128,7 +134,22 @@ public sealed partial class PromptLibrary
                 new("{{SUMMARY_FILE}}", PromptBuilder.SummaryFileName, "файл с отчётом о сокращениях для UI"),
             ]);
 
-        Definitions = [AdaptCv, RefineCv, ExtractJobKeywords, CompressCv];
+        var (inventionVersion, inventionText) = ParseTemplate(inventionTemplate);
+        Invention = new PromptDefinition(
+            InventionId,
+            "Придумывание контента",
+            "Секция, которая добавляется в конец промпта адаптации по галочкам «Придумывать» (навыки, метрики, " +
+            "достижения). Блок {{#if SKILLS}}…{{else}}…{{/if}} оставляет первую часть, если категория разрешена, " +
+            "и часть после {{else}}, если запрещена ({{else}} можно опустить). Условия: SKILLS, METRICS, ACHIEVEMENTS; " +
+            "вложенные блоки не поддерживаются.",
+            inventionVersion,
+            inventionText,
+            [
+                new("{{ACHIEVEMENTS_FILE}}", PromptBuilder.AchievementsFileName, "достижения по работе (может быть пустым)"),
+            ],
+            InventionTemplate.Validate);
+
+        Definitions = [AdaptCv, RefineCv, ExtractJobKeywords, CompressCv, Invention];
     }
 
     public PromptDefinition AdaptCv { get; }
@@ -138,6 +159,9 @@ public sealed partial class PromptLibrary
     public PromptDefinition ExtractJobKeywords { get; }
 
     public PromptDefinition CompressCv { get; }
+
+    /// <summary>The "Invented content" section of the adaptation prompt, with a block per <c>InventionPolicy</c> category.</summary>
+    public PromptDefinition Invention { get; }
 
     public IReadOnlyList<PromptDefinition> Definitions { get; }
 

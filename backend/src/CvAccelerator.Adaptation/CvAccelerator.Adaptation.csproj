@@ -10,6 +10,7 @@
     <EmbeddedResource Include="Prompts\refine-cv.md" LogicalName="CvAccelerator.Adaptation.Prompts.refine-cv.md" />
     <EmbeddedResource Include="Prompts\extract-job-keywords.md" LogicalName="CvAccelerator.Adaptation.Prompts.extract-job-keywords.md" />
     <EmbeddedResource Include="Prompts\compress-cv.md" LogicalName="CvAccelerator.Adaptation.Prompts.compress-cv.md" />
+    <EmbeddedResource Include="Prompts\invention.md" LogicalName="CvAccelerator.Adaptation.Prompts.invention.md" />
   </ItemGroup>
 
 </Project>

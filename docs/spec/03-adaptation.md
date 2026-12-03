@@ -92,7 +92,7 @@ OpenRouter).
 <a id="F37"></a>
 ## F37. Библиотека редактируемых промптов
 
-**Назначение.** Четыре промпта с встроенными текстами (версионируются вместе с кодом) и пользовательскими правками в БД.
+**Назначение.** Пять промптов с встроенными текстами (версионируются вместе с кодом) и пользовательскими правками в БД.
 
 | id | Название (UI) | Описание (UI) | Плейсхолдеры → значение |
 |---|---|---|---|
@@ -101,18 +101,19 @@ OpenRouter).
 | `extract-job-keywords` | «Извлечение требований для ATS score» | «Инструкции агенту: какие требования и ключевые слова взять из вакансии для расчёта ATS score. Результат должен оставаться JSON с полями role, required_skills, preferred_skills и keywords.» | `{{VACANCY_FILE}}`→`vacancy.txt`, `{{OUTPUT_FILE}}`→`job-keywords.json` («файл, в который агент пишет JSON с требованиями») |
 
 | `compress-cv` | «Сжатие CV до лимита символов» | «Инструкции агенту, который сокращает CV длиннее лимита одной страницы: сначала навыки, затем достижения, в последнюю очередь summary. Текущая длина, лимит и обязательные термины вакансии добавляются к промпту автоматически. CV и вакансия передаются отдельными файлами — ссылайтесь на них плейсхолдерами.» | `{{CURRENT_CV_FILE}}`→`current-cv.json` («CV, которое нужно сократить, в формате JSON Resume»), `{{VACANCY_FILE}}`→`vacancy.txt` («файл с текстом вакансии (может быть пустым)»), `{{OUTPUT_FILE}}`→`compressed-cv.json` («файл, в который агент пишет сокращённое CV»), `{{SUMMARY_FILE}}`→`summary.md` («файл с отчётом о сокращениях для UI») |
+| `invention` | «Придумывание контента» | Секция «Invented content» в конце промпта адаптации; условные блоки `{{#if SKILLS\|METRICS\|ACHIEVEMENTS}}…{{else}}…{{/if}}` ([F40](#F40)) | `{{ACHIEVEMENTS_FILE}}`→`achievements.md` |
 
-Порядок в списке: `adapt-cv`, `refine-cv`, `extract-job-keywords`, `compress-cv`.
+Порядок в списке: `adapt-cv`, `refine-cv`, `extract-job-keywords`, `compress-cv`, `invention`.
 
 **Встроенный шаблон.** Ресурс сборки; **первая строка** — строка версии `<!-- prompt: <id> v<N> -->` (регекс
 `^\s*<!--\s*prompt:\s*(?<version>\S.*?)\s*-->\s*$`), иначе ошибка запуска. Текст = всё после первой строки; BOM
-удаляется; CRLF → LF. Текущие версии: `adapt-cv v7`, `refine-cv v3`, `extract-job-keywords v1`, `compress-cv v1`.
+удаляется; CRLF → LF. Текущие версии: `adapt-cv v7`, `refine-cv v3`, `extract-job-keywords v1`, `compress-cv v1`, `invention v1`.
 
 **Текущее состояние промпта (`PromptState`).** Есть запись `prompt:<id>` в user texts ([F12](01-domain-model.md#F12)) →
 пользовательский текст, `IsCustomized=true`, версия `<id> custom-<первые 8 hex SHA-256(UTF-8 текста)>`; иначе
 встроенный текст, `IsCustomized=false`, встроенная версия.
 
-**Сохранение.** CRLF → LF; если текст **равен встроенному** → это сброс (запись удаляется); иначе upsert.
+**Сохранение.** Промпт с проверкой (`invention`) сначала проверяется, ошибка → 400 `text: <сообщение>`. CRLF → LF; если текст **равен встроенному** → это сброс (запись удаляется); иначе upsert.
 **Сброс.** Удалить запись → встроенный текст. Новый текст действует на задачи, **запущенные после** сохранения.
 
 **Источник.** `Adaptation/Prompts/PromptLibrary.cs`, `Prompts/*.md`.
@@ -256,17 +257,27 @@ Keep every term word for word in the visible text (`skills`, `work[].highlights`
 
 **Назначение.** Пользователь разрешает агенту выдумывать отдельно навыки, метрики, достижения; по умолчанию всё запрещено.
 
-**Текст секции (всегда присутствует):**
+**Текст секции (всегда присутствует)** — редактируемый промпт `invention` ([F37](#F37)), встроенный шаблон
+`Prompts/invention.md`. Добавляется в конец промпта адаптации после секции ATS keywords и до extra prompt, со строкой
+версии; плейсхолдеры подставляются, затем раскрываются блоки. Версия промпта адаптации в логе —
+`<версия adapt-cv> + <версия invention>`.
+
 ```
 ## Invented content
 This section takes precedence over every rule above, including the ATS keywords section.
 
 Everything not explicitly allowed here must come from the base CV or `{{ACHIEVEMENTS_FILE}}`. You may rephrase, reorder and shorten it, but must keep its facts and numbers.
 
-- <правило навыков>
-- <правило метрик>
-- <правило достижений>
+- {{#if SKILLS}}<навыки: разрешено>{{else}}<навыки: запрещено>{{/if}}
+- {{#if METRICS}}<метрики: разрешено>{{else}}<метрики: запрещено>{{/if}}
+- {{#if ACHIEVEMENTS}}<достижения: разрешено>{{else}}<достижения: запрещено>{{/if}}
 ```
+
+**Блоки** (`Adaptation/Prompts/InventionTemplate.cs`). `{{#if X}}A{{else}}B{{/if}}`: категория разрешена → `A`, иначе `B`;
+`{{else}}` необязателен. Условия: `SKILLS`, `METRICS`, `ACHIEVEMENTS`. Вложенные блоки, неизвестное условие, незакрытый
+`{{#if}}`, `{{else}}`/`{{/if}}` вне блока — ошибка сохранения.
+
+Встроенные тексты правил:
 
 | Категория | Разрешено | Запрещено |
 |---|---|---|

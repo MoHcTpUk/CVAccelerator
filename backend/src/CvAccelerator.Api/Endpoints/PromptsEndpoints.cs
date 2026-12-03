@@ -43,6 +43,8 @@ public static class PromptsEndpoints
             throw new BadRequestException("text: промпт не может быть пустым");
         if (body.Text.Length > MaxTextLength)
             throw new BadRequestException($"text: не длиннее {MaxTextLength} символов");
+        if (definition.Validate?.Invoke(body.Text) is { } error)
+            throw new BadRequestException($"text: {error}");
 
         return TypedResults.Ok(PromptDto.From(await library.SaveAsync(definition, body.Text, ct).ConfigureAwait(false)));
     }
