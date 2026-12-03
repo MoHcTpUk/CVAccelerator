@@ -88,6 +88,15 @@ public sealed record JobSnapshot
     /// <summary>Vacancy terms the CV was adapted to, kept across the review pause so every rescoring uses the same ones.</summary>
     public JobKeywords? JobKeywords { get; init; }
 
+    /// <summary>
+    /// Visible characters (<see cref="Cv.CvTextLength"/>) of the CV on review, then of the approved one; <c>null</c> until
+    /// counted (jobs saved before it existed).
+    /// </summary>
+    public int? CvLength { get; init; }
+
+    /// <summary>The limit <see cref="CvLength"/> is held to; <c>null</c> without the one-page limit (<see cref="OnePage"/>).</summary>
+    public int? CvLengthLimit { get; init; }
+
     public static JobSnapshot CreateQueued(
         JobId id,
         AdaptationRequest request,

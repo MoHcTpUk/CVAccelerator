@@ -10,6 +10,7 @@
 ```
 POST /api/jobs ──▶ JobStore.Create(Queued) ──▶ Queue ──▶ JobProcessor ──▶ PipelineRunner
                                                          │                 ├─ adapt (или copy-base-cv)
+                                                         │                 ├─ compress (сжатие до лимита символов)
                                                          │                 ├─ review   (checkpoint: score, пауза?)
                                                          │                 ├─ render-latex
                                                          │                 └─ export-pdf
@@ -17,7 +18,7 @@ POST /api/jobs ──▶ JobStore.Create(Queued) ──▶ Queue ──▶ JobPr
                                                          ├─ Paused    → AwaitingReview (предложенное CV)
                                                          ├─ Failed / Cancelled
 POST approve ──▶ Queued ──▶ JobProcessor: resume после review с подтверждённым CV
-POST refine  ──▶ Queued ──▶ JobProcessor: агент дорабатывает CV ──▶ снова AwaitingReview
+POST refine  ──▶ Queued ──▶ JobProcessor: агент дорабатывает CV (+ сжатие) ──▶ снова AwaitingReview
 ```
 
 ---
@@ -52,7 +53,7 @@ POST refine  ──▶ Queued ──▶ JobProcessor: агент дорабат�
 <a id="F14"></a>
 ## F14. Конфигурация и валидация цепочки при старте
 
-**Конфиг.** `Pipeline:Steps` (по умолчанию `["adapt","review","render-latex","export-pdf"]`),
+**Конфиг.** `Pipeline:Steps` (по умолчанию `["adapt","compress","review","render-latex","export-pdf"]`),
 `Pipeline:RequiredArtifacts` (по умолчанию `["pdf"]`; пустой список заменяется дефолтом). Элементы массивов
 переопределяются переменными окружения по индексу (`Pipeline__Steps__0=copy-base-cv`).
 
@@ -66,7 +67,8 @@ POST refine  ──▶ Queued ──▶ JobProcessor: агент дорабат�
 
 **Источник.** `PipelineRunner.BuildOrderedSteps`, `PipelineValidationService`.
 
-**Критерии приёмки.** `["render-latex","export-pdf"]` → ошибка (нет `adapted-cv`); `["copy-base-cv","render-latex","export-pdf"]` — валидно.
+**Критерии приёмки.** `["render-latex","export-pdf"]` → ошибка (нет `adapted-cv`); `["copy-base-cv","render-latex","export-pdf"]` — валидно;
+`["compress","review",…]` → ошибка (`compress` читает `adapted-cv`).
 
 ---
 
@@ -108,6 +110,25 @@ POST refine  ──▶ Queued ──▶ JobProcessor: агент дорабат�
 
 Кладёт `Request.BaseCv` в `adapted-cv` без вызова LLM. Включается конфигом `Pipeline__Steps__0=copy-base-cv`.
 Источник: `Adaptation/CopyBaseCvStep.cs`. См. также [F146](10-configuration-ops.md#F146).
+
+---
+
+<a id="F17a"></a>
+## F17a. Шаг `compress` (сжатие CV до лимита символов)
+
+Стоит между `adapt` и `review`; `Reads = Writes = [adapted-cv]`, ключевые слова берёт из артефакта `job-keywords`,
+если `adapt` их извлёк (не обязателен). Вызывает `CvCompressor` ([F39b](03-adaptation.md#F39b)) и кладёт результат
+обратно в `adapted-cv`. Сообщение шага:
+- `OnePage=false` — «Лимит страницы выключен: сжатие не требуется» (LLM не вызывается);
+- длина ≤ лимита — «Длина N / M, сжатие не требуется» (LLM не вызывается);
+- сжато до лимита — «Сжато: N → K / M», отчёт сжатия — в `Summary` шага;
+- лимит не достигнут после всех попыток или LLM/разбор ответа упали — предупреждение «⚠️ CV длиннее лимита: K / M
+  символов…», отчёт с причиной — в `Summary`. Задача **не падает** и идёт дальше с последней валидной версией CV;
+  последняя страховка — уплотнение вёрстки в `export-pdf` ([F68](05-rendering-pdf.md#F68)).
+
+Падает только при отмене задачи. Работает и для задачи без вакансии (`adapt` отдаёт базовое CV) и после
+`copy-base-cv`. Отключение — убрать `compress` из `Pipeline:Steps` (сжатие после доработки агентом при этом остаётся,
+[F24](#F24)) или поставить большой `Adaptation:Compress:MaxChars`. Источник: `Adaptation/CompressStep.cs`.
 
 ---
 
@@ -229,9 +250,10 @@ POST refine  ──▶ Queued ──▶ JobProcessor: агент дорабат�
 
 **Процессор (ветка доработки).**
 1. Прогресс доработки → `Running`-сообщения шага `step`.
-2. Вызвать рефайнер ([F42](03-adaptation.md#F42)) с запросом задачи, присланным CV, инструкциями, рабочей папкой.
+2. Вызвать рефайнер ([F42](03-adaptation.md#F42)) с запросом задачи, присланным CV, инструкциями, `JobKeywords`
+   снимка, рабочей папкой. При `OnePage=true` результат длиннее лимита рефайнер сам сжимает ([F39b](03-adaptation.md#F39b)).
 3. Успех: сохранить результат как **новое предложенное CV**; пересчитать ATS score на `JobKeywords` снимка;
-   `Apply(step, Running, «Ожидает проверки изменений», Summary=<отчёт агента>)`, `AwaitingReview`,
+   `Apply(step, Running, «Ожидает проверки изменений», Summary=<отчёт агента + отчёт сжатия>)`, `AwaitingReview`,
    `CurrentStep=step`, `ReviewRequestedAt=now`, `RefinementPrompt=null`.
 4. Доменная ошибка агента: задача **не падает** — возврат в `AwaitingReview` с сообщением шага
    «Доработка не удалась: <сообщение>» (пользователь может изменить описание и повторить).
@@ -288,7 +310,7 @@ Score считается детерминированно без LLM на клю
 Остальные ключи файла не дают. Результат заменяет прежний того же шага; в снимке шагу ставится `ArtifactFileName`.
 Ошибки сохранения логируются и **не** роняют задачу.
 
-Итого: `adapt`/`review` → JSON CV, `render-latex` → `.tex`, `export-pdf` → `.pdf`.
+Итого: `adapt`/`compress`/`review` → JSON CV, `render-latex` → `.tex`, `export-pdf` → `.pdf`.
 
 ---
 

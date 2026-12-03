@@ -1,13 +1,20 @@
 using CvAccelerator.Core.Cv;
+using CvAccelerator.Core.Scoring;
 
 namespace CvAccelerator.Core.Jobs;
 
-/// <summary>The refined CV and the agent's report of the changes (<c>null</c> if it gave none).</summary>
+/// <summary>
+/// The refined (and, for a one-page job, compressed) CV and the report of the changes (<c>null</c> if there is none).
+/// </summary>
 public sealed record CvRefinement(CvDocument Cv, string? Summary);
 
-/// <summary>Refines the CV the user left on review by an LLM agent, according to the user's «Описание правок».</summary>
+/// <summary>
+/// Refines the CV the user left on review by an LLM agent, according to the user's «Описание правок». A one-page job's
+/// result longer than the limit of visible characters is compressed before it is returned.
+/// </summary>
 public interface ICvRefiner
 {
+    /// <param name="keywords">The vacancy terms saved with the job: the required ones survive the compression; <c>null</c> when unknown.</param>
     /// <param name="workDir">Job working directory: the debug files of the refinement go there.</param>
     /// <param name="correlationId">Job id: used in logs and the provider's folder names.</param>
     /// <param name="progress">Intermediate statuses for the UI (Russian).</param>
@@ -15,6 +22,7 @@ public interface ICvRefiner
         AdaptationRequest request,
         CvDocument currentCv,
         string instructions,
+        JobKeywords? keywords,
         DirectoryInfo workDir,
         string correlationId,
         IProgress<string>? progress,

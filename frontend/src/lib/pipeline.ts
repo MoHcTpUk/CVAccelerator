@@ -50,7 +50,7 @@ export const isJobActive = (status: JobStatus | null | undefined) =>
   status === 'Queued' || status === 'Running' || status === 'AwaitingReview'
 /** Steps shown before any job exists; the real list comes from the server with the job. */
 export function plannedSteps(review: boolean): JobStepDto[] {
-  return ['adapt', ...(review ? ['review'] : []), 'render-latex', 'export-pdf'].map(name => ({
+  return ['adapt', 'compress', ...(review ? ['review'] : []), 'render-latex', 'export-pdf'].map(name => ({
     name,
     status: 'Pending',
     startedAt: null,

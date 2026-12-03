@@ -29,6 +29,7 @@ public sealed partial class JobProcessor(
     PdfFileNameBuilder fileNameBuilder,
     RunningJobs runningJobs,
     IOptions<JobsOptions> options,
+    IOptions<CompressOptions> compressOptions,
     TimeProvider timeProvider,
     ILogger<JobProcessor> logger) : BackgroundService
 {
@@ -120,7 +121,7 @@ public sealed partial class JobProcessor(
                 var atsScore = cvScorer.TryScore(request.BaseCv, approvedCv, snapshot.JobKeywords);
                 if (atsScore is not null)
                     context.Artifacts.Set(ArtifactKeys.AtsScore, atsScore);
-                await store.UpdateAsync(id, s => s with { AtsScore = atsScore }, jobCt).ConfigureAwait(false);
+                await store.UpdateAsync(id, s => WithCvLength(s, approvedCv, request) with { AtsScore = atsScore }, jobCt).ConfigureAwait(false);
             }
 
             var result = await pipelineRunner.RunAsync(context, jobCt).ConfigureAwait(false);
@@ -160,7 +161,7 @@ public sealed partial class JobProcessor(
             await store.SaveResultCvAsync(id, cv, ct).ConfigureAwait(false);
         var snapshot = await store.UpdateAsync(
             id,
-            s => s with
+            s => (cv is null ? s : WithCvLength(s, cv, context.Request)) with
             {
                 Status = JobStatus.Succeeded,
                 FinishedAt = timeProvider.GetUtcNow(),
@@ -175,12 +176,13 @@ public sealed partial class JobProcessor(
 
     private async Task PauseAsync(JobId id, string step, PipelineContext context, CancellationToken ct)
     {
-        await store.SaveProposedCvAsync(id, context.Artifacts.Get(ArtifactKeys.AdaptedCv), ct).ConfigureAwait(false);
+        var proposed = context.Artifacts.Get(ArtifactKeys.AdaptedCv);
+        await store.SaveProposedCvAsync(id, proposed, ct).ConfigureAwait(false);
         context.Artifacts.TryGet(ArtifactKeys.JobKeywords, out var keywords);
         context.Artifacts.TryGet(ArtifactKeys.AtsScore, out var atsScore);
         await store.UpdateAsync(
             id,
-            s => s with
+            s => WithCvLength(s, proposed, context.Request) with
             {
                 Status = JobStatus.AwaitingReview,
                 CurrentStep = step,
@@ -212,11 +214,11 @@ public sealed partial class JobProcessor(
         try
         {
             var refinement = await cvRefiner
-                .RefineAsync(request, cv, instructions, workDir, id.ToString(), status, ct)
+                .RefineAsync(request, cv, instructions, keywords, workDir, id.ToString(), status, ct)
                 .ConfigureAwait(false);
             await store.SaveProposedCvAsync(id, refinement.Cv, ct).ConfigureAwait(false);
             var atsScore = cvScorer.TryScore(request.BaseCv, refinement.Cv, keywords);
-            await store.UpdateAsync(id, s => s with { AtsScore = atsScore }, ct).ConfigureAwait(false);
+            await store.UpdateAsync(id, s => WithCvLength(s, refinement.Cv, request) with { AtsScore = atsScore }, ct).ConfigureAwait(false);
             await SetAwaitingReviewAsync(
                 id,
                 step,
@@ -235,6 +237,13 @@ public sealed partial class JobProcessor(
                 CancellationToken.None);
         }
     }
+
+    /// <summary>The CV's visible length and, for a one-page job, the limit it is held to.</summary>
+    private JobSnapshot WithCvLength(JobSnapshot snapshot, CvDocument cv, AdaptationRequest request) => snapshot with
+    {
+        CvLength = CvTextLength.Count(cv),
+        CvLengthLimit = request.OnePage ? compressOptions.Value.MaxChars : null,
+    };
 
     private async Task SetAwaitingReviewAsync(JobId id, string step, StepProgress progress, CancellationToken ct)
     {

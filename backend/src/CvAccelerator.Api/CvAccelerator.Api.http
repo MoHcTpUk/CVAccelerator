@@ -5,7 +5,8 @@
 #   Orca__ExecutablePath=/opt/orca/bin/orca
 #   Jobs__MaxConcurrency=2
 #   Workspace__KeepWorkDirs=true
-#   Pipeline__Steps__0=copy-base-cv     # LLM-free pipeline: copy-base-cv, render-latex, export-pdf
+#   Pipeline__Steps__0=copy-base-cv     # LLM-free adaptation (base CV as is); add
+#   Adaptation__Compress__MaxChars=1000000   # so the compress step never calls the LLM either
 #   Latex__Tectonic__ExecutablePath=/usr/local/bin/tectonic
 #   OPENROUTER_API_KEY=sk-or-...        # provider "openrouter" (or OpenRouter__ApiKey)
 
@@ -46,7 +47,23 @@ Content-Type: application/json
   "modelId": "google/gemini-3.8-flash"
 }
 
-### Job status (poll until status is Succeeded or Failed)
+### CV length in visible characters (the count of the one-page limit, Adaptation:Compress:MaxChars)
+POST {{baseUrl}}/api/cv/length
+Content-Type: application/json
+
+{
+  "cv": < ../../../samples/base-cv.json
+}
+
+### 400: CV length of broken JSON
+POST {{baseUrl}}/api/cv/length
+Content-Type: application/json
+
+{
+  "cv": "{ not json"
+}
+
+### Job status (poll until status is Succeeded or Failed; cvLength / cvLengthLimit once on review)
 GET {{baseUrl}}/api/jobs/{{createJob.response.body.jobId}}
 
 ### PDF inline

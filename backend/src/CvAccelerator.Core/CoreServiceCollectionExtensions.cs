@@ -1,3 +1,4 @@
+using CvAccelerator.Core.Cv;
 using CvAccelerator.Core.Pipeline;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -17,6 +18,12 @@ public static class CoreServiceCollectionExtensions
             if (options.RequiredArtifacts.Count == 0)
                 options.RequiredArtifacts.AddRange(PipelineOptions.DefaultRequiredArtifacts);
         });
+
+        services.AddOptions<CompressOptions>()
+            .Bind(configuration.GetSection(CompressOptions.SectionName))
+            .Validate(o => o.MaxChars > 0, "Adaptation:Compress:MaxChars must be positive.")
+            .Validate(o => o.MaxAttempts >= 1, "Adaptation:Compress:MaxAttempts must be at least 1.")
+            .ValidateOnStart();
 
         services.TryAddSingleton<IPipelineRunner, PipelineRunner>();
         services.TryAddSingleton(TimeProvider.System);

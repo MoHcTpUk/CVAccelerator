@@ -3,14 +3,16 @@ using CvAccelerator.Adaptation.Llm;
 using CvAccelerator.Adaptation.Prompts;
 using CvAccelerator.Core.Cv;
 using CvAccelerator.Core.Jobs;
+using CvAccelerator.Core.Scoring;
 
 namespace CvAccelerator.Adaptation;
 
 /// <summary>
 /// Refines an already adapted CV by an LLM agent according to the user's «Описание правок». Unlike
-/// <see cref="CvAdaptationStep"/>, the input is the CV as the user left it on review, not the base CV.
+/// <see cref="CvAdaptationStep"/>, the input is the CV as the user left it on review, not the base CV. A one-page result
+/// longer than the limit is compressed (<see cref="CvCompressor"/>) and the two reports are joined.
 /// </summary>
-public sealed class CvRefinementService(PromptBuilder promptBuilder, ILlmClient llmClient) : ICvRefiner
+public sealed class CvRefinementService(PromptBuilder promptBuilder, ILlmClient llmClient, CvCompressor compressor) : ICvRefiner
 {
     /// <summary>Debug directory inside the job working directory: prompt, inputs and the raw answer.</summary>
     public const string DirectoryName = "refine";
@@ -21,6 +23,7 @@ public sealed class CvRefinementService(PromptBuilder promptBuilder, ILlmClient 
         AdaptationRequest request,
         CvDocument currentCv,
         string instructions,
+        JobKeywords? keywords,
         DirectoryInfo workDir,
         string correlationId,
         IProgress<string>? progress,
@@ -56,7 +59,19 @@ public sealed class CvRefinementService(PromptBuilder promptBuilder, ILlmClient 
 
         await WriteAsync(directory, CvAdaptationStep.RawOutputFileName, response.Content, cancellationToken).ConfigureAwait(false);
 
-        return new CvRefinement(CvAdaptationStep.Parse(response.Content), response.Summary);
+        var refined = CvAdaptationStep.Parse(response.Content);
+        var compression = await compressor
+            .CompressAsync(request, refined, keywords, workDir, correlationId, progress, cancellationToken)
+            .ConfigureAwait(false);
+
+        return new CvRefinement(compression.Cv, JoinReports(response.Summary, compression.Summary));
+    }
+
+    /// <summary>The refinement's report, then the compression's one.</summary>
+    public static string? JoinReports(string? refinement, string? compression)
+    {
+        string[] parts = [.. new[] { refinement, compression }.Where(p => !string.IsNullOrWhiteSpace(p)).Select(p => p!.Trim())];
+        return parts.Length == 0 ? null : string.Join("\n\n", parts);
     }
 
     private static Task WriteAsync(DirectoryInfo directory, string fileName, string content, CancellationToken ct) =>

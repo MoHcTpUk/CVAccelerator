@@ -122,6 +122,7 @@ export function VacancyWorkspace({ tab, hidden, onChange, shared, onOpenApplicat
   const jobError = !createJob.error && current?.status === 'Failed' ? current.error : null
   // Step names follow the job's page limit; before a job is started, the footer's choice.
   const stepOnePage = current ? current.onePage : onePage
+  const lengthLimit = current?.cvLengthLimit ?? null
   const apiError =
     asApiError(createJob.error) ??
     asApiError(cancelJob.error) ??
@@ -196,7 +197,7 @@ export function VacancyWorkspace({ tab, hidden, onChange, shared, onOpenApplicat
     },
     ...steps.map(step => ({
       id: step.name,
-      label: stepLabel(step.name, stepOnePage),
+      label: stepLabel(step.name, stepOnePage, lengthLimit),
       status: step.status,
       hint: formatDuration(step.startedAt, step.finishedAt, now),
     })),
@@ -252,7 +253,7 @@ export function VacancyWorkspace({ tab, hidden, onChange, shared, onOpenApplicat
           onOpenApplication={onOpenApplication}
         />
         <VacancyInput value={vacancyText} onChange={value => onChange({ vacancyText: value })} />
-        {errorTab === INPUT_TAB && <ErrorPanel jobError={jobError} onePage={stepOnePage} />}
+        {errorTab === INPUT_TAB && <ErrorPanel jobError={jobError} onePage={stepOnePage} lengthLimit={lengthLimit} />}
       </div>
     </>
   )
@@ -308,6 +309,7 @@ export function VacancyWorkspace({ tab, hidden, onChange, shared, onOpenApplicat
     <StepPanel
       step={step}
       onePage={stepOnePage}
+      lengthLimit={lengthLimit}
       now={now}
       refinementPrompt={current?.refinementPrompt}
       headerAside={
@@ -346,7 +348,7 @@ export function VacancyWorkspace({ tab, hidden, onChange, shared, onOpenApplicat
           {step.name === 'review' && current.status === 'Succeeded' && !current.reviewUrl && (
             <p className="hint">CV отмечено как отправленное: изменить и пересобрать PDF уже нельзя.</p>
           )}
-          {errorTab === step.name && <ErrorPanel jobError={jobError} onePage={stepOnePage} />}
+          {errorTab === step.name && <ErrorPanel jobError={jobError} onePage={stepOnePage} lengthLimit={lengthLimit} />}
           {step.name === 'export-pdf' && current.status === 'Succeeded' && (
             <section className="preview-panel" aria-label="Результат PDF">
               <div className="panel-header">

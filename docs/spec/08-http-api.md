@@ -74,8 +74,12 @@ JobDto {
   reviewUrl,                         // "/api/jobs/{id}/review" только когда CanReview (F23)
   applicationId,                     // после «Отправлено»
   refinementPrompt,                  // пока агент дорабатывает CV
-  atsScore: AtsScoreDto | null }
+  atsScore: AtsScoreDto | null,
+  cvLength: number | null,           // видимые символы CV на ревью, затем подтверждённого (F39b); null — старая задача
+  cvLengthLimit: number | null }     // лимит Adaptation:Compress:MaxChars; null при onePage=false и у старых задач
 ```
+`cvLength`/`cvLengthLimit` пишутся в снимок, когда CV попадает на ревью (после пайплайна и после доработки агентом),
+при возобновлении с подтверждённым CV и при успешном завершении.
 
 ---
 
@@ -121,6 +125,15 @@ JobDto {
 
 Тело `{ cv, instructions }` → `202`. 400 — пустое описание («instructions: опишите правки для агента»), > 4000,
 некорректное CV; 404; 409; 503. Логика — [F24](02-pipeline-jobs.md#F24).
+
+---
+
+<a id="F97a"></a>
+## F97a. `POST /api/cv/length` — длина CV в видимых символах
+
+Тело `{ cv: {…} | "json-string" }` → `200 { length }` — `CvTextLength.Count` ([F39b](03-adaptation.md#F39b)), тот же
+подсчёт, что у лимита одной страницы. Без состояния, задача не нужна. 400 — `cv` нет, не объект/строка, строка с
+некорректным JSON или тело не JSON. Используется счётчиком длины на шаге проверки ([F114a](09-frontend.md#F114a)).
 
 ---
 

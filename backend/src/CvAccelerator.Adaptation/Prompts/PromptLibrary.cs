@@ -39,6 +39,8 @@ public sealed partial class PromptLibrary
     public const string RefineCvResourceName = "CvAccelerator.Adaptation.Prompts.refine-cv.md";
     public const string ExtractJobKeywordsId = "extract-job-keywords";
     public const string ExtractJobKeywordsResourceName = "CvAccelerator.Adaptation.Prompts.extract-job-keywords.md";
+    public const string CompressCvId = "compress-cv";
+    public const string CompressCvResourceName = "CvAccelerator.Adaptation.Prompts.compress-cv.md";
 
     private readonly IUserTextStore _store;
 
@@ -47,11 +49,17 @@ public sealed partial class PromptLibrary
             store,
             LoadEmbeddedTemplate(AdaptCvResourceName),
             LoadEmbeddedTemplate(RefineCvResourceName),
-            LoadEmbeddedTemplate(ExtractJobKeywordsResourceName))
+            LoadEmbeddedTemplate(ExtractJobKeywordsResourceName),
+            LoadEmbeddedTemplate(CompressCvResourceName))
     {
     }
 
-    internal PromptLibrary(IUserTextStore store, string adaptCvTemplate, string refineCvTemplate, string extractJobKeywordsTemplate)
+    internal PromptLibrary(
+        IUserTextStore store,
+        string adaptCvTemplate,
+        string refineCvTemplate,
+        string extractJobKeywordsTemplate,
+        string compressCvTemplate)
     {
         ArgumentNullException.ThrowIfNull(store);
         _store = store;
@@ -104,7 +112,23 @@ public sealed partial class PromptLibrary
                 new("{{OUTPUT_FILE}}", PromptBuilder.JobKeywordsFileName, "файл, в который агент пишет JSON с требованиями"),
             ]);
 
-        Definitions = [AdaptCv, RefineCv, ExtractJobKeywords];
+        var (compressVersion, compressText) = ParseTemplate(compressCvTemplate);
+        CompressCv = new PromptDefinition(
+            CompressCvId,
+            "Сжатие CV до лимита символов",
+            "Инструкции агенту, который сокращает CV длиннее лимита одной страницы: сначала навыки, затем достижения, " +
+            "в последнюю очередь summary. Текущая длина, лимит и обязательные термины вакансии добавляются к промпту " +
+            "автоматически. CV и вакансия передаются отдельными файлами — ссылайтесь на них плейсхолдерами.",
+            compressVersion,
+            compressText,
+            [
+                new("{{CURRENT_CV_FILE}}", PromptBuilder.CurrentCvFileName, "CV, которое нужно сократить, в формате JSON Resume"),
+                new("{{VACANCY_FILE}}", PromptBuilder.VacancyFileName, "файл с текстом вакансии (может быть пустым)"),
+                new("{{OUTPUT_FILE}}", PromptBuilder.CompressedCvFileName, "файл, в который агент пишет сокращённое CV"),
+                new("{{SUMMARY_FILE}}", PromptBuilder.SummaryFileName, "файл с отчётом о сокращениях для UI"),
+            ]);
+
+        Definitions = [AdaptCv, RefineCv, ExtractJobKeywords, CompressCv];
     }
 
     public PromptDefinition AdaptCv { get; }
@@ -112,6 +136,8 @@ public sealed partial class PromptLibrary
     public PromptDefinition RefineCv { get; }
 
     public PromptDefinition ExtractJobKeywords { get; }
+
+    public PromptDefinition CompressCv { get; }
 
     public IReadOnlyList<PromptDefinition> Definitions { get; }
 

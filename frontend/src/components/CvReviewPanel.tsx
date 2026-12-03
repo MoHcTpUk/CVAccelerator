@@ -1,6 +1,7 @@
 import { useId, useState } from 'react'
 import type { JobDto, JobReviewDto } from '../api/types'
 import { readStorage, useLocalStorage, writeStorage } from '../hooks/useLocalStorage'
+import { useCvLength } from '../hooks/useCvLength'
 import { useApproveJob, useRefineJob, useReview } from '../hooks/useReview'
 import { validateCv } from '../lib/cvValidation'
 import { diffStats } from '../lib/diffStats'
@@ -45,6 +46,8 @@ export default function CvReviewPanel({ job, keywords, onKeywordsChange }: Props
           jobId={job.id}
           review={review.data}
           regenerate={job.status === 'Succeeded'}
+          cvLength={job.cvLength}
+          cvLengthLimit={job.cvLengthLimit}
           keywords={keywords}
           onKeywordsChange={onKeywordsChange}
         />
@@ -63,12 +66,18 @@ function ReviewEditor({
   jobId,
   review,
   regenerate,
+  cvLength,
+  cvLengthLimit,
   keywords,
   onKeywordsChange,
 }: {
   jobId: string
   review: JobReviewDto
   regenerate: boolean
+  /** Length of the proposed CV, from the job; the counter starts from it. */
+  cvLength: number | null
+  /** The one-page limit; null — no counter. */
+  cvLengthLimit: number | null
   keywords: string[]
   onKeywordsChange: (keywords: string[]) => void
 }) {
@@ -90,6 +99,7 @@ function ReviewEditor({
   const validation = validateCv(text)
   const stats = diffStats(review.baseCv, text)
   const edited = text !== review.proposedCv
+  const length = useCvLength(text, review.proposedCv, cvLength, cvLengthLimit !== null)
 
   const update = (next: string) => {
     setText(next)
@@ -123,6 +133,9 @@ function ReviewEditor({
         <span className="diff-stats" aria-label={`Добавлено строк: ${stats.added}, удалено строк: ${stats.removed}`}>
           <span className="diff-added">+{stats.added}</span> <span className="diff-removed">−{stats.removed}</span>
         </span>
+        {cvLengthLimit !== null && length !== null && (
+          <CvLengthCounter length={length} limit={cvLengthLimit} />
+        )}
         <div className="segmented" role="group" aria-label="Вид сравнения">
           {(
             [
@@ -210,5 +223,25 @@ function ReviewEditor({
         </button>
       </div>
     </>
+  )
+}
+
+/**
+ * «N / limit» visible characters of the CV, highlighted over the limit. Manual edits are neither compressed nor
+ * blocked: only the PDF layout fit stands between a long CV and a second page.
+ */
+function CvLengthCounter({ length, limit }: { length: number; limit: number }) {
+  const over = length > limit
+  return (
+    <span
+      className={over ? 'cv-length over' : 'cv-length'}
+      title={
+        over
+          ? 'CV длиннее лимита одной страницы: сократите текст, иначе PDF может не уместиться на страницу'
+          : 'Видимые символы CV и лимит одной страницы'
+      }
+    >
+      {over && '⚠ '}Длина {length} / {limit}
+    </span>
   )
 }

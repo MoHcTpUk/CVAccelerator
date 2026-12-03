@@ -15,7 +15,8 @@ Docker, вспомогательные скрипты. Текущая реали
 
 | Секция:ключ | По умолчанию | Функция |
 |---|---|---|
-| `Pipeline:Steps` / `RequiredArtifacts` | `[adapt, review, render-latex, export-pdf]` / `[pdf]` | [F14](02-pipeline-jobs.md#F14) |
+| `Pipeline:Steps` / `RequiredArtifacts` | `[adapt, compress, review, render-latex, export-pdf]` / `[pdf]` | [F14](02-pipeline-jobs.md#F14) |
+| `Adaptation:Compress:MaxChars` / `MaxAttempts` | 4000 / 2 (`MaxChars` > 0, `MaxAttempts` ≥ 1, проверка при старте) | [F39b](03-adaptation.md#F39b) |
 | `Jobs:MaxConcurrency` / `QueueCapacity` | 3 / 100 (оба ≥ 1, проверка при старте) | [F19](02-pipeline-jobs.md#F19), [F20](02-pipeline-jobs.md#F20) |
 | `Jobs:Ttl` / `CleanupInterval` | 02:00:00 / 00:05:00 | [F30](02-pipeline-jobs.md#F30) |
 | `Applications:ConnectionString` | `""` | [F80](07-persistence.md#F80) |
@@ -92,11 +93,15 @@ Hosted-сервисы стартуют в порядке регистрации:
 <a id="F146"></a>
 ## F146. Офлайн-режим (без LLM)
 
-- `Pipeline__Steps__0=copy-base-cv` — базовое CV без изменений проходит `render-latex` и `export-pdf`; провайдеры не
-  вызываются (их health checks могут быть Unhealthy — не влияет).
-- Независимо от конфигурации: задача с **пустым текстом вакансии** не вызывает LLM ([F33](03-adaptation.md#F33)) —
-  кнопка UI «Сгенерировать без адаптации».
-- В Docker без `OPENROUTER_API_KEY` адаптация невозможна (ошибка шага), PDF без вакансии — работает.
+- `Pipeline__Steps__0=copy-base-cv` — базовое CV без изменений проходит `compress`, `review`, `render-latex` и
+  `export-pdf`; адаптация провайдеры не вызывает (их health checks могут быть Unhealthy — не влияет).
+- Независимо от конфигурации: задача с **пустым текстом вакансии** не вызывает LLM для адаптации
+  ([F33](03-adaptation.md#F33)) — кнопка UI «Сгенерировать без адаптации».
+- Шаг `compress` ([F39b](03-adaptation.md#F39b)) вызывает LLM, если CV с лимитом одной страницы длиннее
+  `Adaptation:Compress:MaxChars`, — и в этих двух случаях тоже. Без LLM он не падает: CV идёт дальше с предупреждением.
+  Полностью без LLM — снять «Уместить на 1 страницу» или задать большой `Adaptation__Compress__MaxChars`.
+- В Docker без `OPENROUTER_API_KEY` адаптация невозможна (ошибка шага), PDF без вакансии — работает (длинное CV —
+  с предупреждением шага `compress`).
 
 ---
 

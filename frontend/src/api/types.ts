@@ -55,7 +55,13 @@ export interface JobDto {
   refinementPrompt: string | null;
   /** Null until calculated, or when it could not be: the step's message tells why. */
   atsScore: AtsScoreDto | null;
+  /** Visible characters of the CV on review (then of the approved one); null until counted and for older jobs. */
+  cvLength: number | null;
+  /** The one-page limit of visible characters; null without the page limit (`onePage: false`) and for older jobs. */
+  cvLengthLimit: number | null;
 }
+/** `POST /api/cv/length`: visible characters of a CV, as the one-page limit counts them. */
+export interface CvLengthResponse { length: number }
 /** Base and proposed CV, serialized identically by the server so a line diff shows only real changes. */
 export interface JobReviewDto { baseCv: string; proposedCv: string }
 export interface ProblemDetails { type?: string; title?: string; status?: number; detail?: string; traceId?: string }

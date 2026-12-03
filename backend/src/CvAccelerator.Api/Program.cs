@@ -83,6 +83,7 @@ app.UseStaticFiles();
 var api = app.MapGroup("/api");
 api.MapProvidersEndpoints();
 api.MapJobsEndpoints();
+api.MapCvEndpoints();
 api.MapApplicationsEndpoints();
 api.MapPromptsEndpoints();
 api.MapProfileEndpoints();

@@ -42,6 +42,13 @@
 
 Даты уже отформатированы: `2013`, `Mar 2022`, `Mar 2022 -- Present`.
 
+## Длина CV считается по тем же полям
+
+`CvTextLength` (`CvAccelerator.Core.Cv`) считает видимые символы CV для лимита одной страницы
+(`Adaptation:Compress:MaxChars`): обходит те же поля, что `CvTemplateModelBuilder`, с теми же подстановками и
+разделителями. **Если шаблон начинает выводить новое поле CV (или перестаёт выводить старое), обнови `CvTextLength` и
+его тесты** (`CvTextLengthTests`), иначе лимит и счётчик на шаге проверки разойдутся со страницей.
+
 ## Команды класса `resume.cls`
 
 - `\setresumefontsize{<pt>}{<baselineskip pt>}` — дробный кегль (`\normalsize`).

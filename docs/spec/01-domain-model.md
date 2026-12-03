@@ -135,6 +135,7 @@
 | `ApplicationId?` | id записи истории после «Отправлено» ([F99](08-http-api.md#F99)) |
 | `AtsScore?` | ATS score текущего CV ([F74](06-ats-scoring.md#F74)) |
 | `JobKeywords?` | ключевые слова вакансии, сохранённые на паузе для пересчётов score |
+| `CvLength?` / `CvLengthLimit?` | видимые символы CV на ревью (затем подтверждённого) и лимит одной страницы ([F39b](03-adaptation.md#F39b)); лимит `null` при `OnePage=false`, оба `null` у старых задач |
 
 Константы сообщений: `CancelledMessage = «Выполнение отменено»`, `AwaitingReviewMessage = «Ожидает проверки изменений»`.
 
@@ -194,8 +195,8 @@
 
 | Ключ (имя) | Тип значения | Кто пишет | Кто читает |
 |---|---|---|---|
-| `job-keywords` | `JobKeywords` ([F35](03-adaptation.md#F35)) | `adapt`, `review` | `review` |
-| `adapted-cv` | CV ([F1](#F1)) | `adapt` / `copy-base-cv` / `review` / процессор при возобновлении | `review`, `render-latex`, `export-pdf` |
+| `job-keywords` | `JobKeywords` ([F35](03-adaptation.md#F35)) | `adapt`, `review` | `compress` (если есть), `review` |
+| `adapted-cv` | CV ([F1](#F1)) | `adapt` / `copy-base-cv` / `compress` / `review` / процессор при возобновлении | `compress`, `review`, `render-latex`, `export-pdf` |
 | `ats-score` | `AtsScoreResult` ([F74](06-ats-scoring.md#F74)) | `review`, процессор | процессор (completion) |
 | `latex` | `LatexDocument(Source, AssetsDirectory, Layout)` ([F61](05-rendering-pdf.md#F61)) | `render-latex` | `export-pdf` |
 | `pdf` | `byte[]` | `export-pdf` | процессор |

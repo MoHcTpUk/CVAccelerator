@@ -925,6 +925,17 @@ input[aria-invalid='true'] {
   font-weight: 600;
 }
 
+.cv-length {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.9em;
+  color: var(--muted);
+}
+
+.cv-length.over {
+  color: var(--error);
+  font-weight: 600;
+}
+
 .diff-added {
   color: var(--ok);
 }

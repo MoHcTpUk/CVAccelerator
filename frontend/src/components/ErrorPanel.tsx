@@ -7,17 +7,18 @@ interface Props {
   apiError?: ApiError | null
   /** The failed job keeps the CV to one A4 page; names the PDF step. */
   onePage?: boolean
+  lengthLimit?: number | null
 }
 
 /** Failed job (step, message, collapsible details) or a failed API call (ProblemDetails title + detail). */
-export function ErrorPanel({ jobError, apiError, onePage = true }: Props) {
+export function ErrorPanel({ jobError, apiError, onePage = true, lengthLimit = null }: Props) {
   if (!jobError && !apiError) return null
 
   return (
     <section className="panel error-panel" role="alert" aria-label="Ошибка">
       {jobError ? (
         <>
-          <h2>Ошибка на шаге «{stepLabel(jobError.step, onePage)}»</h2>
+          <h2>Ошибка на шаге «{stepLabel(jobError.step, onePage, lengthLimit)}»</h2>
           <p className="error-message">{jobError.message}</p>
           {jobError.details && (
             <details>

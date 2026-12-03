@@ -7,6 +7,7 @@ using CvAccelerator.Core.Cv;
 using CvAccelerator.Core.Jobs;
 using CvAccelerator.Core.Pipeline;
 using CvAccelerator.Core.UserTexts;
+using Microsoft.Extensions.Options;
 using Microsoft.Net.Http.Headers;
 
 namespace CvAccelerator.Api.Endpoints;
@@ -56,6 +57,7 @@ public static class JobsEndpoints
         IPipelineRunner pipeline,
         IJobStore store,
         IJobQueue queue,
+        IOptions<CompressOptions> compress,
         TimeProvider timeProvider,
         CancellationToken ct)
     {
@@ -87,7 +89,11 @@ public static class JobsEndpoints
         var stepNames = review
             ? pipeline.StepNames
             : pipeline.StepNames.Where(s => !string.Equals(s, ReviewStep.StepName, StringComparison.Ordinal));
-        var snapshot = JobSnapshot.CreateQueued(id, request, stepNames, timeProvider.GetUtcNow());
+        // The limit is known up front, so the UI names it on the "compress" step before the CV is counted.
+        var snapshot = JobSnapshot.CreateQueued(id, request, stepNames, timeProvider.GetUtcNow()) with
+        {
+            CvLengthLimit = request.OnePage ? compress.Value.MaxChars : null,
+        };
 
         await store.CreateAsync(snapshot, request, ct).ConfigureAwait(false);
         if (!queue.TryEnqueue(id))
@@ -130,7 +136,8 @@ public static class JobsEndpoints
             : throw new BadRequestException($"vacancyUrl: не длиннее {MaxVacancyUrlLength} символов");
     }
 
-    private static CvDocument ParseCv(JsonElement? element, string field)
+    /// <summary>A JSON Resume object or a string containing it; 400 (<see cref="BadRequestException"/>) otherwise.</summary>
+    internal static CvDocument ParseCv(JsonElement? element, string field)
     {
         try
         {
