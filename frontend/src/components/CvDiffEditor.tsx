@@ -4,8 +4,20 @@ import { json } from '@codemirror/lang-json'
 import { bracketMatching, HighlightStyle, syntaxHighlighting } from '@codemirror/language'
 import { goToNextChunk, goToPreviousChunk, MergeView, unifiedMergeView } from '@codemirror/merge'
 import { EditorState } from '@codemirror/state'
-import { drawSelection, EditorView, highlightActiveLine, keymap, lineNumbers } from '@codemirror/view'
+import {
+  Decoration,
+  type DecorationSet,
+  drawSelection,
+  EditorView,
+  highlightActiveLine,
+  keymap,
+  lineNumbers,
+  MatchDecorator,
+  ViewPlugin,
+  type ViewUpdate,
+} from '@codemirror/view'
 import { tags } from '@lezer/highlight'
+import { termsPattern } from '../lib/skillSelection'
 
 export type DiffMode = 'unified' | 'split'
 
@@ -16,6 +28,8 @@ interface Props {
   initialValue: string
   mode: DiffMode
   onChange: (text: string) => void
+  /** Terms highlighted in the editable CV as the user types (unselected vacancy skills); read on mount only. */
+  highlightTerms?: string[]
 }
 
 const darkTheme = EditorView.theme(
@@ -55,15 +69,37 @@ const editorExtensions = [
   EditorView.lineWrapping,
 ]
 
+const violationMark = Decoration.mark({ class: 'cm-skill-violation', attributes: { title: 'Неотмеченный навык вакансии' } })
+
+/** Marks every whole-word match of `terms`; the marks follow the edits. Nothing without terms. */
+function highlightTermsExtension(terms: string[]) {
+  const pattern = termsPattern(terms)
+  if (!pattern) return []
+  const decorator = new MatchDecorator({ regexp: pattern, decoration: violationMark })
+  return ViewPlugin.fromClass(
+    class {
+      decorations: DecorationSet
+      constructor(view: EditorView) {
+        this.decorations = decorator.createDeco(view)
+      }
+      update(update: ViewUpdate) {
+        this.decorations = decorator.updateDeco(update, this.decorations)
+      }
+    },
+    { decorations: v => v.decorations },
+  )
+}
+
 /**
  * Git-style diff of two JSON documents with an editable right side (CodeMirror merge).
  * "unified": changes inline, accept/reject buttons per chunk; "split": side by side, revert arrows per chunk.
  */
-export function CvDiffEditor({ original, initialValue, mode, onChange }: Props) {
+export function CvDiffEditor({ original, initialValue, mode, onChange, highlightTerms = [] }: Props) {
   const parentRef = useRef<HTMLDivElement>(null)
   const [editor, setEditor] = useState<EditorView | null>(null)
   const onChangeRef = useRef(onChange)
   const initialValueRef = useRef(initialValue)
+  const highlightRef = useRef(highlightTerms)
 
   useEffect(() => {
     onChangeRef.current = onChange
@@ -75,6 +111,7 @@ export function CvDiffEditor({ original, initialValue, mode, onChange }: Props) 
       if (update.docChanged) onChangeRef.current(update.state.doc.toString())
     })
     const doc = initialValueRef.current
+    const highlight = highlightTermsExtension(highlightRef.current)
 
     if (mode === 'unified') {
       const view = new EditorView({
@@ -84,6 +121,7 @@ export function CvDiffEditor({ original, initialValue, mode, onChange }: Props) 
           extensions: [
             editorExtensions,
             listener,
+            highlight,
             unifiedMergeView({ original, mergeControls: true, highlightChanges: true, gutter: true }),
           ],
         }),
@@ -96,7 +134,7 @@ export function CvDiffEditor({ original, initialValue, mode, onChange }: Props) 
     const merge = new MergeView({
       parent,
       a: { doc: original, extensions: [editorExtensions, EditorState.readOnly.of(true), EditorView.editable.of(false)] },
-      b: { doc, extensions: [editorExtensions, listener] },
+      b: { doc, extensions: [editorExtensions, listener, highlight] },
       revertControls: 'a-to-b',
       highlightChanges: true,
       gutter: true,

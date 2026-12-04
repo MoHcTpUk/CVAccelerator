@@ -20,6 +20,7 @@ import './App.css'
 
 const REVIEW_STORAGE_KEY = 'cvacc.review'
 const ONE_PAGE_STORAGE_KEY = 'cvacc.onePage'
+const SELECT_SKILLS_STORAGE_KEY = 'cvacc.selectSkills'
 const INVENT_SKILLS_STORAGE_KEY = 'cvacc.inventSkills'
 const INVENT_METRICS_STORAGE_KEY = 'cvacc.inventMetrics'
 const INVENT_ACHIEVEMENTS_STORAGE_KEY = 'cvacc.inventAchievements'
@@ -54,6 +55,7 @@ export default function App() {
   const llm = useLlmSelection(providers.data)
   const [reviewSetting, setReviewSetting] = useLocalStorage(REVIEW_STORAGE_KEY)
   const [onePageSetting, setOnePageSetting] = useLocalStorage(ONE_PAGE_STORAGE_KEY)
+  const [selectSkillsSetting, setSelectSkillsSetting] = useLocalStorage(SELECT_SKILLS_STORAGE_KEY)
   const [inventSkills, setInventSkills] = useLocalStorage(INVENT_SKILLS_STORAGE_KEY)
   const [inventMetrics, setInventMetrics] = useLocalStorage(INVENT_METRICS_STORAGE_KEY)
   const [inventAchievements, setInventAchievements] = useLocalStorage(INVENT_ACHIEVEMENTS_STORAGE_KEY)
@@ -70,6 +72,9 @@ export default function App() {
     onReviewChange: review => setReviewSetting(String(review)),
     onePage: onePageSetting !== 'false',
     onOnePageChange: onePage => setOnePageSetting(String(onePage)),
+    // Off by default: the job runs without the pause, as before the choice existed.
+    selectSkills: selectSkillsSetting === 'true',
+    onSelectSkillsChange: selectSkills => setSelectSkillsSetting(String(selectSkills)),
     invention: {
       skills: inventSkills !== 'false',
       metrics: inventMetrics !== 'false',

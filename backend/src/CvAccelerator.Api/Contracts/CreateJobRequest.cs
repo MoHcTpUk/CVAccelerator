@@ -14,6 +14,8 @@ namespace CvAccelerator.Api.Contracts;
 /// appended to the adaptation prompt. <see cref="Invention"/> lets the agent invent skills, metrics and achievements
 /// absent from the candidate's data, per category (default: nothing). <see cref="OnePage"/> — the CV must fit one A4
 /// page (default: yes); <c>false</c> drops the page limit from the agent's prompts and lets the PDF have several pages.
+/// <see cref="SelectSkills"/> pauses the job after the vacancy skills are extracted until
+/// <c>POST /api/jobs/{id}/skills</c> (default: no pause).
 /// An empty <see cref="VacancyText"/> makes a PDF of
 /// the base CV without adaptation.
 /// </summary>
@@ -29,9 +31,16 @@ public sealed record CreateJobRequest(
     string? Achievements = null,
     string? ExtraPrompt = null,
     InventionPolicy? Invention = null,
-    bool? OnePage = null);
+    bool? OnePage = null,
+    bool? SelectSkills = null);
 
 public sealed record CreateJobResponse(string JobId);
+
+/// <summary>
+/// Body of <c>POST /api/jobs/{id}/skills</c>: the vacancy skills the user selected, out of the extracted ones
+/// (case-insensitive); the others are unselected.
+/// </summary>
+public sealed record SelectSkillsRequest(IReadOnlyList<string>? Selected);
 
 /// <summary>Body of <c>POST /api/jobs/{id}/approve</c>: the approved CV, a JSON Resume object or a string containing it.</summary>
 public sealed record ApproveJobRequest(JsonElement? Cv);

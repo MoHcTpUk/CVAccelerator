@@ -29,6 +29,7 @@ export const stepIcons: Record<StepStatus, { icon: string; label: string }> = {
 export const jobLabels: Record<JobStatus, string> = {
   Queued: 'В очереди',
   Running: 'Выполняется',
+  AwaitingSkills: 'Ожидает выбора навыков',
   AwaitingReview: 'Ожидает проверки',
   Succeeded: 'Готово',
   Failed: 'Ошибка',
@@ -39,18 +40,19 @@ export const jobLabels: Record<JobStatus, string> = {
 export const jobIcons: Record<JobStatus, string> = {
   Queued: '◌',
   Running: '◐',
+  AwaitingSkills: '!',
   AwaitingReview: '!',
   Succeeded: '✓',
   Failed: '✕',
   Cancelled: '–',
 }
 
-/** The job is not over yet: it is queued, running or waits for the user's review. */
+/** The job is not over yet: it is queued, running or waits for the user's skill choice or review. */
 export const isJobActive = (status: JobStatus | null | undefined) =>
-  status === 'Queued' || status === 'Running' || status === 'AwaitingReview'
+  status === 'Queued' || status === 'Running' || status === 'AwaitingSkills' || status === 'AwaitingReview'
 /** Steps shown before any job exists; the real list comes from the server with the job. */
 export function plannedSteps(review: boolean): JobStepDto[] {
-  return ['adapt', 'compress', ...(review ? ['review'] : []), 'render-latex', 'export-pdf'].map(name => ({
+  return ['extract-keywords', 'adapt', 'compress', ...(review ? ['review'] : []), 'render-latex', 'export-pdf'].map(name => ({
     name,
     status: 'Pending',
     startedAt: null,

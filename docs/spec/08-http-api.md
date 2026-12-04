@@ -47,8 +47,11 @@ REST + JSON поверх ASP.NET Core Minimal API; UI использует то�
 { "vacancyText": "string?", "baseCv": {…} | "json-string", "providerId": "string", "agentId": "string?",
   "modelId": "string", "review": false, "companyName": "string?", "vacancyUrl": "string?",
   "achievements": "string?", "extraPrompt": "string?",
-  "invention": { "skills": false, "metrics": false, "achievements": false } }
+  "invention": { "skills": false, "metrics": false, "achievements": false }, "onePage": true,
+  "selectSkills": false }
 ```
+`selectSkills` (по умолчанию `false`) — пауза после извлечения навыков вакансии до `POST /api/jobs/{id}/skills`
+([F96a](#F96a)).
 **Ответ:** `202 { "jobId": "<32 hex>" }`, `Location: /api/jobs/{id}`.
 **Ошибки:** 400 — провайдер/агент/модель ([F45](03-adaptation.md#F45)), `baseCv` (обязательно / тип / разбор), длины
 (`companyName` ≤ 200, `vacancyUrl` ≤ 1000, `extraPrompt` ≤ 4000 — «<field>: не длиннее N символов»); 503 — очередь полна.
@@ -62,8 +65,9 @@ REST + JSON поверх ASP.NET Core Minimal API; UI использует то�
 `200 JobDto`, нет задачи / истекла / некорректный id → 404 «Задача не найдена».
 ```
 JobDto {
-  id, status: Queued|Running|AwaitingReview|Succeeded|Failed|Cancelled,
-  providerId, agentId, modelId, companyName, vacancyUrl,
+  id, status: Queued|Running|AwaitingSkills|AwaitingReview|Succeeded|Failed|Cancelled,
+  providerId, agentId, modelId, companyName, vacancyUrl, onePage,
+  invention: { skills, metrics, achievements },   // политика выдумывания задачи (всё false, если не задана)
   createdAt, startedAt, finishedAt, currentStep,
   steps: [ { name, status: Pending|Running|Succeeded|Failed, startedAt, finishedAt, message,
              artifactUrl,            // "/api/jobs/{id}/steps/{escaped step}/artifact" если ArtifactFileName есть
@@ -76,10 +80,18 @@ JobDto {
   refinementPrompt,                  // пока агент дорабатывает CV
   atsScore: AtsScoreDto | null,
   cvLength: number | null,           // видимые символы CV на ревью, затем подтверждённого (F39b); null — старая задача
-  cvLengthLimit: number | null }     // лимит Adaptation:Compress:MaxChars; null при onePage=false и у старых задач
+  cvLengthLimit: number | null,      // лимит Adaptation:Compress:MaxChars; null при onePage=false и у старых задач
+  jobKeywords: { role, requiredSkills[], preferredSkills[], keywords[] } | null,
+                                     // извлечённые навыки вакансии; в AwaitingSkills — то, из чего выбирают
+  skillSelection: { selected[], unselected[], unselectedAllowed } | null,
+                                     // выбор пользователя; null — задача без выбора
+  skillViolations: [ { term, path } ] | null }
+                                     // неотмеченные навыки в тексте CV (path — JSON-путь поля, напр.
+                                     // "work[0].highlights[1]"); null — без выбора, [] — нарушений нет
 ```
 `cvLength`/`cvLengthLimit` пишутся в снимок, когда CV попадает на ревью (после пайплайна и после доработки агентом),
-при возобновлении с подтверждённым CV и при успешном завершении.
+при возобновлении с подтверждённым CV и при успешном завершении. `skillViolations` — там же
+([F37a](03-adaptation.md#F37a)); сохраняется с завершённой задачей и показывается после перезапуска.
 
 ---
 
@@ -87,7 +99,7 @@ JobDto {
 ## F93. `GET /api/jobs/{id}/pdf[?download=1|true]`
 
 - 404 — нет задачи; `Failed` → 409 с `error.message` (или «Задача завершилась с ошибкой»); `Queued/Running` → 409
-  «Задача ещё выполняется»; PDF нет → 404.
+  «Задача ещё выполняется» (так же для `AwaitingSkills`); PDF нет → 404.
 - `200 application/pdf`, `Content-Disposition: inline` (или `attachment` при `download=1|true`, регистр не важен),
   имя — `PdfFileName` (по умолчанию `cv.pdf`).
 - Замечание: в `AwaitingReview` после переоткрытия успешной задачи отдаётся прежний PDF.
@@ -120,6 +132,23 @@ JobDto {
 
 ---
 
+<a id="F96a"></a>
+## F96a. `POST /api/jobs/{id}/skills` — подтвердить выбор навыков
+
+Тело `{ "selected": ["Terraform", "Kafka"] }` — отмеченные навыки из `jobKeywords` (без учёта регистра); остальные
+извлечённые считаются неотмеченными. Пустой массив допустим (ничего не отмечено).
+- `202 { jobId }` — задача поставлена в очередь и продолжится с `adapt`;
+- 400 — `selected` отсутствует или содержит навык, которого нет среди извлечённых («selected: можно выбрать только
+  навыки, извлечённые из вакансии»); задача продолжает ждать;
+- 404 — нет задачи;
+- 409 «Задача не ожидает выбора навыков» — статус не `AwaitingSkills` (в т.ч. повторное подтверждение);
+- 503 — очередь полна (задача остаётся в `AwaitingSkills`).
+
+`unselectedAllowed` фиксируется в момент подтверждения из `invention.skills` задачи. Логика —
+[F23a](02-pipeline-jobs.md#F23a).
+
+---
+
 <a id="F97"></a>
 ## F97. `POST /api/jobs/{id}/refine`
 
@@ -140,7 +169,8 @@ JobDto {
 <a id="F98"></a>
 ## F98. `POST /api/jobs/{id}/cancel`
 
-Тело `{}` → `202 { jobId }` (в т.ч. повторно). 404; 409 «Задача уже завершена» для `Succeeded/Failed`.
+Тело `{}` → `202 { jobId }` (в т.ч. повторно; задачи в `AwaitingSkills` и `AwaitingReview` отменяются сразу). 404;
+409 «Задача уже завершена» для `Succeeded/Failed`.
 Логика — [F26](02-pipeline-jobs.md#F26).
 
 ---

@@ -4,7 +4,7 @@
 # for hot reload use scripts/dev.sh.
 #
 # Usage: scripts/serve-dev.sh
-# Environment overrides reach the API, e.g. LLM-free mode: Pipeline__Steps__0=copy-base-cv scripts/serve-dev.sh
+# Environment overrides reach the API, e.g. LLM-free mode: Pipeline__Steps__1=copy-base-cv scripts/serve-dev.sh
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"

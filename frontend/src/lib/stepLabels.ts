@@ -1,4 +1,5 @@
 const labels: Record<string, string> = {
+  'extract-keywords': 'Извлечение навыков вакансии',
   adapt: 'Адаптация под вакансию',
   'copy-base-cv': 'Базовое CV без адаптации',
   compress: 'Сжатие до лимита символов',

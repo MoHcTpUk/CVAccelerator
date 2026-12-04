@@ -1626,3 +1626,42 @@ input[aria-invalid='true'] {
   opacity: 0.5;
   cursor: default;
 }
+
+.skill-selection {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.skill-selection-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.skill-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 8px 12px;
+}
+
+.skill-group legend {
+  color: var(--muted);
+  padding: 0 4px;
+}
+
+.skill-violations {
+  background: var(--warn-bg);
+  border: 1px solid var(--warn-border);
+  border-radius: 6px;
+  padding: 8px 12px;
+}
+
+.cm-skill-violation {
+  background-color: rgba(210, 153, 34, 0.35);
+  outline: 1px solid var(--warn-border);
+  border-radius: 2px;
+}

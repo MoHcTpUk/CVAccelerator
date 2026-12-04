@@ -15,7 +15,7 @@ Docker, вспомогательные скрипты. Текущая реали
 
 | Секция:ключ | По умолчанию | Функция |
 |---|---|---|
-| `Pipeline:Steps` / `RequiredArtifacts` | `[adapt, compress, review, render-latex, export-pdf]` / `[pdf]` | [F14](02-pipeline-jobs.md#F14) |
+| `Pipeline:Steps` / `RequiredArtifacts` | `[extract-keywords, adapt, compress, review, render-latex, export-pdf]` / `[pdf]` | [F14](02-pipeline-jobs.md#F14); `extract-keywords` — пауза на выбор навыков ([F16a](02-pipeline-jobs.md#F16a)), без него адаптация идёт без навыков |
 | `Adaptation:Compress:MaxChars` / `MaxAttempts` | 4000 / 2 (`MaxChars` > 0, `MaxAttempts` ≥ 1, проверка при старте) | [F39b](03-adaptation.md#F39b) |
 | `Jobs:MaxConcurrency` / `QueueCapacity` | 3 / 100 (оба ≥ 1, проверка при старте) | [F19](02-pipeline-jobs.md#F19), [F20](02-pipeline-jobs.md#F20) |
 | `Jobs:Ttl` / `CleanupInterval` | 02:00:00 / 00:05:00 | [F30](02-pipeline-jobs.md#F30) |
@@ -93,8 +93,11 @@ Hosted-сервисы стартуют в порядке регистрации:
 <a id="F146"></a>
 ## F146. Офлайн-режим (без LLM)
 
-- `Pipeline__Steps__0=copy-base-cv` — базовое CV без изменений проходит `compress`, `review`, `render-latex` и
-  `export-pdf`; адаптация провайдеры не вызывает (их health checks могут быть Unhealthy — не влияет).
+- `Pipeline__Steps__1=copy-base-cv` (индекс 1 — место `adapt`; индекс 0 занят `extract-keywords`) — базовое CV без
+  изменений проходит `compress`, `review`, `render-latex` и `export-pdf`; адаптация провайдеры не вызывает (их health
+  checks могут быть Unhealthy — не влияет). `extract-keywords`, видя `copy-base-cv` в `Pipeline:Steps`, тоже не
+  вызывает LLM и не встаёт на паузу выбора навыков ([F16a](02-pipeline-jobs.md#F16a)); галочка «Выбрать навыки
+  вакансии» в этом режиме ни на что не влияет.
 - Независимо от конфигурации: задача с **пустым текстом вакансии** не вызывает LLM для адаптации
   ([F33](03-adaptation.md#F33)) — кнопка UI «Сгенерировать без адаптации».
 - Шаг `compress` ([F39b](03-adaptation.md#F39b)) вызывает LLM, если CV с лимитом одной страницы длиннее

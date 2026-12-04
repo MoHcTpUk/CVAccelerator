@@ -73,13 +73,38 @@ public sealed class CompressStepTests
         Assert.Contains("\"Kubernetes\"", llm.Requests[0].Prompt);
     }
 
+    [Fact]
+    public async Task Unselected_skill_brought_back_by_compression_is_removed_from_skills()
+    {
+        var compressed = CvOfLength(95) with
+        {
+            Skills = [new CvSkill { Name = "Cloud", Keywords = ["Terraform", "Kubernetes"] }],
+        };
+        var llm = new ScriptedLlm(new LlmResponse(CvJson.Serialize(compressed)));
+        var review = new CapturingReview();
+        var progress = new List<StepProgress>();
+        var selection = new SkillSelection(["Terraform"], ["Kubernetes"], UnselectedAllowed: false);
+
+        await Run(CvOfLength(150), llm, review, progress, new JobKeywords { RequiredSkills = ["Terraform", "Kubernetes"] }, selection);
+
+        Assert.Equal(["Terraform"], review.Cv!.Skills![0].Keywords);
+        Assert.Empty(review.Violations!);
+        Assert.Contains("\"forbidden\"", llm.Requests[0].Prompt);
+        Assert.Contains(progress, p => p.Step == CompressStep.StepName && p.Summary?.Contains("Удалены из навыков неотмеченные: Kubernetes", StringComparison.Ordinal) == true);
+    }
+
     private static CvDocument CvOfLength(int length) => CvCompressorTests.CvOfLength(length);
 
     private static Task<PipelineResult> Run(
-        CvDocument adapted, ILlmClient llm, CapturingReview review, List<StepProgress> progress, JobKeywords? keywords = null)
+        CvDocument adapted,
+        ILlmClient llm,
+        CapturingReview review,
+        List<StepProgress> progress,
+        JobKeywords? keywords = null,
+        SkillSelection? selection = null)
     {
         var compressor = new CvCompressor(TestPrompts.Builder(Limit), llm, TestPrompts.Options(Limit), NullLogger<CvCompressor>.Instance);
-        IPipelineStep[] steps = [new FakeAdapt(adapted, keywords), new CompressStep(compressor), review];
+        IPipelineStep[] steps = [new FakeAdapt(adapted, keywords, selection), new CompressStep(compressor), review];
         var runner = new PipelineRunner(
             steps,
             Options.Create(new PipelineOptions { Steps = ["adapt", "compress", "review"], RequiredArtifacts = ["adapted-cv"] }),
@@ -95,7 +120,7 @@ public sealed class CompressStepTests
         return runner.RunAsync(context, CancellationToken.None);
     }
 
-    private sealed class FakeAdapt(CvDocument cv, JobKeywords? keywords) : IPipelineStep
+    private sealed class FakeAdapt(CvDocument cv, JobKeywords? keywords, SkillSelection? selection) : IPipelineStep
     {
         public string Name => "adapt";
 
@@ -108,6 +133,8 @@ public sealed class CompressStepTests
             context.Artifacts.Set(ArtifactKeys.AdaptedCv, cv);
             if (keywords is not null)
                 context.Artifacts.Set(ArtifactKeys.JobKeywords, keywords);
+            if (selection is not null)
+                context.Artifacts.Set(ArtifactKeys.SkillSelection, selection);
             return Task.CompletedTask;
         }
     }
@@ -115,6 +142,8 @@ public sealed class CompressStepTests
     private sealed class CapturingReview : IPipelineStep
     {
         public CvDocument? Cv { get; private set; }
+
+        public IReadOnlyList<SkillViolation>? Violations { get; private set; }
 
         public string Name => "review";
 
@@ -125,6 +154,7 @@ public sealed class CompressStepTests
         public Task ExecuteAsync(PipelineContext context, CancellationToken cancellationToken)
         {
             Cv = context.Artifacts.Get(ArtifactKeys.AdaptedCv);
+            Violations = context.Artifacts.TryGet(ArtifactKeys.SkillViolations, out var violations) ? violations : null;
             return Task.CompletedTask;
         }
     }

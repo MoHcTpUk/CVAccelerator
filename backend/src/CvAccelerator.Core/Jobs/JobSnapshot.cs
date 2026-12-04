@@ -1,3 +1,5 @@
+using System.ComponentModel;
+using System.Text.Json.Serialization;
 using CvAccelerator.Core.Pipeline;
 using CvAccelerator.Core.Scoring;
 
@@ -10,6 +12,12 @@ public enum JobStatus
 
     /// <summary>The pipeline is paused at <see cref="JobSnapshot.PausedAtStep"/> until the user approves the CV.</summary>
     AwaitingReview,
+
+    /// <summary>
+    /// The pipeline is paused at <see cref="JobSnapshot.PausedAtStep"/> ("extract-keywords") until the user chooses the
+    /// vacancy skills (<see cref="JobSnapshot.SkillSelection"/>).
+    /// </summary>
+    AwaitingSkills,
     Succeeded,
     Failed,
 
@@ -44,6 +52,7 @@ public sealed record JobSnapshot
 {
     public const string CancelledMessage = "Выполнение отменено";
     public const string AwaitingReviewMessage = "Ожидает проверки изменений";
+    public const string AwaitingSkillsMessage = "Ожидает выбора навыков";
 
     public required JobId Id { get; init; }
     public required JobStatus Status { get; init; }
@@ -62,6 +71,12 @@ public sealed record JobSnapshot
     /// </summary>
     public bool OnePage { get; init; } = true;
 
+    /// <summary>
+    /// <see cref="AdaptationRequest.Invention"/>, for the UI's caption of the skill choice; <c>null</c> forbids everything
+    /// (and for jobs saved before it was kept).
+    /// </summary>
+    public InventionPolicy? Invention { get; init; }
+
     public required IReadOnlyList<JobStepSnapshot> Steps { get; init; }
     public string? CurrentStep { get; init; }
     public PipelineError? Error { get; init; }
@@ -70,8 +85,22 @@ public sealed record JobSnapshot
     /// <summary>Step the pipeline paused at; kept after approval so the processor resumes after it.</summary>
     public string? PausedAtStep { get; init; }
 
-    /// <summary>When the job entered <see cref="JobStatus.AwaitingReview"/>; abandoned reviews expire from here.</summary>
-    public DateTimeOffset? ReviewRequestedAt { get; init; }
+    /// <summary>
+    /// When the job entered <see cref="JobStatus.AwaitingReview"/> or <see cref="JobStatus.AwaitingSkills"/>; an
+    /// abandoned pause expires from here.
+    /// </summary>
+    public DateTimeOffset? PausedAt { get; init; }
+
+    /// <summary>The name <see cref="PausedAt"/> had before; read from jobs saved with it, never written.</summary>
+    [JsonInclude]
+    [JsonPropertyName("reviewRequestedAt")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    [EditorBrowsable(EditorBrowsableState.Never)]
+    private DateTimeOffset? LegacyReviewRequestedAt
+    {
+        get => null;
+        init => PausedAt ??= value;
+    }
 
     /// <summary>
     /// The user's «Описание правок»: the approved CV is refined by an agent before the job goes back to review.
@@ -97,6 +126,14 @@ public sealed record JobSnapshot
     /// <summary>The limit <see cref="CvLength"/> is held to; <c>null</c> without the one-page limit (<see cref="OnePage"/>).</summary>
     public int? CvLengthLimit { get; init; }
 
+    /// <summary>The user's choice of vacancy skills; <c>null</c> for a job without one.</summary>
+    public SkillSelection? SkillSelection { get; init; }
+
+    /// <summary>
+    /// Unselected skills left in the text of the CV on review, then of the approved one; <c>null</c> without a choice.
+    /// </summary>
+    public IReadOnlyList<SkillViolation>? SkillViolations { get; init; }
+
     public static JobSnapshot CreateQueued(
         JobId id,
         AdaptationRequest request,
@@ -117,17 +154,18 @@ public sealed record JobSnapshot
             CompanyName = request.CompanyName,
             VacancyUrl = request.VacancyUrl,
             OnePage = request.OnePage,
+            Invention = request.Invention,
             Steps = [.. stepNames.Select(name => new JobStepSnapshot(name, JobStepStatus.Pending, null, null, null))],
         };
     }
 
-    /// <summary>Marks the job cancelled; a step that was running (or waiting for review) is marked failed.</summary>
+    /// <summary>Marks the job cancelled; a step that was running (or waiting for the user) is marked failed.</summary>
     public JobSnapshot Cancel(DateTimeOffset now) => this with
     {
         Status = JobStatus.Cancelled,
         FinishedAt = now,
         CurrentStep = null,
-        ReviewRequestedAt = null,
+        PausedAt = null,
         Steps = [.. Steps.Select(s => s.Status == JobStepStatus.Running
             ? s with { Status = JobStepStatus.Failed, FinishedAt = now, Message = CancelledMessage }
             : s)],
@@ -149,7 +187,7 @@ public sealed record JobSnapshot
             FinishedAt = null,
             CurrentStep = reviewStep,
             PausedAtStep = reviewStep,
-            ReviewRequestedAt = now,
+            PausedAt = now,
             Steps = [.. Steps.Select((s, i) => i == reviewIndex
                 ? s with { Status = JobStepStatus.Running, FinishedAt = null, Message = reviewMessage }
                 : i > reviewIndex

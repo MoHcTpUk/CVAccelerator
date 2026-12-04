@@ -49,10 +49,25 @@ public sealed partial class CvCompressor(
     /// <param name="workDir">Job working directory: the debug files go to <see cref="DirectoryName"/> there.</param>
     /// <param name="correlationId">Job id: used in logs and the provider's folder names.</param>
     /// <param name="progress">Intermediate statuses for the UI (Russian).</param>
+    public Task<CvCompression> CompressAsync(
+        AdaptationRequest request,
+        CvDocument cv,
+        JobKeywords? keywords,
+        DirectoryInfo workDir,
+        string correlationId,
+        IProgress<string>? progress,
+        CancellationToken ct) =>
+        CompressAsync(request, cv, keywords, null, workDir, correlationId, progress, ct);
+
+    /// <param name="selection">
+    /// The user's choice of vacancy skills: with it, the selected terms must stay instead of the required skills, and
+    /// forbidden unselected terms must not come back.
+    /// </param>
     public async Task<CvCompression> CompressAsync(
         AdaptationRequest request,
         CvDocument cv,
         JobKeywords? keywords,
+        SkillSelection? selection,
         DirectoryInfo workDir,
         string correlationId,
         IProgress<string>? progress,
@@ -82,7 +97,7 @@ public sealed partial class CvCompressor(
             progress?.Report($"Сжимаю CV: {length} → не больше {limit} символов (попытка {attempts} из {maxAttempts})…");
             try
             {
-                var (compressed, report) = await CallAsync(request, cv, keywords, length, limit, workDir, attempts, correlationId, progress, ct)
+                var (compressed, report) = await CallAsync(request, cv, keywords, selection, length, limit, workDir, attempts, correlationId, progress, ct)
                     .ConfigureAwait(false);
                 cv = compressed;
                 length = CvTextLength.Count(cv);
@@ -128,6 +143,7 @@ public sealed partial class CvCompressor(
         AdaptationRequest request,
         CvDocument cv,
         JobKeywords? keywords,
+        SkillSelection? selection,
         int length,
         int limit,
         DirectoryInfo workDir,
@@ -136,7 +152,7 @@ public sealed partial class CvCompressor(
         IProgress<string>? progress,
         CancellationToken ct)
     {
-        var prompt = await promptBuilder.BuildCompressAsync(request.VacancyText, cv, keywords, length, limit, ct).ConfigureAwait(false);
+        var prompt = await promptBuilder.BuildCompressAsync(request.VacancyText, cv, keywords, selection, length, limit, ct).ConfigureAwait(false);
         LogPromptBuilt(prompt.Version, attempt, length, limit);
 
         var directory = Directory.CreateDirectory(Path.Combine(workDir.FullName, DirectoryName, attempt.ToString(System.Globalization.CultureInfo.InvariantCulture)));

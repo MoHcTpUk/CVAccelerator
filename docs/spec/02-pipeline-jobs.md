@@ -9,14 +9,17 @@
 
 ```
 POST /api/jobs ──▶ JobStore.Create(Queued) ──▶ Queue ──▶ JobProcessor ──▶ PipelineRunner
+                                                         │                 ├─ extract-keywords (checkpoint: пауза на выбор?)
                                                          │                 ├─ adapt (или copy-base-cv)
                                                          │                 ├─ compress (сжатие до лимита символов)
                                                          │                 ├─ review   (checkpoint: score, пауза?)
                                                          │                 ├─ render-latex
                                                          │                 └─ export-pdf
                                                          ├─ Succeeded → PDF, итоговое CV
-                                                         ├─ Paused    → AwaitingReview (предложенное CV)
+                                                         ├─ Paused    → AwaitingSkills (извлечённые навыки)
+                                                         │              или AwaitingReview (предложенное CV)
                                                          ├─ Failed / Cancelled
+POST skills  ──▶ Queued ──▶ JobProcessor: resume после extract-keywords с выбором навыков
 POST approve ──▶ Queued ──▶ JobProcessor: resume после review с подтверждённым CV
 POST refine  ──▶ Queued ──▶ JobProcessor: агент дорабатывает CV (+ сжатие) ──▶ снова AwaitingReview
 ```
@@ -40,8 +43,10 @@ POST refine  ──▶ Queued ──▶ JobProcessor: агент дорабат�
 
 | Имя | Reads | Writes | Функция |
 |---|---|---|---|
-| `adapt` | — | `job-keywords`, `adapted-cv` | [F33](03-adaptation.md#F33) |
+| `extract-keywords` (checkpoint) | — | `job-keywords`, `skill-selection` | [F16a](#F16a) |
+| `adapt` | — (`job-keywords`, `skill-selection` — если есть) | `adapted-cv`, `skill-violations` | [F33](03-adaptation.md#F33) |
 | `copy-base-cv` | — | `adapted-cv` | [F17](#F17) |
+| `compress` | `adapted-cv` | `adapted-cv`, `skill-violations` | [F17a](#F17a) |
 | `review` (checkpoint) | `adapted-cv` | `job-keywords`, `ats-score`, `adapted-cv` | [F36](03-adaptation.md#F36) |
 | `render-latex` | `adapted-cv` | `latex` | [F61](05-rendering-pdf.md#F61) |
 | `export-pdf` | `adapted-cv`, `latex` | `pdf` | [F68](05-rendering-pdf.md#F68) |
@@ -53,9 +58,9 @@ POST refine  ──▶ Queued ──▶ JobProcessor: агент дорабат�
 <a id="F14"></a>
 ## F14. Конфигурация и валидация цепочки при старте
 
-**Конфиг.** `Pipeline:Steps` (по умолчанию `["adapt","compress","review","render-latex","export-pdf"]`),
+**Конфиг.** `Pipeline:Steps` (по умолчанию `["extract-keywords","adapt","compress","review","render-latex","export-pdf"]`),
 `Pipeline:RequiredArtifacts` (по умолчанию `["pdf"]`; пустой список заменяется дефолтом). Элементы массивов
-переопределяются переменными окружения по индексу (`Pipeline__Steps__0=copy-base-cv`).
+переопределяются переменными окружения по индексу (`Pipeline__Steps__1=copy-base-cv`).
 
 **Валидация (при старте приложения; ошибка — приложение не запускается):**
 1. Шаг с одним именем зарегистрирован дважды → ошибка с именами классов.
@@ -97,18 +102,44 @@ POST refine  ──▶ Queued ──▶ JobProcessor: агент дорабат�
 <a id="F16"></a>
 ## F16. Пауза на проверку и возобновление (семантика)
 
-- Пауза возможна только в checkpoint (сейчас единственная — `review`). Шаг остаётся в статусе `Running` с
-  сообщением паузы («Ожидает проверки изменений»).
-- При паузе ([F22](#F22)) рабочая папка удаляется; предложенное CV сохраняется в job store.
-- При возобновлении создаётся **новая** рабочая папка, `StartedAt` не меняется, в артефакты заранее кладётся
-  подтверждённое CV под ключом `adapted-cv`, runner пропускает шаги до checkpoint включительно.
+- Пауза возможна только в checkpoint. Их две: `extract-keywords` (выбор навыков вакансии, статус `AwaitingSkills`,
+  сообщение «Ожидает выбора навыков») и `review` (проверка CV, статус `AwaitingReview`, сообщение «Ожидает проверки
+  изменений»). Шаг остаётся в статусе `Running` с сообщением паузы.
+- При паузе ([F22](#F22)) рабочая папка удаляется; для `review` предложенное CV сохраняется в job store, для
+  `extract-keywords` — только извлечённые навыки в снимке (CV ещё нет).
+- При возобновлении создаётся **новая** рабочая папка, `StartedAt` не меняется, runner пропускает шаги до checkpoint
+  включительно. В артефакты заранее кладутся `Writes` checkpoint: после `review` — подтверждённое CV под ключом
+  `adapted-cv`; после `extract-keywords` — `job-keywords` и `skill-selection` из снимка (подтверждённое CV не нужно).
+- Обе паузы истекают через TTL от `PausedAt` ([F30](#F30)) и отменяются ([F26](#F26)).
+
+---
+
+<a id="F16a"></a>
+## F16a. Шаг `extract-keywords` (извлечение навыков вакансии)
+
+Первый шаг пайплайна, checkpoint; `Reads = []`, `Writes = [job-keywords, skill-selection]`. Извлекает термины
+вакансии ([F35](03-adaptation.md#F35)), которые дальше получают адаптация, сжатие и ATS score.
+1. `vacancyText` пуст → сообщение «Вакансия не указана: навыки не извлекаются», без LLM и без паузы.
+1a. В `Pipeline:Steps` есть `copy-base-cv` (офлайн-режим, [F146](10-configuration-ops.md#F146)) → сообщение
+   «Адаптация выключена (copy-base-cv): навыки не извлекаются», без LLM, без артефактов и без паузы.
+2. Ошибка извлечения (кроме отмены) или пустой ответ → предупреждение «Навыки вакансии не извлечены, адаптация пойдёт
+   без них: <сообщение>» в прогрессе шага, без артефактов и без паузы. Шаг завершается успешно.
+3. `request.SelectSkills = false` → `job-keywords` кладётся как есть («Извлечено навыков: N»), паузы нет,
+   `skill-selection` не создаётся (это и есть признак «режим без выбора»).
+4. `request.SelectSkills = true` → в `job-keywords` кладутся только безопасные термины (не длиннее 80 символов, без
+   управляющих символов и обратных кавычек), каждый один раз — в первом списке, где он встретился. Остался хоть один
+   термин → `RequestPause(«Ожидает выбора навыков»)`; иначе — предупреждение из п.2, без паузы.
+
+Выбор подтверждается `POST /api/jobs/{id}/skills` ([F23a](#F23a)). Без `extract-keywords` в `Pipeline:Steps`
+адаптация идёт без навыков, а выбор ни на что не влияет; конфигурация остаётся валидной. Резервное извлечение в
+`review` ([F36](03-adaptation.md#F36)) остаётся.
 
 ---
 
 <a id="F17"></a>
 ## F17. Шаг `copy-base-cv` (офлайн-режим)
 
-Кладёт `Request.BaseCv` в `adapted-cv` без вызова LLM. Включается конфигом `Pipeline__Steps__0=copy-base-cv`.
+Кладёт `Request.BaseCv` в `adapted-cv` без вызова LLM. Включается конфигом `Pipeline__Steps__1=copy-base-cv`.
 Источник: `Adaptation/CopyBaseCvStep.cs`. См. также [F146](10-configuration-ops.md#F146).
 
 ---
@@ -116,8 +147,9 @@ POST refine  ──▶ Queued ──▶ JobProcessor: агент дорабат�
 <a id="F17a"></a>
 ## F17a. Шаг `compress` (сжатие CV до лимита символов)
 
-Стоит между `adapt` и `review`; `Reads = Writes = [adapted-cv]`, ключевые слова берёт из артефакта `job-keywords`,
-если `adapt` их извлёк (не обязателен). Вызывает `CvCompressor` ([F39b](03-adaptation.md#F39b)) и кладёт результат
+Стоит между `adapt` и `review`; `Reads = [adapted-cv]`, `Writes = [adapted-cv, skill-violations]`, ключевые слова
+берёт из артефакта `job-keywords`, если они извлечены (не обязателен), выбор — из `skill-selection`. При наличии выбора
+после сжатия CV проверяется на соответствие ему ([F37a](03-adaptation.md#F37a)). Вызывает `CvCompressor` ([F39b](03-adaptation.md#F39b)) и кладёт результат
 обратно в `adapted-cv`. Сообщение шага:
 - `OnePage=false` — «Лимит страницы выключен: сжатие не требуется» (LLM не вызывается);
 - длина ≤ лимита — «Длина N / M, сжатие не требуется» (LLM не вызывается);
@@ -146,7 +178,7 @@ POST refine  ──▶ Queued ──▶ JobProcessor: агент дорабат�
 5. `vacancyText`: пусто/пробелы → `""` (тогда `adapt` не вызывает LLM).
 6. `achievements`: поле **отсутствует** (`null`) → берётся сохранённое в БД (`user_texts.achievements`); затем
    склейка [F8](01-domain-model.md#F8). UI всегда шлёт поле (даже пустое).
-7. `review` по умолчанию `false`; `invention` по умолчанию `null`.
+7. `review` по умолчанию `false`; `invention` по умолчанию `null`; `selectSkills` по умолчанию `false`.
 8. Список шагов задачи = `Pipeline:Steps`, **без `review`, если ревью не запрошено** (шаг всё равно выполняется и
    считает score, но не показывается; его события игнорируются [F5](01-domain-model.md#F5)).
 9. Снимок `Queued` сохраняется; задача ставится в очередь. Очередь полна → снимок становится `Failed` с ошибкой
@@ -175,13 +207,17 @@ POST refine  ──▶ Queued ──▶ JobProcessor: агент дорабат�
 1. Лог-скоуп `JobId`. Регистрация токена отмены задачи ([F26](#F26)) **до** перевода в Running.
 2. Нет запроса в store (истёк TTL) → warning, пропуск.
 3. Атомарно: если `Queued` → `Running`, `StartedAt ??= now`. Иначе (например, `Cancelled` в очереди) → лог «skipped», выход.
-4. `resumeAfter = PausedAtStep`; если задан, загрузить подтверждённое CV (нет → внутренняя ошибка).
+4. `resumeAfter = PausedAtStep`; если задан и это не `extract-keywords`, загрузить подтверждённое CV (нет →
+   внутренняя ошибка).
 5. Создать рабочую папку ([F31](#F31)) — удаляется в конце.
 6. Если `RefinementPrompt` задан → ветка доработки [F24](#F24), выход.
 7. Собрать контекст: прогресс применяется к снимку **синхронно в порядке поступления** ([F5](01-domain-model.md#F5));
    `StepSucceeded` → сохранение артефакта шага ([F28](#F28)).
-8. При возобновлении: положить подтверждённое CV в `adapted-cv`; сохранить его как результат шага checkpoint
-   (скачивание JSON на шаге `review`); пересчитать ATS score ([F25](#F25)).
+8. При возобновлении после `extract-keywords`: положить `JobKeywords` и `SkillSelection` снимка в артефакты
+   `job-keywords` и `skill-selection`. При возобновлении после `review`: положить подтверждённое CV в `adapted-cv`;
+   сохранить его как результат шага checkpoint (скачивание JSON на шаге `review`); пересчитать ATS score
+   ([F25](#F25)); при наличии выбора пересчитать только нарушения по подтверждённому CV, **не меняя его**
+   (пользователь мог оставить термин сознательно) — в снимок и в артефакт `skill-violations`.
 9. Запустить runner. Итог: `Success` → [F21](#F21); `Paused` → [F22](#F22); отменено пользователем → [F26](#F26);
    иначе → [F27](#F27).
 10. Любое исключение вне пайплайна: отмена пользователем → `Cancelled`; остановка хоста → Failed «Выполнение
@@ -197,7 +233,8 @@ POST refine  ──▶ Queued ──▶ JobProcessor: агент дорабат�
 1. Взять `pdf`, `adapted-cv`, `ats-score` из артефактов.
 2. Имя файла — [F29](#F29) по итоговому CV.
 3. Сохранить PDF и **итоговое CV** (из него собирается запись истории).
-4. Снимок: `Succeeded, FinishedAt=now, CurrentStep=null, PdfFileName, AtsScore`.
+4. Снимок: `Succeeded, FinishedAt=now, CurrentStep=null, PdfFileName, AtsScore`, `SkillViolations` из артефакта
+   `skill-violations` (если он есть, иначе прежнее значение).
 5. Лог: имя файла, размер, длительность `FinishedAt − StartedAt`.
 
 ---
@@ -205,8 +242,32 @@ POST refine  ──▶ Queued ──▶ JobProcessor: агент дорабат�
 <a id="F22"></a>
 ## F22. Обработка паузы
 
+Пауза на `extract-keywords`: снимок `AwaitingSkills, CurrentStep=PausedAtStep=<step>, JobKeywords=<артефакт>,
+PausedAt=now`; CV не сохраняется.
+
+Пауза на `review`:
 1. Сохранить `adapted-cv` как **предложенное CV**.
-2. Снимок: `AwaitingReview, CurrentStep=PausedAtStep=<step>, JobKeywords=<артефакт или null>, AtsScore=<артефакт или null>, ReviewRequestedAt=now`.
+2. Снимок: `AwaitingReview, CurrentStep=PausedAtStep=<step>, JobKeywords=<артефакт или null>, AtsScore=<артефакт или null>,
+   SkillViolations=<артефакт skill-violations или прежнее>, PausedAt=now`.
+
+---
+
+<a id="F23a"></a>
+## F23a. Подтверждение выбора навыков
+
+**Триггер.** `POST /api/jobs/{id}/skills { selected }` ([F96a](08-http-api.md#F96a)).
+
+**Поведение.**
+1. Нет задачи → 404; статус не `AwaitingSkills` → 409 «Задача не ожидает выбора навыков»; `selected` отсутствует → 400.
+2. `SkillSelection.Create(JobKeywords, selected, Invention.Skills)`: термины сравниваются без учёта регистра;
+   `Selected` и `Unselected` — в написании и порядке извлечённых; `UnselectedAllowed` фиксируется сейчас из
+   `request.Invention.Skills`. Термин не из извлечённых → 400 «selected: можно выбрать только навыки, извлечённые из
+   вакансии» (задача продолжает ждать).
+3. Атомарно (с повторной проверкой `AwaitingSkills` внутри обновления; гонка → 409):
+   `Apply(step, Succeeded, «Выбрано навыков: N из M»)`, `Status=Queued, PausedAt=null, SkillSelection=<выбор>`.
+4. Поставить в очередь. Очередь полна → вернуть в `AwaitingSkills` (`PausedAt=now`, `SkillSelection=null`, шаг →
+   `Running` «Ожидает выбора навыков»), ответ 503.
+5. `202 { jobId }`. Процессор продолжает с `adapt` ([F20](#F20) п.8).
 
 ---
 
@@ -226,10 +287,10 @@ POST refine  ──▶ Queued ──▶ JobProcessor: агент дорабат�
 5. Атомарно (с повторной проверкой `CanReview` внутри обновления — защита от двойного подтверждения):
    - для `Succeeded` сначала [ReopenReview](01-domain-model.md#F6) с сообщением «Ожидает проверки изменений»;
    - `Apply(step, Succeeded, edited ? «Подтверждено с правками» : «Подтверждено»)`;
-   - `Status=Queued, ReviewRequestedAt=null, RefinementPrompt=null`.
+   - `Status=Queued, PausedAt=null, RefinementPrompt=null`.
    Гонка → 409.
 6. Сохранить подтверждённое CV; поставить в очередь. Очередь полна → вернуть задачу в `AwaitingReview`
-   (`ReviewRequestedAt=now`, шаг `step` → `Running` «Ожидает проверки изменений», `CurrentStep=step`), ответ 503.
+   (`PausedAt=now`, шаг `step` → `Running` «Ожидает проверки изменений», `CurrentStep=step`), ответ 503.
 7. `202 { jobId }`.
 
 Процессор продолжает с шага после checkpoint ([F20](#F20) п.8).
@@ -245,16 +306,18 @@ POST refine  ──▶ Queued ──▶ JobProcessor: агент дорабат�
 
 **Эндпоинт.** `instructions` пусто → 400 «instructions: опишите правки для агента»; > 4000 → 400. Далее как
 [F23](#F23) п.1–4, но обновление снимка: для `Succeeded` — `ReopenReview(step, «Агент дорабатывает CV…»)`;
-`Apply(step, Running, «Агент дорабатывает CV…»)`; `Status=Queued, ReviewRequestedAt=null, RefinementPrompt=instructions`.
+`Apply(step, Running, «Агент дорабатывает CV…»)`; `Status=Queued, PausedAt=null, RefinementPrompt=instructions`.
 Присланное CV сохраняется как подтверждённое (вход для агента). Очередь полна — как в [F23](#F23) п.6.
 
 **Процессор (ветка доработки).**
 1. Прогресс доработки → `Running`-сообщения шага `step`.
 2. Вызвать рефайнер ([F42](03-adaptation.md#F42)) с запросом задачи, присланным CV, инструкциями, `JobKeywords`
-   снимка, рабочей папкой. При `OnePage=true` результат длиннее лимита рефайнер сам сжимает ([F39b](03-adaptation.md#F39b)).
-3. Успех: сохранить результат как **новое предложенное CV**; пересчитать ATS score на `JobKeywords` снимка;
+   и `SkillSelection` снимка, рабочей папкой. При `OnePage=true` результат длиннее лимита рефайнер сам сжимает
+   ([F39b](03-adaptation.md#F39b)); при наличии выбора проверяет результат ([F37a](03-adaptation.md#F37a)).
+3. Успех: сохранить результат как **новое предложенное CV** и его нарушения выбора в снимок; пересчитать ATS score
+   на `JobKeywords` снимка (с выбором — только по отмеченным, [F25](#F25));
    `Apply(step, Running, «Ожидает проверки изменений», Summary=<отчёт агента + отчёт сжатия>)`, `AwaitingReview`,
-   `CurrentStep=step`, `ReviewRequestedAt=now`, `RefinementPrompt=null`.
+   `CurrentStep=step`, `PausedAt=now`, `RefinementPrompt=null`.
 4. Доменная ошибка агента: задача **не падает** — возврат в `AwaitingReview` с сообщением шага
    «Доработка не удалась: <сообщение>» (пользователь может изменить описание и повторить).
 
@@ -263,7 +326,8 @@ POST refine  ──▶ Queued ──▶ JobProcessor: агент дорабат�
 <a id="F25"></a>
 ## F25. Пересчёт ATS score при изменении CV
 
-Score считается детерминированно без LLM на ключевых словах, сохранённых в `JobSnapshot.JobKeywords` на паузе:
+Score считается детерминированно без LLM на ключевых словах, сохранённых в `JobSnapshot.JobKeywords` на паузе
+(при наличии `SkillSelection` — `JobKeywords.Restrict(selection)`, только отмеченные термины):
 - при возобновлении после approve — по подтверждённому CV (пользователь мог править вручную);
 - после успешной доработки агентом — по новому предложенному CV.
 Результат (или `null`, если оценка невозможна) записывается в `AtsScore` снимка. Подробности — [F74](06-ats-scoring.md#F74).
@@ -275,7 +339,7 @@ Score считается детерминированно без LLM на клю
 
 **Эндпоинт** `POST /api/jobs/{id}/cancel` ([F98](08-http-api.md#F98)):
 1. Нет задачи → 404.
-2. Атомарно: `Queued` или `AwaitingReview` → [Cancel](01-domain-model.md#F6) сразу.
+2. Атомарно: `Queued`, `AwaitingReview` или `AwaitingSkills` → [Cancel](01-domain-model.md#F6) сразу.
 3. Если после этого `Running` → сигнал отмены токена задачи (реестр выполняющихся задач).
 4. Иначе, если статус не `Cancelled` (т.е. `Succeeded`/`Failed`) → 409 «Задача уже завершена».
 5. `202` (повторная отмена отменённой — тоже 202).
@@ -340,7 +404,8 @@ Score считается детерминированно без LLM на клю
 approved, result CV, step artifacts.
 
 **TTL (`Jobs:Ttl`, 2 ч).** Задача истекает: `Succeeded/Failed/Cancelled` — через TTL от `FinishedAt`;
-`AwaitingReview` — через TTL от `ReviewRequestedAt`; `Queued/Running` — никогда. Истёкшая задача **сразу невидима**
+`AwaitingReview` и `AwaitingSkills` — через TTL от `PausedAt` (в задачах, сохранённых до переименования, поле
+называлось `reviewRequestedAt` и читается как `PausedAt`); `Queued/Running` — никогда. Истёкшая задача **сразу невидима**
 для всех операций; физически удаляется сервисом очистки каждые `Jobs:CleanupInterval` (5 мин).
 
 **Ограничение.** Перезапуск процесса теряет все задачи и PDF (история подач — в БД). Замена на персистентный store

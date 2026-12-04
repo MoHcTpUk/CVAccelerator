@@ -31,11 +31,6 @@ public static partial class ResumeMatcherScorer
     private const int MinDatesForConsistency = 2;
     private const int MaxListedKeywords = 10;
 
-    // Han, Kana and Hangul, as UTF-16: supplementary ranges U+1B000–U+1B16F and U+20000–U+3FFFF are surrogate pairs.
-    private const string CjkChar =
-        @"(?:[ᄀ-ᇿ぀-ヿ㄰-㆏ㇰ-ㇿ㐀-鿿ꥠ-꥿가-퟿豈-﫿ｦ-ￜ]" +
-        @"|\ud82c[\udc00-\udd6f]|[\ud840-\ud8bf][\udc00-\udfff])";
-
     private static readonly HashSet<string> TitleStopwords =
         new(["a", "an", "and", "the", "of", "for", "in", "to", "at", "&"], StringComparer.Ordinal);
 
@@ -204,31 +199,11 @@ public static partial class ResumeMatcherScorer
             .Where(t => !TitleStopwords.Contains(t))
             .ToHashSet(StringComparer.Ordinal);
 
-    /// <summary><c>ats.py</c>: whole-word match against already lowercased text.</summary>
-    private static bool AtsKeywordInText(string keyword, string textLower)
-    {
-        var escaped = Regex.Escape(keyword.Trim().ToLowerInvariant());
-        return escaped.Length > 0
-            && Regex.IsMatch(textLower, $@"(?<!\w){escaped}(?!\w)", RegexOptions.CultureInvariant);
-    }
+    /// <summary><c>ats.py</c>: whole-word match.</summary>
+    private static bool AtsKeywordInText(string keyword, string textLower) => TermMatcher.ContainsWord(textLower, keyword);
 
     /// <summary><c>refiner.py</c>: a CJK keyword is a substring; CJK characters are also word boundaries for other terms.</summary>
-    private static bool RefinerKeywordInText(string keyword, string text)
-    {
-        var normalized = keyword.Trim().ToLowerInvariant();
-        if (normalized.Length == 0)
-            return false;
-
-        var textLower = text.ToLowerInvariant();
-        if (Cjk().IsMatch(normalized))
-            return textLower.Contains(normalized, StringComparison.Ordinal);
-
-        var escaped = Regex.Escape(normalized);
-        return Regex.IsMatch(
-            textLower,
-            $@"(?:(?<!\w)|(?<={CjkChar})){escaped}(?:(?!\w)|(?={CjkChar}))",
-            RegexOptions.CultureInvariant);
-    }
+    private static bool RefinerKeywordInText(string keyword, string text) => TermMatcher.Contains(text, keyword);
 
     /// <summary><c>ats._extract_all_text</c>: every string of the CV.</summary>
     private static string AllStrings(ScoringResume r) => string.Join(' ', Enumerable.Empty<string?>()
@@ -250,9 +225,6 @@ public static partial class ResumeMatcherScorer
     private static double Round(double value) => Math.Round(value, 1, MidpointRounding.ToEven);
 
     private static double? Round(double? value) => value is { } v ? Round(v) : null;
-
-    [GeneratedRegex(CjkChar, RegexOptions.CultureInvariant)]
-    private static partial Regex Cjk();
 
     [GeneratedRegex(@"[^\W_]+", RegexOptions.CultureInvariant)]
     private static partial Regex TitleToken();

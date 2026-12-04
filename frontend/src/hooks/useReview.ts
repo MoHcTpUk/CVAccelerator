@@ -1,5 +1,5 @@
 import { type QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { approveJob, getReview, refineJob } from '../api/jobs'
+import { approveJob, getReview, refineJob, selectSkills } from '../api/jobs'
 import type { JobDto } from '../api/types'
 
 /** Base and proposed CV of a job that can be reviewed; they do not change, so they are fetched once. */
@@ -38,5 +38,14 @@ export function useRefineJob(jobId: string) {
   return useMutation({
     mutationFn: ({ cv, instructions }: { cv: unknown; instructions: string }) => refineJob(jobId, cv, instructions),
     onSuccess: () => refreshAfterSubmit(client, jobId),
+  })
+}
+
+/** Confirms the choice of vacancy skills: the job continues with the adaptation. */
+export function useSelectSkills(jobId: string) {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: (selected: string[]) => selectSkills(jobId, selected),
+    onSuccess: () => client.invalidateQueries({ queryKey: ['job', jobId] }),
   })
 }

@@ -3,7 +3,7 @@
 # to the API) side by side. Ctrl+C stops both.
 #
 # Usage: scripts/dev.sh
-# Environment overrides reach the API, e.g. LLM-free mode: Pipeline__Steps__0=copy-base-cv scripts/dev.sh
+# Environment overrides reach the API, e.g. LLM-free mode: Pipeline__Steps__1=copy-base-cv scripts/dev.sh
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"

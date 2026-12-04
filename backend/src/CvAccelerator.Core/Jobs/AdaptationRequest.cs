@@ -21,6 +21,10 @@ namespace CvAccelerator.Core.Jobs;
 /// The CV must fit one A4 page: the agent's prompts get the page limit and the PDF layout is densified until it fits.
 /// <c>false</c> — no limit, the PDF is compiled once with the standard layout and may have several pages.
 /// </param>
+/// <param name="SelectSkills">
+/// Pause after the "extract-keywords" step until the user chooses which vacancy skills to claim
+/// (<see cref="Scoring.SkillSelection"/>). <c>false</c> — no pause, the terms are only a hint for the ATS score.
+/// </param>
 public sealed record AdaptationRequest(
     string VacancyText,
     CvDocument BaseCv,
@@ -33,7 +37,8 @@ public sealed record AdaptationRequest(
     string Achievements = "",
     string ExtraPrompt = "",
     InventionPolicy? Invention = null,
-    bool OnePage = true);
+    bool OnePage = true,
+    bool SelectSkills = false);
 
 /// <summary>Categories of content the agent may invent when they are absent from the candidate's data.</summary>
 public sealed record InventionPolicy(bool Skills = false, bool Metrics = false, bool Achievements = false)

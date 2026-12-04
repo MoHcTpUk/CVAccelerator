@@ -1,5 +1,6 @@
 using System.Globalization;
 using CvAccelerator.Core.Pipeline;
+using CvAccelerator.Core.Scoring;
 
 namespace CvAccelerator.Adaptation;
 
@@ -7,7 +8,8 @@ namespace CvAccelerator.Adaptation;
 /// After the adaptation: shortens a one-page CV that is longer than the limit of visible characters
 /// (<see cref="CvCompressor"/>). A CV within the limit, or a job without the page limit, passes unchanged without an LLM
 /// call. Never fails the job except on cancellation: a CV still too long goes on with a warning in the step's progress,
-/// and the PDF layout fit stays the last resort.
+/// and the PDF layout fit stays the last resort. With the user's skill choice, the result is checked against it
+/// (<see cref="SkillSelectionGuard"/>).
 /// </summary>
 public sealed class CompressStep(CvCompressor compressor) : IPipelineStep
 {
@@ -19,7 +21,7 @@ public sealed class CompressStep(CvCompressor compressor) : IPipelineStep
 
     public IReadOnlyCollection<ArtifactKey> Reads { get; } = [ArtifactKeys.AdaptedCv];
 
-    public IReadOnlyCollection<ArtifactKey> Writes { get; } = [ArtifactKeys.AdaptedCv];
+    public IReadOnlyCollection<ArtifactKey> Writes { get; } = [ArtifactKeys.AdaptedCv, ArtifactKeys.SkillViolations];
 
     public static string WithinLimitMessage(int length, int limit) =>
         string.Create(CultureInfo.InvariantCulture, $"Длина {length} / {limit}, сжатие не требуется");
@@ -28,19 +30,24 @@ public sealed class CompressStep(CvCompressor compressor) : IPipelineStep
     {
         ArgumentNullException.ThrowIfNull(context);
 
-        // The terms "adapt" extracted, if it did: the required ones must survive the compression.
+        // The extracted terms, if any: the required (or the selected) ones must survive the compression.
         context.Artifacts.TryGet(ArtifactKeys.JobKeywords, out var keywords);
+        context.Artifacts.TryGet(ArtifactKeys.SkillSelection, out var selection);
         var result = await compressor.CompressAsync(
             context.Request,
             context.Artifacts.Get(ArtifactKeys.AdaptedCv),
             keywords,
+            selection,
             context.WorkDir,
             context.JobId.ToString(),
             new StepMessageProgress(context.Progress),
             cancellationToken).ConfigureAwait(false);
 
-        context.Artifacts.Set(ArtifactKeys.AdaptedCv, result.Cv);
-        context.Progress.Report(new StepProgress(StepName, StepState.Running, Message(result), Summary: result.Summary));
+        var cv = result.Cv;
+        var report = selection is null ? null : CvAdaptationStep.CheckSkills(context, ref cv, selection);
+        context.Artifacts.Set(ArtifactKeys.AdaptedCv, cv);
+        context.Progress.Report(new StepProgress(
+            StepName, StepState.Running, Message(result), Summary: CvAdaptationStep.JoinReports(result.Summary, report)));
     }
 
     private static string Message(CvCompression result) => result switch

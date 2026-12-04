@@ -40,6 +40,9 @@
 
 Поведение шага:
 - нет текста вакансии → ничего не делает;
+- в `Pipeline:Steps` есть `copy-base-cv` (офлайн-режим) → ничего не делает: адаптации нет, выбирать навыки не для
+  чего, и LLM-free режим остаётся без вызовов LLM. Рецепт офлайн-режима меняется с `Pipeline__Steps__0=copy-base-cv`
+  на `Pipeline__Steps__1=copy-base-cv`: индекс 0 теперь занимает `extract-keywords`;
 - вызывает `JobKeywordExtractor`. При ошибке (кроме отмены) пишет предупреждение в прогресс и выходит без артефактов,
   как сейчас `adapt`;
 - навыки извлечены, а `request.SelectSkills = true` → `RequestPause(AwaitingSkillsMessage)`;

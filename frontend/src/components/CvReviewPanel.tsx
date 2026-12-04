@@ -1,11 +1,13 @@
 import { useId, useState } from 'react'
-import type { JobDto, JobReviewDto } from '../api/types'
+import type { JobDto, JobReviewDto, SkillViolationDto } from '../api/types'
 import { readStorage, useLocalStorage, writeStorage } from '../hooks/useLocalStorage'
 import { useCvLength } from '../hooks/useCvLength'
 import { useApproveJob, useRefineJob, useReview } from '../hooks/useReview'
 import { validateCv } from '../lib/cvValidation'
 import { diffStats } from '../lib/diffStats'
+import { findViolations, forbiddenTerms } from '../lib/skillSelection'
 import { CvDiffEditor, type DiffMode } from './CvDiffEditor'
+import { SkillViolationsNotice } from './SkillViolationsNotice'
 
 const MODE_STORAGE_KEY = 'cvacc.reviewMode'
 
@@ -48,6 +50,8 @@ export default function CvReviewPanel({ job, keywords, onKeywordsChange }: Props
           regenerate={job.status === 'Succeeded'}
           cvLength={job.cvLength}
           cvLengthLimit={job.cvLengthLimit}
+          forbidden={forbiddenTerms(job)}
+          violations={job.skillViolations ?? []}
           keywords={keywords}
           onKeywordsChange={onKeywordsChange}
         />
@@ -68,6 +72,8 @@ function ReviewEditor({
   regenerate,
   cvLength,
   cvLengthLimit,
+  forbidden,
+  violations,
   keywords,
   onKeywordsChange,
 }: {
@@ -78,6 +84,10 @@ function ReviewEditor({
   cvLength: number | null
   /** The one-page limit; null — no counter. */
   cvLengthLimit: number | null
+  /** Unselected vacancy skills that must not be in the CV; highlighted in the editor. */
+  forbidden: string[]
+  /** The server's violations in the proposed CV; recounted here as the user edits. */
+  violations: SkillViolationDto[]
   keywords: string[]
   onKeywordsChange: (keywords: string[]) => void
 }) {
@@ -100,6 +110,8 @@ function ReviewEditor({
   const stats = diffStats(review.baseCv, text)
   const edited = text !== review.proposedCv
   const length = useCvLength(text, review.proposedCv, cvLength, cvLengthLimit !== null)
+  // Unedited — the server's list; edited — counted here (the server recounts on approval).
+  const currentViolations = edited ? (findViolations(text, forbidden) ?? violations) : violations
 
   const update = (next: string) => {
     setText(next)
@@ -154,12 +166,14 @@ function ReviewEditor({
           ))}
         </div>
       </div>
+      <SkillViolationsNotice violations={currentViolations} editable />
       <CvDiffEditor
         key={`${mode}-${generation}`}
         original={review.baseCv}
         initialValue={text}
         mode={mode}
         onChange={update}
+        highlightTerms={forbidden}
       />
       {validation.status !== 'valid' && (
         <div role="alert" className="field-error">

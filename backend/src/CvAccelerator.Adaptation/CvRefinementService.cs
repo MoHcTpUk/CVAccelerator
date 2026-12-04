@@ -10,7 +10,8 @@ namespace CvAccelerator.Adaptation;
 /// <summary>
 /// Refines an already adapted CV by an LLM agent according to the user's «Описание правок». Unlike
 /// <see cref="CvAdaptationStep"/>, the input is the CV as the user left it on review, not the base CV. A one-page result
-/// longer than the limit is compressed (<see cref="CvCompressor"/>) and the two reports are joined.
+/// longer than the limit is compressed (<see cref="CvCompressor"/>) and the two reports are joined. With the user's
+/// skill choice the result is then checked against it (<see cref="SkillSelectionGuard"/>).
 /// </summary>
 public sealed class CvRefinementService(PromptBuilder promptBuilder, ILlmClient llmClient, CvCompressor compressor) : ICvRefiner
 {
@@ -24,6 +25,7 @@ public sealed class CvRefinementService(PromptBuilder promptBuilder, ILlmClient 
         CvDocument currentCv,
         string instructions,
         JobKeywords? keywords,
+        SkillSelection? selection,
         DirectoryInfo workDir,
         string correlationId,
         IProgress<string>? progress,
@@ -34,7 +36,7 @@ public sealed class CvRefinementService(PromptBuilder promptBuilder, ILlmClient 
 
         var prompt = await promptBuilder
             .BuildRefineAsync(
-                request.VacancyText, currentCv, instructions, request.Achievements, request.OnePage, cancellationToken)
+                request.VacancyText, currentCv, instructions, request.Achievements, request.OnePage, selection, cancellationToken)
             .ConfigureAwait(false);
 
         var directory = Directory.CreateDirectory(Path.Combine(workDir.FullName, DirectoryName));
@@ -61,10 +63,15 @@ public sealed class CvRefinementService(PromptBuilder promptBuilder, ILlmClient 
 
         var refined = CvAdaptationStep.Parse(response.Content);
         var compression = await compressor
-            .CompressAsync(request, refined, keywords, workDir, correlationId, progress, cancellationToken)
+            .CompressAsync(request, refined, keywords, selection, workDir, correlationId, progress, cancellationToken)
             .ConfigureAwait(false);
 
-        return new CvRefinement(compression.Cv, JoinReports(response.Summary, compression.Summary));
+        var summary = JoinReports(response.Summary, compression.Summary);
+        if (selection is null)
+            return new CvRefinement(compression.Cv, summary);
+
+        var check = SkillSelectionGuard.Apply(compression.Cv, selection);
+        return new CvRefinement(check.Cv, JoinReports(summary, check.Report), check.Violations);
     }
 
     /// <summary>The refinement's report, then the compression's one.</summary>

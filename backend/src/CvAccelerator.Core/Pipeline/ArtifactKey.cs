@@ -44,6 +44,12 @@ public sealed class ArtifactKey<T> : ArtifactKey where T : notnull
 public static class ArtifactKeys
 {
     public static readonly ArtifactKey<JobKeywords> JobKeywords = new("job-keywords");
+
+    /// <summary>The user's choice of vacancy skills; absent when the job runs without a choice.</summary>
+    public static readonly ArtifactKey<SkillSelection> SkillSelection = new("skill-selection");
+
+    /// <summary>Unselected skills left in the CV by the last step that changed it (<see cref="SkillSelectionGuard"/>).</summary>
+    public static readonly ArtifactKey<IReadOnlyList<SkillViolation>> SkillViolations = new("skill-violations");
     public static readonly ArtifactKey<CvDocument> AdaptedCv = new("adapted-cv");
     public static readonly ArtifactKey<AtsScoreResult> AtsScore = new("ats-score");
     public static readonly ArtifactKey<LatexDocument> Latex = new("latex");

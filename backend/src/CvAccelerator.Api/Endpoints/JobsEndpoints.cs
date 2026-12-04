@@ -6,6 +6,7 @@ using CvAccelerator.Api.Errors;
 using CvAccelerator.Core.Cv;
 using CvAccelerator.Core.Jobs;
 using CvAccelerator.Core.Pipeline;
+using CvAccelerator.Core.Scoring;
 using CvAccelerator.Core.UserTexts;
 using Microsoft.Extensions.Options;
 using Microsoft.Net.Http.Headers;
@@ -19,6 +20,7 @@ public static class JobsEndpoints
     public const string JobInProgressDetail = "Задача ещё выполняется";
     public const string StepArtifactNotFoundDetail = "Результат шага недоступен";
     public const string NotAwaitingReviewDetail = "Задача не ожидает проверки";
+    public const string NotAwaitingSkillsDetail = "Задача не ожидает выбора навыков";
     public const string JobFinishedDetail = "Задача уже завершена";
     public const string ApprovedMessage = "Подтверждено";
     public const string ApprovedWithEditsMessage = "Подтверждено с правками";
@@ -34,6 +36,8 @@ public static class JobsEndpoints
 
     public static string ReviewPath(JobId id) => $"/api/jobs/{id}/review";
 
+    public static string SkillsPath(JobId id) => $"/api/jobs/{id}/skills";
+
     public static string StepArtifactPath(JobId id, string step) => $"/api/jobs/{id}/steps/{Uri.EscapeDataString(step)}/artifact";
 
     public static RouteGroupBuilder MapJobsEndpoints(this RouteGroupBuilder api)
@@ -46,6 +50,7 @@ public static class JobsEndpoints
         jobs.MapGet("/{id}/review", GetReviewAsync);
         jobs.MapPost("/{id}/approve", ApproveAsync);
         jobs.MapPost("/{id}/refine", RefineAsync);
+        jobs.MapPost("/{id}/skills", SelectSkillsAsync);
         jobs.MapPost("/{id}/cancel", CancelAsync);
         return api;
     }
@@ -84,7 +89,7 @@ public static class JobsEndpoints
             ?? await userTexts.GetAsync(UserTextKeys.Achievements, ct).ConfigureAwait(false));
         var request = new AdaptationRequest(
             vacancyText, baseCv, providerId, agentId, modelId, review, companyName, vacancyUrl, achievements,
-            extraPrompt, body.Invention, body.OnePage ?? true);
+            extraPrompt, body.Invention, body.OnePage ?? true, body.SelectSkills ?? false);
         // Without a review the "review" step passes instantly: it is not shown.
         var stepNames = review
             ? pipeline.StepNames
@@ -173,7 +178,7 @@ public static class JobsEndpoints
         {
             case JobStatus.Failed:
                 return TypedResults.Problem(statusCode: StatusCodes.Status409Conflict, detail: job.Error?.Message ?? "Задача завершилась с ошибкой");
-            case JobStatus.Queued or JobStatus.Running:
+            case JobStatus.Queued or JobStatus.Running or JobStatus.AwaitingSkills:
                 return TypedResults.Problem(statusCode: StatusCodes.Status409Conflict, detail: JobInProgressDetail);
         }
 
@@ -301,10 +306,88 @@ public static class JobsEndpoints
                 s => s with
                 {
                     Status = JobStatus.AwaitingReview,
-                    ReviewRequestedAt = timeProvider.GetUtcNow(),
+                    PausedAt = timeProvider.GetUtcNow(),
                     RefinementPrompt = null,
                     Steps = [.. s.Steps.Select(x => x.Name == step
                         ? x with { Status = JobStepStatus.Running, FinishedAt = null, Message = ReviewStep.AwaitingMessage }
+                        : x)],
+                    CurrentStep = step,
+                },
+                CancellationToken.None).ConfigureAwait(false);
+            return TypedResults.Problem(statusCode: StatusCodes.Status503ServiceUnavailable, detail: QueueFullDetail);
+        }
+
+        return TypedResults.Accepted(JobPath(jobId), new CreateJobResponse(jobId.ToString()));
+    }
+
+    /// <summary>
+    /// Confirms the user's choice of vacancy skills and queues the job: it resumes with the adaptation. Whether unselected
+    /// skills may still be used is fixed now, from the job's invention policy.
+    /// </summary>
+    private static async Task<IResult> SelectSkillsAsync(
+        string id,
+        SelectSkillsRequest body,
+        IJobStore store,
+        IJobQueue queue,
+        TimeProvider timeProvider,
+        CancellationToken ct)
+    {
+        var job = JobId.TryParse(id, out var jobId) ? await store.GetAsync(jobId, ct).ConfigureAwait(false) : null;
+        if (job is null)
+            return NotFound();
+        if (job.Status != JobStatus.AwaitingSkills || job.JobKeywords is null)
+            return Conflict(NotAwaitingSkillsDetail);
+        if (body.Selected is null)
+            throw new BadRequestException("selected: поле обязательно");
+
+        var request = await store.GetRequestAsync(jobId, ct).ConfigureAwait(false);
+        if (request is null)
+            return NotFound();
+
+        SkillSelection selection;
+        try
+        {
+            selection = SkillSelection.Create(job.JobKeywords, body.Selected, request.Invention?.Skills ?? false);
+        }
+        catch (ArgumentException)
+        {
+            throw new BadRequestException("selected: можно выбрать только навыки, извлечённые из вакансии");
+        }
+
+        var step = job.PausedAtStep ?? ExtractKeywordsStep.StepName;
+        var message = $"Выбрано навыков: {selection.Selected.Count} из {selection.Selected.Count + selection.Unselected.Count}";
+        // The status guard makes the transition atomic: a second confirmation gets a conflict.
+        try
+        {
+            await store.UpdateAsync(
+                jobId,
+                s => s.Status == JobStatus.AwaitingSkills
+                    ? s.Apply(new StepProgress(step, StepState.Succeeded, message), timeProvider.GetUtcNow()) with
+                    {
+                        Status = JobStatus.Queued,
+                        PausedAt = null,
+                        SkillSelection = selection,
+                    }
+                    : throw new ReviewConflictException(),
+                CancellationToken.None).ConfigureAwait(false);
+        }
+        catch (ReviewConflictException)
+        {
+            return Conflict(NotAwaitingSkillsDetail);
+        }
+
+        if (!queue.TryEnqueue(jobId))
+        {
+            // Back to the choice: the user can confirm again later.
+            await store.UpdateAsync(
+                jobId,
+                s => s with
+                {
+                    Status = JobStatus.AwaitingSkills,
+                    PausedAt = timeProvider.GetUtcNow(),
+                    SkillSelection = null,
+                    Steps = [.. s.Steps.Select(x => x.Name == step
+                        ? x with { Status = JobStepStatus.Running, FinishedAt = null, Message = ExtractKeywordsStep.AwaitingMessage }
                         : x)],
                     CurrentStep = step,
                 },
@@ -330,7 +413,7 @@ public static class JobsEndpoints
         // the processor, which then marks it cancelled.
         job = await store.UpdateAsync(
             jobId,
-            s => s.Status is JobStatus.Queued or JobStatus.AwaitingReview ? s.Cancel(timeProvider.GetUtcNow()) : s,
+            s => s.Status is JobStatus.Queued or JobStatus.AwaitingReview or JobStatus.AwaitingSkills ? s.Cancel(timeProvider.GetUtcNow()) : s,
             CancellationToken.None).ConfigureAwait(false);
 
         if (job.Status == JobStatus.Running)
@@ -358,7 +441,7 @@ public static class JobsEndpoints
             now) with
         {
             Status = JobStatus.Queued,
-            ReviewRequestedAt = null,
+            PausedAt = null,
             RefinementPrompt = null,
         };
     }
@@ -370,7 +453,7 @@ public static class JobsEndpoints
         return reviewing.Apply(new StepProgress(step, StepState.Running, RefiningMessage), now) with
         {
             Status = JobStatus.Queued,
-            ReviewRequestedAt = null,
+            PausedAt = null,
             RefinementPrompt = instructions,
         };
     }

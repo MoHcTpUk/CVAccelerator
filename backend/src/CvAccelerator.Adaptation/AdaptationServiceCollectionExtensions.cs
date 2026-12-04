@@ -13,7 +13,7 @@ public static class AdaptationServiceCollectionExtensions
     /// <summary>
     /// Registers <see cref="LlmProviderCatalog"/>, <see cref="ILlmClient"/> → <see cref="LlmRouter"/>,
     /// <see cref="PromptLibrary"/>, <see cref="PromptBuilder"/>, <see cref="JobKeywordExtractor"/>, <see cref="CvCompressor"/>, <see cref="CvRefinementService"/>
-    /// and the "adapt", "copy-base-cv", "compress" and "review" steps. Each <see cref="ILlmProvider"/> is registered by its implementation,
+    /// and the "extract-keywords", "adapt", "copy-base-cv", "compress" and "review" steps. Each <see cref="ILlmProvider"/> is registered by its implementation,
     /// <see cref="Core.UserTexts.IUserTextStore"/> by the infrastructure.
     /// </summary>
     public static IServiceCollection AddCvAdaptation(this IServiceCollection services, IConfiguration configuration)
@@ -27,6 +27,7 @@ public static class AdaptationServiceCollectionExtensions
         services.TryAddSingleton<JobKeywordExtractor>();
         services.TryAddSingleton<CvCompressor>();
         services.TryAddSingleton<ICvRefiner, CvRefinementService>();
+        services.AddSingleton<IPipelineStep, ExtractKeywordsStep>();
         services.AddSingleton<IPipelineStep, CvAdaptationStep>();
         services.AddSingleton<IPipelineStep, CopyBaseCvStep>();
         services.AddSingleton<IPipelineStep, CompressStep>();

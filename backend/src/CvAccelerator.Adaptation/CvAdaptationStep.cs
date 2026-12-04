@@ -10,11 +10,12 @@ namespace CvAccelerator.Adaptation;
 
 /// <summary>
 /// Adapts the base CV to the vacancy with an LLM agent. The answer is parsed once, without retries.
-/// Without a vacancy text the base CV goes to the next steps unchanged and the LLM is not called.
+/// Without a vacancy text the base CV goes to the next steps unchanged and the LLM is not called. The vacancy terms and
+/// the user's skill choice come from the "extract-keywords" step when it ran; with a choice, the CV is checked against it
+/// (<see cref="SkillSelectionGuard"/>).
 /// </summary>
 public sealed partial class CvAdaptationStep(
     PromptBuilder promptBuilder,
-    JobKeywordExtractor keywordExtractor,
     LlmProviderCatalog providerCatalog,
     ILlmClient llmClient,
     ILogger<CvAdaptationStep> logger) : IPipelineStep
@@ -38,7 +39,7 @@ public sealed partial class CvAdaptationStep(
 
     public IReadOnlyCollection<ArtifactKey> Reads { get; } = [];
 
-    public IReadOnlyCollection<ArtifactKey> Writes { get; } = [ArtifactKeys.JobKeywords, ArtifactKeys.AdaptedCv];
+    public IReadOnlyCollection<ArtifactKey> Writes { get; } = [ArtifactKeys.AdaptedCv, ArtifactKeys.SkillViolations];
 
     public async Task ExecuteAsync(PipelineContext context, CancellationToken cancellationToken)
     {
@@ -53,8 +54,9 @@ public sealed partial class CvAdaptationStep(
             return;
         }
 
-        var keywords = await TryExtractKeywordsAsync(context, cancellationToken).ConfigureAwait(false);
-        var prompt = await promptBuilder.BuildAsync(request, keywords, cancellationToken).ConfigureAwait(false);
+        context.Artifacts.TryGet(ArtifactKeys.JobKeywords, out var keywords);
+        context.Artifacts.TryGet(ArtifactKeys.SkillSelection, out var selection);
+        var prompt = await promptBuilder.BuildAsync(request, keywords, selection, cancellationToken).ConfigureAwait(false);
         LogPromptBuilt(prompt.Version, request.ProviderId, request.AgentId ?? "-", request.ModelId);
 
         var directory = Directory.CreateDirectory(Path.Combine(context.WorkDir.FullName, DirectoryName));
@@ -86,9 +88,11 @@ public sealed partial class CvAdaptationStep(
 
         var cv = Parse(answer);
         LogAdapted(answer.Length, cv.Work?.Count ?? 0, cv.Meta?.AtsKeywords?.Count ?? 0);
+        var report = selection is null ? null : CheckSkills(context, ref cv, selection);
         context.Artifacts.Set(ArtifactKeys.AdaptedCv, cv);
 
-        if (response.Summary is { } summary)
+        var summary = JoinReports(response.Summary, report);
+        if (summary is not null)
             context.Progress.Report(new StepProgress(StepName, StepState.Running, Summary: summary));
     }
 
@@ -130,21 +134,27 @@ public sealed partial class CvAdaptationStep(
         return body.Trim();
     }
 
-    /// <summary>The keyword list only improves the prompt: any error but cancellation leaves the adaptation without it.</summary>
-    private async Task<JobKeywords?> TryExtractKeywordsAsync(PipelineContext context, CancellationToken ct)
+    /// <summary>
+    /// Applies <see cref="SkillSelectionGuard"/> to <paramref name="cv"/> and stores its violations; returns the line
+    /// for the step's report.
+    /// </summary>
+    internal static string? CheckSkills(PipelineContext context, ref CvDocument cv, SkillSelection selection)
     {
-        try
-        {
-            var keywords = await keywordExtractor.ExtractAsync(context, StepName, ct).ConfigureAwait(false);
-            context.Artifacts.Set(ArtifactKeys.JobKeywords, keywords);
-            return keywords;
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
-        {
-            LogKeywordsNotExtracted(ex);
-            return null;
-        }
+        var result = SkillSelectionGuard.Apply(cv, selection);
+        cv = result.Cv;
+        context.Artifacts.Set(ArtifactKeys.SkillViolations, result.Violations);
+        return result.Report;
     }
+
+    /// <summary>The agent's summary followed by the check's report; <c>null</c> when both are missing.</summary>
+    internal static string? JoinReports(string? summary, string? report) =>
+        (summary, report) switch
+        {
+            (null, null) => null,
+            (_, null) => summary,
+            (null, _) => report,
+            _ => $"{summary.TrimEnd()}\n\n{report}",
+        };
 
     private static Task WriteAsync(DirectoryInfo directory, string fileName, string content, CancellationToken ct) =>
         File.WriteAllTextAsync(Path.Combine(directory.FullName, fileName), content, Utf8NoBom, ct);
@@ -157,9 +167,6 @@ public sealed partial class CvAdaptationStep(
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Prompt {PromptVersion} built for provider {ProviderId}, agent {AgentId}, model {ModelId}")]
     private partial void LogPromptBuilt(string promptVersion, string providerId, string agentId, string modelId);
-
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Vacancy keywords not extracted; adapting the CV without the list")]
-    private partial void LogKeywordsNotExtracted(Exception exception);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "No vacancy text: the base CV is used without adaptation")]
     private partial void LogNoVacancy();

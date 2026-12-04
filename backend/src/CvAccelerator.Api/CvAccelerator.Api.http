@@ -5,7 +5,7 @@
 #   Orca__ExecutablePath=/opt/orca/bin/orca
 #   Jobs__MaxConcurrency=2
 #   Workspace__KeepWorkDirs=true
-#   Pipeline__Steps__0=copy-base-cv     # LLM-free adaptation (base CV as is); add
+#   Pipeline__Steps__1=copy-base-cv     # LLM-free adaptation (base CV as is); add
 #   Adaptation__Compress__MaxChars=1000000   # so the compress step never calls the LLM either
 #   Latex__Tectonic__ExecutablePath=/usr/local/bin/tectonic
 #   OPENROUTER_API_KEY=sk-or-...        # provider "openrouter" (or OpenRouter__ApiKey)
@@ -116,6 +116,30 @@ Content-Type: application/json
 {
   "cv": < ../../../samples/base-cv.json,
   "instructions": "Make the summary shorter and add Terraform to the skills"
+}
+
+### Create a job that pauses after the vacancy skills are extracted (status AwaitingSkills, jobKeywords set)
+# @name skillsJob
+POST {{baseUrl}}/api/jobs
+Content-Type: application/json
+
+{
+  "vacancyText": "Northwind Health is hiring a Senior .NET Engineer (Platform Team). Kafka, Terraform, GitHub Actions, Kubernetes, PostgreSQL.",
+  "baseCv": < ../../../samples/base-cv.json,
+  "providerId": "orca",
+  "agentId": "claude-code",
+  "modelId": "claude-sonnet-5-5",
+  "review": true,
+  "selectSkills": true
+}
+
+### Confirm the skill choice: selected terms must be in the CV, the others are unselected (202; 409 unless
+### AwaitingSkills; 400 for a term that was not extracted)
+POST {{baseUrl}}/api/jobs/{{skillsJob.response.body.jobId}}/skills
+Content-Type: application/json
+
+{
+  "selected": ["Terraform", "Kafka", "PostgreSQL"]
 }
 
 ### Create a job with the optional company and vacancy link (they go to the application history)

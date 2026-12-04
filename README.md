@@ -77,7 +77,7 @@ export OPENROUTER_API_KEY=sk-or-v1-...
 
 ```bash
 scripts/dev.sh                                  # откройте http://localhost:5173
-Pipeline__Steps__0=copy-base-cv scripts/dev.sh  # без LLM
+Pipeline__Steps__1=copy-base-cv scripts/dev.sh  # без LLM
 ```
 
 **Development без Vite** — сборка frontend в `wwwroot` и `dotnet run` (окружение Development); UI и API отдаёт
@@ -85,7 +85,7 @@ Pipeline__Steps__0=copy-base-cv scripts/dev.sh  # без LLM
 
 ```bash
 scripts/serve-dev.sh                                  # откройте http://localhost:5080
-Pipeline__Steps__0=copy-base-cv scripts/serve-dev.sh  # без LLM
+Pipeline__Steps__1=copy-base-cv scripts/serve-dev.sh  # без LLM
 ```
 
 **Production** — сборка frontend в `wwwroot` и `dotnet publish` в `out/app`:
@@ -147,7 +147,7 @@ cd out/app && ASPNETCORE_URLS=http://localhost:5080 dotnet CvAccelerator.Api.dll
 
 | Секция | Ключ | По умолчанию | Назначение |
 |--------|------|--------------|------------|
-| `Pipeline` | `Steps` | `["adapt", "review", "render-latex", "export-pdf"]` | шаги по порядку; `copy-base-cv` вместо `adapt` — офлайн; без `review` пауза на проверку невозможна |
+| `Pipeline` | `Steps` | `["extract-keywords", "adapt", "compress", "review", "render-latex", "export-pdf"]` | шаги по порядку; `copy-base-cv` вместо `adapt` (`Pipeline__Steps__1`) — офлайн, тогда и `extract-keywords` не вызывает LLM; без `review` пауза на проверку невозможна, без `extract-keywords` — выбор навыков |
 | | `RequiredArtifacts` | `["pdf"]` | что цепочка обязана произвести (проверяется при старте) |
 | `Jobs` | `MaxConcurrency` | `3` | одновременно выполняемые задачи — вакансии во вкладках UI работают параллельно, сверх лимита ждут в `Queued`; задача на проверке места не занимает. Каждая задача Orca — отдельный процесс Claude Code и вкладка Orca (в спайке проверено 2 параллельно), плюс лимиты подписки |
 | | `QueueCapacity` | `100` | очередь; сверх — `503` |
@@ -214,9 +214,9 @@ Claude Code на Windows спрашивает, доверяете ли вы па
 ### Офлайн-режим (без LLM)
 
 ```bash
-Pipeline__Steps__0=copy-base-cv scripts/dev.sh
+Pipeline__Steps__1=copy-base-cv scripts/dev.sh
 # или в production:
-cd out/app && Pipeline__Steps__0=copy-base-cv ASPNETCORE_URLS=http://localhost:5080 dotnet CvAccelerator.Api.dll
+cd out/app && Pipeline__Steps__1=copy-base-cv ASPNETCORE_URLS=http://localhost:5080 dotnet CvAccelerator.Api.dll
 ```
 
 Базовое CV без изменений проходит `render-latex` и `export-pdf`; провайдеры не вызываются (health checks `orca` и
@@ -319,7 +319,7 @@ docker run -d -p 5080:8080 -e OPENROUTER_API_KEY=sk-or-v1-... -v cv-accelerator-
   (`Jobs:Ttl`) и не переживают перезапуск.
 
 Остальная конфигурация — переменными окружения, как обычно (`-e Jobs__MaxConcurrency=2`, `-e OpenRouter__DefaultModel=…`,
-офлайн-режим `-e Pipeline__Steps__0=copy-base-cv`). `/health` в контейнере проверяет `openrouter` и `tectonic`.
+офлайн-режим `-e Pipeline__Steps__1=copy-base-cv`). `/health` в контейнере проверяет `openrouter` и `tectonic`.
 
 ## Структура репозитория
 

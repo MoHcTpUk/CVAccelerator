@@ -27,6 +27,8 @@ import { ExtraPromptInput } from './ExtraPromptInput'
 import { InventionSelect } from './InventionSelect'
 import { LlmSelector } from './LlmSelector'
 import { PdfPreview } from './PdfPreview'
+import { SkillSelectionPanel } from './SkillSelectionPanel'
+import { SkillViolationsNotice } from './SkillViolationsNotice'
 import { PipelineTabs, type PipelineTab } from './PipelineTabs'
 import { ResetButton } from './ResetButton'
 import { AtsScorePanel } from './AtsScorePanel'
@@ -57,6 +59,9 @@ export interface SharedInput {
   /** «Уместить на 1 страницу»: the page limit for the agent and the PDF. */
   onePage: boolean
   onOnePageChange: (onePage: boolean) => void
+  /** «Выбрать навыки вакансии»: pause after the skills are extracted so the user chooses which to claim. */
+  selectSkills: boolean
+  onSelectSkillsChange: (selectSkills: boolean) => void
   invention: InventionPolicy
   onInventionChange: (changes: Partial<InventionPolicy>) => void
 }
@@ -74,7 +79,7 @@ interface Props {
 export function VacancyWorkspace({ tab, hidden, onChange, shared, onOpenApplication }: Props) {
   const { jobId, vacancyText, companyName, vacancyUrl, comment } = tab
   const extraPrompt = tab.extraPrompt ?? ''
-  const { baseCv, savedBaseCv, achievements, llm, review, onePage, invention } = shared
+  const { baseCv, savedBaseCv, achievements, llm, review, onePage, selectSkills, invention } = shared
   const cv = validateCv(baseCv.value)
   const scope = useId()
 
@@ -96,6 +101,7 @@ export function VacancyWorkspace({ tab, hidden, onChange, shared, onOpenApplicat
       modelId: llm.modelId,
       review,
       onePage,
+      selectSkills,
       invention,
       // Empty fields are left out: they are optional.
       ...(companyName.trim() && { companyName: companyName.trim() }),
@@ -222,6 +228,7 @@ export function VacancyWorkspace({ tab, hidden, onChange, shared, onOpenApplicat
       (focus.job !== followed?.job ||
         selectedTab === followed.step ||
         current?.status === 'Failed' ||
+        current?.status === 'AwaitingSkills' ||
         current?.status === 'AwaitingReview')
     if (follow) setSelectedTab(focus.step)
   }
@@ -333,6 +340,9 @@ export function VacancyWorkspace({ tab, hidden, onChange, shared, onOpenApplicat
               {current.companyName && <> · компания: {current.companyName}</>}
             </p>
           )}
+          {step.name === 'extract-keywords' && current.status === 'AwaitingSkills' && (
+            <SkillSelectionPanel key={current.id} job={current} />
+          )}
           {step.status === 'Pending' && current.status !== 'Failed' && current.status !== 'Cancelled' && (
             <div className="placeholder">Шаг начнётся после завершения предыдущих.</div>
           )}
@@ -349,6 +359,9 @@ export function VacancyWorkspace({ tab, hidden, onChange, shared, onOpenApplicat
             <p className="hint">CV отмечено как отправленное: изменить и пересобрать PDF уже нельзя.</p>
           )}
           {errorTab === step.name && <ErrorPanel jobError={jobError} onePage={stepOnePage} lengthLimit={lengthLimit} />}
+          {step.name === 'export-pdf' && current.status === 'Succeeded' && (
+            <SkillViolationsNotice violations={current.skillViolations ?? []} />
+          )}
           {step.name === 'export-pdf' && current.status === 'Succeeded' && (
             <section className="preview-panel" aria-label="Результат PDF">
               <div className="panel-header">
@@ -421,6 +434,13 @@ export function VacancyWorkspace({ tab, hidden, onChange, shared, onOpenApplicat
         <label className="checkbox footer-checkbox">
           <input type="checkbox" checked={review} onChange={e => shared.onReviewChange(e.target.checked)} />
           Проверить изменения
+        </label>
+        <label
+          className="checkbox footer-checkbox"
+          title="После извлечения навыков из вакансии задача остановится: отметьте, какие навыки заявлять в CV. Отмеченные обязательно попадут в CV."
+        >
+          <input type="checkbox" checked={selectSkills} onChange={e => shared.onSelectSkillsChange(e.target.checked)} />
+          Выбрать навыки вакансии
         </label>
         <label
           className="checkbox footer-checkbox"

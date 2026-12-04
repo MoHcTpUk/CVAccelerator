@@ -102,7 +102,7 @@ public sealed class PipelineContext
   "Pipeline": { "Steps": [ "adapt", "review", "render-latex", "export-pdf" ], "RequiredArtifacts": [ "pdf" ] }
   ```
 - Шаг `copy-base-cv` (без LLM) кладёт базовое CV как `adapted-cv` — офлайн-режим:
-  `Pipeline__Steps__0=copy-base-cv` (элементы массива переопределяются по индексу).
+  `Pipeline__Steps__1=copy-base-cv` (элементы массива переопределяются по индексу).
 - `PipelineRunner` выполняет шаги последовательно, публикует прогресс (`Started` → `Running` с сообщениями →
   `Succeeded`/`Failed` с `Elapsed`), логирует длительность в скоупе `JobId`. Повторов и обходных путей нет: исключение
   шага → пайплайн останавливается → `PipelineResult.Failure(PipelineError(step, message, details))`. Отмена (остановка

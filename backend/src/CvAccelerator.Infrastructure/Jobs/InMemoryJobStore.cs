@@ -7,7 +7,7 @@ namespace CvAccelerator.Infrastructure.Jobs;
 
 /// <summary>
 /// In-process job store. Finished jobs expire <see cref="JobsOptions.Ttl"/> after <c>FinishedAt</c>, jobs awaiting
-/// review — after <c>ReviewRequestedAt</c>; expired jobs are invisible immediately and removed by <see cref="EvictExpired"/>.
+/// review or a skill choice — after <c>PausedAt</c>; expired jobs are invisible immediately and removed by <see cref="EvictExpired"/>.
 /// </summary>
 public sealed class InMemoryJobStore(IOptions<JobsOptions> options, TimeProvider timeProvider) : IJobStore
 {
@@ -153,7 +153,7 @@ public sealed class InMemoryJobStore(IOptions<JobsOptions> options, TimeProvider
         var since = snapshot.Status switch
         {
             JobStatus.Succeeded or JobStatus.Failed or JobStatus.Cancelled => snapshot.FinishedAt,
-            JobStatus.AwaitingReview => snapshot.ReviewRequestedAt,
+            JobStatus.AwaitingReview or JobStatus.AwaitingSkills => snapshot.PausedAt,
             _ => null,
         };
         return since is { } start && now - start > options.Value.Ttl;

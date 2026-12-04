@@ -1,4 +1,4 @@
-export type JobStatus = 'Queued' | 'Running' | 'AwaitingReview' | 'Succeeded' | 'Failed' | 'Cancelled';
+export type JobStatus = 'Queued' | 'Running' | 'AwaitingSkills' | 'AwaitingReview' | 'Succeeded' | 'Failed' | 'Cancelled';
 export type StepStatus = 'Pending' | 'Running' | 'Succeeded' | 'Failed';
 export interface AgentDto { id: string; displayName: string; models: string[] }
 /** An LLM provider; `agents` is null for one without agents: its models come from `GET /api/providers/{id}/models`. */
@@ -22,8 +22,19 @@ export interface CreateJobRequest {
   invention?: InventionPolicy;
   /** The CV must fit one A4 page; left out — yes. `false` — no page limit, the PDF may have several pages. */
   onePage?: boolean;
+  /** Pause after the vacancy skills are extracted until the user chooses which to claim; left out — no pause. */
+  selectSkills?: boolean;
 }
 export interface CreateJobResponse { jobId: string }
+/** The vacancy terms extracted for the job; in `AwaitingSkills` — what the user chooses from. */
+export interface JobKeywordsDto { role: string | null; requiredSkills: string[]; preferredSkills: string[]; keywords: string[] }
+/**
+ * The user's choice of vacancy skills. `unselectedAllowed` — the agent may still use unselected ones if space allows
+ * (skill invention was on); otherwise they must not be in the CV.
+ */
+export interface SkillSelectionDto { selected: string[]; unselected: string[]; unselectedAllowed: boolean }
+/** An unselected skill left in the CV: `path` is the JSON path of the field, e.g. `work[0].highlights[1]`. */
+export interface SkillViolationDto { term: string; path: string }
 export interface JobStepDto {
   name: string; status: StepStatus; startedAt: string | null; finishedAt: string | null; message: string | null;
   /** Set once the step succeeded and saved its result (CV JSON, LaTeX source or PDF). */
@@ -46,6 +57,8 @@ export interface JobDto {
   companyName: string | null; vacancyUrl: string | null;
   /** The job keeps the CV to one A4 page (`CreateJobRequest.onePage`). */
   onePage: boolean;
+  /** What the agent may invent (`CreateJobRequest.invention`); all false when nothing. */
+  invention: InventionPolicy;
   createdAt: string; startedAt: string | null; finishedAt: string | null;
   currentStep: string | null; steps: JobStepDto[]; error: JobErrorDto | null;
   pdfUrl: string | null; fileName: string | null; reviewUrl: string | null;
@@ -59,6 +72,12 @@ export interface JobDto {
   cvLength: number | null;
   /** The one-page limit of visible characters; null without the page limit (`onePage: false`) and for older jobs. */
   cvLengthLimit: number | null;
+  /** The extracted vacancy terms; null when they were not extracted. */
+  jobKeywords: JobKeywordsDto | null;
+  /** The user's choice of vacancy skills; null for a job without one. */
+  skillSelection: SkillSelectionDto | null;
+  /** Unselected skills left in the CV; null without a choice, empty when there are none. */
+  skillViolations: SkillViolationDto[] | null;
 }
 /** `POST /api/cv/length`: visible characters of a CV, as the one-page limit counts them. */
 export interface CvLengthResponse { length: number }

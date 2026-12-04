@@ -20,7 +20,7 @@ public sealed class CvRefinementServiceTests
         var keywords = new JobKeywords { RequiredSkills = ["Kubernetes"] };
 
         var result = await Service(llm).RefineAsync(
-            Request(onePage: true), CvCompressorTests.CvOfLength(90), "add a point", keywords,
+            Request(onePage: true), CvCompressorTests.CvOfLength(90), "add a point", keywords, null,
             Directory.CreateTempSubdirectory("refine-tests"), "job", null, CancellationToken.None);
 
         Assert.Equal(2, llm.Requests.Count);
@@ -38,11 +38,33 @@ public sealed class CvRefinementServiceTests
         var llm = new ScriptedLlm(new LlmResponse(CvJson.Serialize(CvCompressorTests.CvOfLength(95)), "1. **Опыт** — сокращён"));
 
         var result = await Service(llm).RefineAsync(
-            Request(onePage: true), CvCompressorTests.CvOfLength(90), "shorter", null,
+            Request(onePage: true), CvCompressorTests.CvOfLength(90), "shorter", null, null,
             Directory.CreateTempSubdirectory("refine-tests"), "job", null, CancellationToken.None);
 
         Assert.Single(llm.Requests);
         Assert.Equal("1. **Опыт** — сокращён", result.Summary);
+    }
+
+    [Fact]
+    public async Task Unselected_skill_in_a_refined_highlight_is_reported_as_a_violation()
+    {
+        var refined = new CvDocument
+        {
+            Basics = new CvBasics { Name = "Jane" },
+            Work = [new CvWork { Name = "Acme", Position = "Dev", Highlights = ["Built APIs", "Ran Kubernetes clusters"] }],
+            Skills = [new CvSkill { Name = "Cloud", Keywords = ["Kubernetes", "AWS"] }],
+        };
+        var llm = new ScriptedLlm(new LlmResponse(CvJson.Serialize(refined), "1. **Опыт** — добавлен пункт"));
+        var selection = new SkillSelection(["Terraform"], ["Kubernetes"], UnselectedAllowed: false);
+
+        var result = await Service(llm).RefineAsync(
+            Request(onePage: false), refined, "add a point", null, selection,
+            Directory.CreateTempSubdirectory("refine-tests"), "job", null, CancellationToken.None);
+
+        Assert.Equal(["AWS", "Terraform"], result.Cv.Skills![0].Keywords);
+        Assert.Equal([new SkillViolation("Kubernetes", "work[0].highlights[1]")], result.SkillViolations);
+        Assert.Contains("Kubernetes (work[0].highlights[1])", result.Summary, StringComparison.Ordinal);
+        Assert.Contains("\"forbidden\"", llm.Requests[0].Prompt);
     }
 
     [Fact]
@@ -51,7 +73,7 @@ public sealed class CvRefinementServiceTests
         var llm = new ScriptedLlm(new LlmResponse(CvJson.Serialize(CvCompressorTests.CvOfLength(500))));
 
         var result = await Service(llm).RefineAsync(
-            Request(onePage: false), CvCompressorTests.CvOfLength(90), "longer", null,
+            Request(onePage: false), CvCompressorTests.CvOfLength(90), "longer", null, null,
             Directory.CreateTempSubdirectory("refine-tests"), "job", null, CancellationToken.None);
 
         Assert.Single(llm.Requests);

@@ -15,7 +15,10 @@ namespace CvAccelerator.Infrastructure.Jobs;
 /// No retries: a failed job stays <see cref="JobStatus.Failed"/>. Never lets an exception stop the host.
 /// A job paused for review is enqueued again after approval and resumes after the paused step. If the approval came
 /// with «Описание правок», the approved CV is refined by an agent first and the job pauses for review again. Either
-/// way the CV changed, so it is scored again on the vacancy keywords saved at the pause.
+/// way the CV changed, so it is scored again on the vacancy keywords saved at the pause (only the selected ones, when the
+/// user chose the vacancy skills) and its skill violations are counted again.
+/// A job paused for the skill choice ("extract-keywords") resumes with the saved keywords and the user's choice and
+/// needs no approved CV.
 /// A job cancelled by the user (<see cref="RunningJobs"/>) ends <see cref="JobStatus.Cancelled"/>; one cancelled while
 /// queued is skipped.
 /// </summary>
@@ -85,8 +88,11 @@ public sealed partial class JobProcessor(
             }
 
             var resumeAfter = snapshot.PausedAtStep;
-            var approvedCv = resumeAfter is null ? null : await store.GetApprovedCvAsync(id, jobCt).ConfigureAwait(false);
-            if (resumeAfter is not null && approvedCv is null)
+            var afterSkills = resumeAfter == CheckpointSteps.ExtractKeywords;
+            var approvedCv = resumeAfter is null || afterSkills
+                ? null
+                : await store.GetApprovedCvAsync(id, jobCt).ConfigureAwait(false);
+            if (resumeAfter is not null && !afterSkills && approvedCv is null)
                 throw new InvalidOperationException($"Job resumes after '{resumeAfter}' but has no approved CV.");
 
             if (resumeAfter is null)
@@ -98,7 +104,7 @@ public sealed partial class JobProcessor(
 
             if (snapshot.RefinementPrompt is { } instructions)
             {
-                await RefineAsync(id, request, approvedCv!, instructions, snapshot.JobKeywords, resumeAfter!, workspace.Directory, jobCt)
+                await RefineAsync(id, request, approvedCv!, instructions, snapshot, resumeAfter!, workspace.Directory, jobCt)
                     .ConfigureAwait(false);
                 return;
             }
@@ -112,16 +118,33 @@ public sealed partial class JobProcessor(
                 ResumeAfterStep = resumeAfter,
                 StepSucceeded = (step, artifacts, _) => SaveStepArtifactAsync(id, step.Name, step.Writes, artifacts),
             };
-            if (approvedCv is not null)
+            if (afterSkills)
+            {
+                // The checkpoint is skipped on resume: its results are the saved terms and the user's choice.
+                if (snapshot.JobKeywords is { } keywords)
+                    context.Artifacts.Set(ArtifactKeys.JobKeywords, keywords);
+                if (snapshot.SkillSelection is { } selection)
+                    context.Artifacts.Set(ArtifactKeys.SkillSelection, selection);
+            }
+            else if (approvedCv is not null)
             {
                 context.Artifacts.Set(ArtifactKeys.AdaptedCv, approvedCv);
                 // The checkpoint is skipped on resume: its result is the approved CV.
                 await SaveStepArtifactAsync(id, resumeAfter!, [ArtifactKeys.AdaptedCv], context.Artifacts).ConfigureAwait(false);
-                // The user may have edited the CV: the score on review no longer describes it.
-                var atsScore = cvScorer.TryScore(request.BaseCv, approvedCv, snapshot.JobKeywords);
+                // The user may have edited the CV: the score and the violations on review no longer describe it. The CV
+                // itself is left as the user approved it: a term may have been kept on purpose.
+                var atsScore = cvScorer.TryScore(request.BaseCv, approvedCv, ScoringKeywords(snapshot));
                 if (atsScore is not null)
                     context.Artifacts.Set(ArtifactKeys.AtsScore, atsScore);
-                await store.UpdateAsync(id, s => WithCvLength(s, approvedCv, request) with { AtsScore = atsScore }, jobCt).ConfigureAwait(false);
+                var violations = snapshot.SkillSelection is { } selection
+                    ? SkillSelectionGuard.FindViolations(approvedCv, selection)
+                    : null;
+                if (violations is not null)
+                    context.Artifacts.Set(ArtifactKeys.SkillViolations, violations);
+                await store.UpdateAsync(
+                    id,
+                    s => WithCvLength(s, approvedCv, request) with { AtsScore = atsScore, SkillViolations = violations },
+                    jobCt).ConfigureAwait(false);
             }
 
             var result = await pipelineRunner.RunAsync(context, jobCt).ConfigureAwait(false);
@@ -154,6 +177,7 @@ public sealed partial class JobProcessor(
         var pdf = context.Artifacts.Get(ArtifactKeys.Pdf);
         context.Artifacts.TryGet(ArtifactKeys.AdaptedCv, out var cv);
         context.Artifacts.TryGet(ArtifactKeys.AtsScore, out var atsScore);
+        var violations = context.Artifacts.TryGet(ArtifactKeys.SkillViolations, out var found) ? found : null;
         var fileName = fileNameBuilder.Build(cv);
 
         await store.SavePdfAsync(id, pdf, ct).ConfigureAwait(false);
@@ -168,6 +192,7 @@ public sealed partial class JobProcessor(
                 CurrentStep = null,
                 PdfFileName = fileName,
                 AtsScore = atsScore,
+                SkillViolations = violations ?? s.SkillViolations,
             },
             ct).ConfigureAwait(false);
 
@@ -176,10 +201,17 @@ public sealed partial class JobProcessor(
 
     private async Task PauseAsync(JobId id, string step, PipelineContext context, CancellationToken ct)
     {
+        if (step == CheckpointSteps.ExtractKeywords)
+        {
+            await PauseForSkillsAsync(id, step, context, ct).ConfigureAwait(false);
+            return;
+        }
+
         var proposed = context.Artifacts.Get(ArtifactKeys.AdaptedCv);
         await store.SaveProposedCvAsync(id, proposed, ct).ConfigureAwait(false);
         context.Artifacts.TryGet(ArtifactKeys.JobKeywords, out var keywords);
         context.Artifacts.TryGet(ArtifactKeys.AtsScore, out var atsScore);
+        var violations = context.Artifacts.TryGet(ArtifactKeys.SkillViolations, out var found) ? found : null;
         await store.UpdateAsync(
             id,
             s => WithCvLength(s, proposed, context.Request) with
@@ -189,12 +221,36 @@ public sealed partial class JobProcessor(
                 PausedAtStep = step,
                 JobKeywords = keywords,
                 AtsScore = atsScore,
-                ReviewRequestedAt = timeProvider.GetUtcNow(),
+                SkillViolations = violations ?? s.SkillViolations,
+                PausedAt = timeProvider.GetUtcNow(),
             },
             ct).ConfigureAwait(false);
 
         LogJobAwaitingReview(step);
     }
+
+    /// <summary>Saves the extracted terms for the user to choose from; there is no CV yet.</summary>
+    private async Task PauseForSkillsAsync(JobId id, string step, PipelineContext context, CancellationToken ct)
+    {
+        var keywords = context.Artifacts.Get(ArtifactKeys.JobKeywords);
+        await store.UpdateAsync(
+            id,
+            s => s with
+            {
+                Status = JobStatus.AwaitingSkills,
+                CurrentStep = step,
+                PausedAtStep = step,
+                JobKeywords = keywords,
+                PausedAt = timeProvider.GetUtcNow(),
+            },
+            ct).ConfigureAwait(false);
+
+        LogJobAwaitingSkills(step);
+    }
+
+    /// <summary>The terms the CV is scored on: only the selected ones when the user chose the vacancy skills.</summary>
+    private static JobKeywords? ScoringKeywords(JobSnapshot snapshot) =>
+        snapshot.SkillSelection is { } selection ? snapshot.JobKeywords?.Restrict(selection) : snapshot.JobKeywords;
 
     /// <summary>
     /// Refines the CV the user left on review and pauses at the review again. An agent error goes back to the review
@@ -205,7 +261,7 @@ public sealed partial class JobProcessor(
         AdaptationRequest request,
         CvDocument cv,
         string instructions,
-        JobKeywords? keywords,
+        JobSnapshot snapshot,
         string step,
         DirectoryInfo workDir,
         CancellationToken ct)
@@ -214,11 +270,18 @@ public sealed partial class JobProcessor(
         try
         {
             var refinement = await cvRefiner
-                .RefineAsync(request, cv, instructions, keywords, workDir, id.ToString(), status, ct)
+                .RefineAsync(request, cv, instructions, snapshot.JobKeywords, snapshot.SkillSelection, workDir, id.ToString(), status, ct)
                 .ConfigureAwait(false);
             await store.SaveProposedCvAsync(id, refinement.Cv, ct).ConfigureAwait(false);
-            var atsScore = cvScorer.TryScore(request.BaseCv, refinement.Cv, keywords);
-            await store.UpdateAsync(id, s => WithCvLength(s, refinement.Cv, request) with { AtsScore = atsScore }, ct).ConfigureAwait(false);
+            var atsScore = cvScorer.TryScore(request.BaseCv, refinement.Cv, ScoringKeywords(snapshot));
+            await store.UpdateAsync(
+                id,
+                s => WithCvLength(s, refinement.Cv, request) with
+                {
+                    AtsScore = atsScore,
+                    SkillViolations = refinement.SkillViolations ?? s.SkillViolations,
+                },
+                ct).ConfigureAwait(false);
             await SetAwaitingReviewAsync(
                 id,
                 step,
@@ -254,7 +317,7 @@ public sealed partial class JobProcessor(
             {
                 Status = JobStatus.AwaitingReview,
                 CurrentStep = step,
-                ReviewRequestedAt = now,
+                PausedAt = now,
                 RefinementPrompt = null,
             },
             ct).ConfigureAwait(false);
@@ -363,6 +426,9 @@ public sealed partial class JobProcessor(
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Job paused at step {Step}, awaiting review")]
     private partial void LogJobAwaitingReview(string step);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Job paused at step {Step}, awaiting the skill choice")]
+    private partial void LogJobAwaitingSkills(string step);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Job CV refined by an agent, awaiting review at step {Step}")]
     private partial void LogJobRefined(string step);
