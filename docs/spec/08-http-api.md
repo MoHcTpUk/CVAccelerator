@@ -83,10 +83,11 @@ JobDto {
   cvLengthLimit: number | null,      // лимит Adaptation:Compress:MaxChars; null при onePage=false и у старых задач
   jobKeywords: { role, requiredSkills[], preferredSkills[], keywords[] } | null,
                                      // извлечённые навыки вакансии; в AwaitingSkills — то, из чего выбирают
-  skillSelection: { selected[], unselected[], unselectedAllowed } | null,
+  skillSelection: { selected[], unselected[], unselectedAllowed, excluded[] } | null,
                                      // выбор пользователя; null — задача без выбора
   skillViolations: [ { term, path } ] | null }
-                                     // неотмеченные навыки в тексте CV (path — JSON-путь поля, напр.
+                                     // запрещённые (исключённые; неотмеченные при
+                                     // unselectedAllowed=false) навыки в тексте CV (path — JSON-путь поля, напр.
                                      // "work[0].highlights[1]"); null — без выбора, [] — нарушений нет
 ```
 `cvLength`/`cvLengthLimit` пишутся в снимок, когда CV попадает на ревью (после пайплайна и после доработки агентом),
@@ -135,11 +136,13 @@ JobDto {
 <a id="F96a"></a>
 ## F96a. `POST /api/jobs/{id}/skills` — подтвердить выбор навыков
 
-Тело `{ "selected": ["Terraform", "Kafka"] }` — отмеченные навыки из `jobKeywords` (без учёта регистра); остальные
-извлечённые считаются неотмеченными. Пустой массив допустим (ничего не отмечено).
+Тело `{ "selected": ["Terraform", "Kafka"], "excluded": ["Kubernetes"] }` — отмеченные и исключённые навыки из
+`jobKeywords` (без учёта регистра); остальные извлечённые считаются неотмеченными. `excluded` необязателен; пустые
+массивы допустимы. Исключённый навык не должен попасть в CV при любом `invention.skills`.
 - `202 { jobId }` — задача поставлена в очередь и продолжится с `adapt`;
 - 400 — `selected` отсутствует или содержит навык, которого нет среди извлечённых («selected: можно выбрать только
-  навыки, извлечённые из вакансии»); задача продолжает ждать;
+  навыки, извлечённые из вакансии»); `excluded` содержит неизвлечённый навык или навык из `selected` (400 с
+  префиксом `excluded:`); задача продолжает ждать;
 - 404 — нет задачи;
 - 409 «Задача не ожидает выбора навыков» — статус не `AwaitingSkills` (в т.ч. повторное подтверждение);
 - 503 — очередь полна (задача остаётся в `AwaitingSkills`).

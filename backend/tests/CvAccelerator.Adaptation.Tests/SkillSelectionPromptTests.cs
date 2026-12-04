@@ -52,6 +52,32 @@ public sealed class SkillSelectionPromptTests
     }
 
     [Fact]
+    public async Task Allowed_mode_still_forbids_excluded_terms()
+    {
+        var selection = new SkillSelection(["Terraform"], ["Kafka"], UnselectedAllowed: true) { Excluded = ["Kubernetes"] };
+
+        var prompt = await TestPrompts.Builder().BuildAsync(Request(), Keywords, selection, CancellationToken.None);
+
+        var section = Section(prompt.Text);
+        Assert.Matches(@"""secondary"":\s*\[\s*""Kafka""\s*\]", section);
+        Assert.Matches(@"""forbidden"":\s*\[\s*""Kubernetes""\s*\]", section);
+        Assert.Contains("only if space allows", section);
+        Assert.Contains("never mention these terms", section);
+    }
+
+    [Fact]
+    public async Task Compression_with_allowed_unselected_still_forbids_excluded()
+    {
+        var selection = new SkillSelection(["Terraform"], ["Kafka"], UnselectedAllowed: true) { Excluded = ["Kubernetes"] };
+
+        var prompt = await TestPrompts.Builder().BuildCompressAsync("vacancy", Cv, Keywords, selection, 4600, 4000, CancellationToken.None);
+
+        var section = Section(prompt.Text);
+        Assert.Matches(@"""forbidden"":\s*\[\s*""Kubernetes""\s*\]", section);
+        Assert.DoesNotContain("Kafka", section);
+    }
+
+    [Fact]
     public async Task Unsafe_terms_are_dropped()
     {
         var selection = new SkillSelection(["Terraform", "bad`term"], ["line\nbreak"], UnselectedAllowed: false);

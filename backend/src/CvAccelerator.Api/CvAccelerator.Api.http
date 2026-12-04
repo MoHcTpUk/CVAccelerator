@@ -133,13 +133,14 @@ Content-Type: application/json
   "selectSkills": true
 }
 
-### Confirm the skill choice: selected terms must be in the CV, the others are unselected (202; 409 unless
-### AwaitingSkills; 400 for a term that was not extracted)
+### Confirm the skill choice: selected terms must be in the CV, excluded ones must never be in it, the others are
+### unselected (202; 409 unless AwaitingSkills; 400 for a term that was not extracted or is both selected and excluded)
 POST {{baseUrl}}/api/jobs/{{skillsJob.response.body.jobId}}/skills
 Content-Type: application/json
 
 {
-  "selected": ["Terraform", "Kafka", "PostgreSQL"]
+  "selected": ["Terraform", "Kafka", "PostgreSQL"],
+  "excluded": ["Kubernetes"]
 }
 
 ### Create a job with the optional company and vacancy link (they go to the application history)

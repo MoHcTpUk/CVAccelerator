@@ -37,10 +37,10 @@ public sealed record CreateJobRequest(
 public sealed record CreateJobResponse(string JobId);
 
 /// <summary>
-/// Body of <c>POST /api/jobs/{id}/skills</c>: the vacancy skills the user selected, out of the extracted ones
-/// (case-insensitive); the others are unselected.
+/// Body of <c>POST /api/jobs/{id}/skills</c>: the vacancy skills the user selected and the ones they excluded (must not be
+/// in the CV at all), out of the extracted ones (case-insensitive); the others are unselected. <c>excluded</c> is optional.
 /// </summary>
-public sealed record SelectSkillsRequest(IReadOnlyList<string>? Selected);
+public sealed record SelectSkillsRequest(IReadOnlyList<string>? Selected, IReadOnlyList<string>? Excluded = null);
 
 /// <summary>Body of <c>POST /api/jobs/{id}/approve</c>: the approved CV, a JSON Resume object or a string containing it.</summary>
 public sealed record ApproveJobRequest(JsonElement? Cv);

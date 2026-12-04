@@ -45,7 +45,8 @@ export function useRefineJob(jobId: string) {
 export function useSelectSkills(jobId: string) {
   const client = useQueryClient()
   return useMutation({
-    mutationFn: (selected: string[]) => selectSkills(jobId, selected),
+    mutationFn: ({ selected, excluded }: { selected: string[]; excluded: string[] }) =>
+      selectSkills(jobId, selected, excluded),
     onSuccess: () => client.invalidateQueries({ queryKey: ['job', jobId] }),
   })
 }

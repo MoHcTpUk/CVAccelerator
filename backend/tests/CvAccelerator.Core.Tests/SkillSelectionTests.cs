@@ -44,6 +44,59 @@ public sealed class SkillSelectionTests
     }
 
     [Fact]
+    public void Excluded_terms_are_forbidden_even_when_unselected_ones_are_allowed()
+    {
+        var selection = SkillSelection.Create(Keywords, ["Go"], unselectedAllowed: true, excluded: ["kubernetes"]);
+
+        Assert.Equal(["Go"], selection.Selected);
+        Assert.Equal(["Terraform", "Kafka", "CI/CD"], selection.Unselected);
+        Assert.Equal(["Kubernetes"], selection.Excluded);
+        Assert.Equal(["Kubernetes"], selection.Forbidden);
+        Assert.Equal(["Terraform", "Kafka", "CI/CD"], selection.Secondary);
+    }
+
+    [Fact]
+    public void Without_allowance_excluded_and_unselected_are_forbidden()
+    {
+        var selection = SkillSelection.Create(Keywords, ["Go"], unselectedAllowed: false, excluded: ["Kafka"]);
+
+        Assert.Equal(["Kafka", "Terraform", "Kubernetes", "CI/CD"], selection.Forbidden);
+        Assert.Empty(selection.Secondary);
+    }
+
+    [Fact]
+    public void Create_rejects_an_excluded_term_that_was_not_extracted()
+    {
+        var e = Assert.Throws<ArgumentException>(() =>
+            SkillSelection.Create(Keywords, ["Go"], unselectedAllowed: true, excluded: ["Rust"]));
+        Assert.Equal("excluded", e.ParamName);
+    }
+
+    [Fact]
+    public void Create_rejects_a_term_both_selected_and_excluded()
+    {
+        var e = Assert.Throws<SkillSelectionConflictException>(() =>
+            SkillSelection.Create(Keywords, ["Go"], unselectedAllowed: true, excluded: ["go"]));
+        Assert.Equal(["Go"], e.Terms);
+    }
+
+    [Fact]
+    public void Excluded_survives_json_and_an_old_choice_has_none()
+    {
+        var selection = SkillSelection.Create(Keywords, ["Go"], unselectedAllowed: true, excluded: ["Kafka"]);
+
+        var json = System.Text.Json.JsonSerializer.Serialize(selection);
+        var back = System.Text.Json.JsonSerializer.Deserialize<SkillSelection>(json)!;
+        var old = System.Text.Json.JsonSerializer.Deserialize<SkillSelection>(
+            """{"Selected":["Go"],"Unselected":["Kafka"],"UnselectedAllowed":false}""")!;
+
+        Assert.Equal(["Kafka"], back.Excluded);
+        Assert.DoesNotContain("Forbidden", json, StringComparison.Ordinal);
+        Assert.Empty(old.Excluded);
+        Assert.Equal(["Kafka"], old.Forbidden);
+    }
+
+    [Fact]
     public void Sanitized_drops_unsafe_terms_and_cross_list_duplicates()
     {
         var keywords = new JobKeywords
@@ -193,5 +246,21 @@ public sealed class SkillSelectionGuardTests
         Assert.Equal(["Spring Boot", "Spring"], result.Removed);
         Assert.Equal(["Spring Boot"], result.Added);
         Assert.Equal([new SkillViolation("Spring", "skills[0].keywords[1]")], result.Violations);
+    }
+
+    [Fact]
+    public void Excluded_term_is_removed_from_skills_and_reported_when_unselected_are_allowed()
+    {
+        var cv = Cv(
+            highlights: ["Ran Kubernetes clusters"],
+            skills: [new CvSkill { Name = "Cloud", Keywords = ["AWS", "Kubernetes"] }]);
+        var selection = new SkillSelection(["AWS"], ["Terraform"], UnselectedAllowed: true) { Excluded = ["Kubernetes"] };
+
+        var result = SkillSelectionGuard.Apply(cv, selection);
+
+        Assert.Equal(["AWS"], result.Cv.Skills![0].Keywords);
+        Assert.Equal(["Kubernetes"], result.Removed);
+        var violation = Assert.Single(result.Violations);
+        Assert.Equal(new SkillViolation("Kubernetes", "work[0].highlights[0]"), violation);
     }
 }

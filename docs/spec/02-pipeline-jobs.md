@@ -255,16 +255,19 @@ PausedAt=now`; CV не сохраняется.
 <a id="F23a"></a>
 ## F23a. Подтверждение выбора навыков
 
-**Триггер.** `POST /api/jobs/{id}/skills { selected }` ([F96a](08-http-api.md#F96a)).
+**Триггер.** `POST /api/jobs/{id}/skills { selected, excluded? }` ([F96a](08-http-api.md#F96a)).
 
 **Поведение.**
 1. Нет задачи → 404; статус не `AwaitingSkills` → 409 «Задача не ожидает выбора навыков»; `selected` отсутствует → 400.
-2. `SkillSelection.Create(JobKeywords, selected, Invention.Skills)`: термины сравниваются без учёта регистра;
-   `Selected` и `Unselected` — в написании и порядке извлечённых; `UnselectedAllowed` фиксируется сейчас из
-   `request.Invention.Skills`. Термин не из извлечённых → 400 «selected: можно выбрать только навыки, извлечённые из
-   вакансии» (задача продолжает ждать).
+2. `SkillSelection.Create(JobKeywords, selected, Invention.Skills, excluded)`: термины сравниваются без учёта
+   регистра; `Selected`, `Excluded` и `Unselected` (остальные) — в написании и порядке извлечённых; `UnselectedAllowed`
+   фиксируется сейчас из `request.Invention.Skills`. Термин не из извлечённых → 400 «selected: можно выбрать только
+   навыки, извлечённые из вакансии» / «excluded: можно исключить только навыки, извлечённые из вакансии»; термин и в
+   `selected`, и в `excluded` → 400 «excluded: навык не может быть одновременно выбран и исключён» (задача продолжает
+   ждать). Запрещённые термины выбора (`SkillSelection.Forbidden`) — исключённые всегда и неотмеченные при
+   `UnselectedAllowed = false`; навыки второй очереди (`Secondary`) — неотмеченные при `UnselectedAllowed = true`.
 3. Атомарно (с повторной проверкой `AwaitingSkills` внутри обновления; гонка → 409):
-   `Apply(step, Succeeded, «Выбрано навыков: N из M»)`, `Status=Queued, PausedAt=null, SkillSelection=<выбор>`.
+   `Apply(step, Succeeded, «Выбрано навыков: N из M[, исключено: K]»)`, `Status=Queued, PausedAt=null, SkillSelection=<выбор>`.
 4. Поставить в очередь. Очередь полна → вернуть в `AwaitingSkills` (`PausedAt=now`, `SkillSelection=null`, шаг →
    `Running` «Ожидает выбора навыков»), ответ 503.
 5. `202 { jobId }`. Процессор продолжает с `adapt` ([F20](#F20) п.8).

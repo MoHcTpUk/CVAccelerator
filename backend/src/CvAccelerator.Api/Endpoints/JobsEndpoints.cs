@@ -321,8 +321,9 @@ public static class JobsEndpoints
     }
 
     /// <summary>
-    /// Confirms the user's choice of vacancy skills and queues the job: it resumes with the adaptation. Whether unselected
-    /// skills may still be used is fixed now, from the job's invention policy.
+    /// Confirms the user's choice of vacancy skills (selected, excluded, the rest unselected) and queues the job: it resumes
+    /// with the adaptation. Whether unselected skills may still be used is fixed now, from the job's invention policy;
+    /// excluded ones are never used.
     /// </summary>
     private static async Task<IResult> SelectSkillsAsync(
         string id,
@@ -347,7 +348,15 @@ public static class JobsEndpoints
         SkillSelection selection;
         try
         {
-            selection = SkillSelection.Create(job.JobKeywords, body.Selected, request.Invention?.Skills ?? false);
+            selection = SkillSelection.Create(job.JobKeywords, body.Selected, request.Invention?.Skills ?? false, body.Excluded);
+        }
+        catch (SkillSelectionConflictException)
+        {
+            throw new BadRequestException("excluded: навык не может быть одновременно выбран и исключён");
+        }
+        catch (ArgumentException e) when (e.ParamName == "excluded")
+        {
+            throw new BadRequestException("excluded: можно исключить только навыки, извлечённые из вакансии");
         }
         catch (ArgumentException)
         {
@@ -355,7 +364,9 @@ public static class JobsEndpoints
         }
 
         var step = job.PausedAtStep ?? ExtractKeywordsStep.StepName;
-        var message = $"Выбрано навыков: {selection.Selected.Count} из {selection.Selected.Count + selection.Unselected.Count}";
+        var total = selection.Selected.Count + selection.Unselected.Count + selection.Excluded.Count;
+        var message = $"Выбрано навыков: {selection.Selected.Count} из {total}"
+            + (selection.Excluded.Count > 0 ? $", исключено: {selection.Excluded.Count}" : "");
         // The status guard makes the transition atomic: a second confirmation gets a conflict.
         try
         {

@@ -90,7 +90,7 @@ public sealed class CompressStepTests
         Assert.Equal(["Terraform"], review.Cv!.Skills![0].Keywords);
         Assert.Empty(review.Violations!);
         Assert.Contains("\"forbidden\"", llm.Requests[0].Prompt);
-        Assert.Contains(progress, p => p.Step == CompressStep.StepName && p.Summary?.Contains("Удалены из навыков неотмеченные: Kubernetes", StringComparison.Ordinal) == true);
+        Assert.Contains(progress, p => p.Step == CompressStep.StepName && p.Summary?.Contains("Удалены из навыков запрещённые: Kubernetes", StringComparison.Ordinal) == true);
     }
 
     private static CvDocument CvOfLength(int length) => CvCompressorTests.CvOfLength(length);

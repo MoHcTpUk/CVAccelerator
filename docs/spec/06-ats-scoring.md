@@ -32,7 +32,7 @@
 
 **Выбор навыков.** Если пользователь выбрал навыки вакансии ([F37a](03-adaptation.md#F37a)), во всех трёх местах
 score считается по `JobKeywords.Restrict(selection)`: в каждом из трёх списков остаются только отмеченные термины,
-`role` сохраняется. Неотмеченный навык не влияет на score и не попадает в `missingKeywords`/`injectableKeywords`.
+`role` сохраняется. Неотмеченный или исключённый навык не влияет на score и не попадает в `missingKeywords`/`injectableKeywords`.
 Без выбора — все извлечённые термины, как раньше.
 
 **Куда попадает:** `JobDto.atsScore`, `ApplicationDto.atsScore`, колонки `applications.ats_score`, `ats_score_base`,

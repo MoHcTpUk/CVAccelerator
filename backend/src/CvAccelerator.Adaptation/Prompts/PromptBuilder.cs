@@ -233,29 +233,33 @@ public sealed class PromptBuilder(PromptLibrary library, IOptions<CompressOption
 
     /// <summary>
     /// The user's choice for the adaptation, after the invention section: selected terms are claimed even when absent from
-    /// the candidate's data; unselected ones are forbidden, or used only if space allows (<see cref="SkillSelection.UnselectedAllowed"/>).
+    /// the candidate's data; forbidden ones (excluded, and unselected unless allowed) never appear; secondary ones (unselected
+    /// when allowed, <see cref="SkillSelection.UnselectedAllowed"/>) are used only if space allows.
     /// </summary>
     private static string SkillSelectionSection(JobKeywords? keywords, SkillSelection selection, bool onePage)
     {
         var mustInclude = SafeTerms(selection.Selected);
-        var others = SafeTerms(selection.Unselected);
+        var secondary = SafeTerms(selection.Secondary);
+        var forbidden = SafeTerms(selection.Forbidden);
         var role = keywords?.Role is { } r && IsSafeTerm(r) ? r.Trim() : null;
-        if (mustInclude.Count + others.Count == 0)
+        if (mustInclude.Count + secondary.Count + forbidden.Count == 0)
             return "";
 
-        var othersKey = selection.UnselectedAllowed ? "secondary" : "forbidden";
         var data = new Dictionary<string, object>();
         if (role is not null)
             data["role"] = role;
         data["must_include"] = mustInclude;
-        if (others.Count > 0)
-            data[othersKey] = others;
+        if (secondary.Count > 0)
+            data["secondary"] = secondary;
+        if (forbidden.Count > 0)
+            data["forbidden"] = forbidden;
 
-        var othersRule = others.Count == 0
-            ? ""
-            : selection.UnselectedAllowed
-                ? "- `secondary`: use these terms only if space allows after every `must_include` term, under the rules above.\n"
-                : $"- `forbidden`: never mention these terms anywhere in the visible text, even if they are in the base CV or `{AchievementsFileName}`: leave them out of `skills`, `basics.summary` and `work[].highlights`.\n";
+        var othersRule = (secondary.Count == 0
+                ? ""
+                : "- `secondary`: use these terms only if space allows after every `must_include` term, under the rules above.\n")
+            + (forbidden.Count == 0
+                ? ""
+                : $"- `forbidden`: never mention these terms anywhere in the visible text, even if they are in the base CV or `{AchievementsFileName}`: leave them out of `skills`, `basics.summary` and `work[].highlights`.\n");
         var roleRule = role is null
             ? ""
             : "- Put `role` into `basics.label`: word for word if the vacancy and the base CV share a language, otherwise translated.\n";
@@ -281,7 +285,7 @@ public sealed class PromptBuilder(PromptLibrary library, IOptions<CompressOption
     private static string SelectedSkillsToKeepSection(SkillSelection selection)
     {
         var mustInclude = SafeTerms(selection.Selected);
-        var forbidden = selection.UnselectedAllowed ? [] : SafeTerms(selection.Unselected);
+        var forbidden = SafeTerms(selection.Forbidden);
         if (mustInclude.Count + forbidden.Count == 0)
             return "";
 

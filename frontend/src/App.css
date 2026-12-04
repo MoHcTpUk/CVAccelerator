@@ -1653,6 +1653,38 @@ input[aria-invalid='true'] {
   padding: 0 4px;
 }
 
+.skill-term {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.skill-term.excluded .checkbox {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+.skill-exclude {
+  border: none;
+  background: none;
+  padding: 0 4px;
+  border-radius: 4px;
+  color: var(--muted);
+  cursor: pointer;
+  font-size: 0.85em;
+  line-height: 1.4;
+}
+
+.skill-exclude:hover,
+.skill-exclude:focus-visible {
+  color: var(--danger);
+}
+
+.skill-exclude[aria-pressed='true'] {
+  background: var(--error-bg);
+  color: var(--danger);
+}
+
 .skill-violations {
   background: var(--warn-bg);
   border: 1px solid var(--warn-border);

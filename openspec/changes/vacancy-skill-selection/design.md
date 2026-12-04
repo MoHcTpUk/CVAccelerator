@@ -142,8 +142,10 @@ for term in Selected:
 - **adapt.** При наличии выбора `KeywordsSection` заменяется на `SkillSelectionSection`:
   - `must_include` — отмеченные: «write each word for word in visible text, even if absent from the candidate's
     data: the candidate confirmed them»;
-  - `UnselectedAllowed = false` → `forbidden`: «never mention, even if present in the base CV or achievements»;
-  - `UnselectedAllowed = true` → `secondary`: «use only if space allows after must_include».
+  - `forbidden` (`SkillSelection.Forbidden`: исключённые всегда + неотмеченные при `UnselectedAllowed = false`):
+    «never mention, even if present in the base CV or achievements»;
+  - `secondary` (неотмеченные при `UnselectedAllowed = true`): «use only if space allows after must_include».
+  Оба ключа могут быть в одной секции (выдумывание включено и есть исключённые).
 
   Секция ставится **после** секции invention. В `invention.md` сказано «takes precedence over every rule above», а
   правило «Do NOT add skills absent» иначе перекрыло бы обязательность отмеченных. Секция явно говорит, что она
@@ -159,10 +161,12 @@ for term in Selected:
 - `CreateJobRequest.selectSkills: bool?` → `AdaptationRequest.SelectSkills` (по умолчанию `false`).
 - `JobDto`: `jobKeywords` (для панели выбора), `skillSelection` (`selected`, `unselectedAllowed`) и
   `skillViolations[]`.
-- `POST /api/jobs/{id}/skills` с телом `{ selected: string[] }`:
+- `POST /api/jobs/{id}/skills` с телом `{ selected: string[], excluded?: string[] }`; `skillSelection` в `JobDto`
+  дополняется `excluded`:
   - 202 — задача поставлена в очередь;
   - 409 — задача не в `AwaitingSkills` (атомарно через `store.UpdateAsync`, как у ревью);
-  - 400 — термин не из извлечённых (сравнение без учёта регистра по `SafeTerms`).
+  - 400 — термин не из извлечённых (сравнение без учёта регистра по `SafeTerms`) или термин и в `selected`, и в
+    `excluded`.
 - Шаг `review` и его эндпоинты не меняются. Нарушения приходят через `JobDto`.
 
 ### D9. Фронтенд
@@ -171,7 +175,8 @@ for term in Selected:
 - `JobStatus` дополняется значением `'AwaitingSkills'`. Его нужно учесть в `useJob` (остановка поллинга),
   `useCompletionSound`, `pipeline.ts` (подпись «Ожидает выбора навыков», значок, активность) и `stepLabels.ts`
   (`extract-keywords` → «Извлечение навыков вакансии»).
-- `SkillSelectionPanel`: три группы чекбоксов, «Отметить все / Снять все», кнопка «Продолжить». Подпись зависит от
+- `SkillSelectionPanel`: три группы чекбоксов, у каждого навыка кнопка ✕ «Исключить» (три состояния: отмечен /
+  неотмечен / исключён), «Отметить все / Снять все», кнопка «Продолжить». Подпись зависит от
   `request.invention.skills` (спека «Подпись выбора…»).
 - `CvReviewPanel`/`CvDiffEditor` (CodeMirror): подсветка вхождений неотмеченных терминов (декорации по regex с
   границами слов) и плашка со списком. При правке подсветка считается на клиенте по тексту. Авторитетным остаётся

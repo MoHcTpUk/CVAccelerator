@@ -17,10 +17,12 @@ export function termsPattern(terms: string[]): RegExp | null {
   return new RegExp(`(?<![\\p{L}\\p{N}_])(?:${parts.join('|')})(?![\\p{L}\\p{N}_])`, 'giu')
 }
 
-/** The unselected terms that must not be in the CV; empty when the job has no choice or allows them. */
+/** The terms that must not be in the CV: the excluded ones, and the unselected ones unless the job allows them. */
 export function forbiddenTerms(job: Pick<JobDto, 'skillSelection'>): string[] {
   const selection = job.skillSelection
-  return selection && !selection.unselectedAllowed ? selection.unselected : []
+  if (!selection) return []
+  const excluded = selection.excluded ?? []
+  return selection.unselectedAllowed ? excluded : [...excluded, ...selection.unselected]
 }
 
 /**

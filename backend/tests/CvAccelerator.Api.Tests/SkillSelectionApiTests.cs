@@ -106,6 +106,53 @@ public sealed class SkillSelectionApiTests
     }
 
     [Fact]
+    public async Task Excluded_skill_is_forbidden_even_when_skill_invention_is_on()
+    {
+        using var factory = new ApiFactory();
+        factory.Llm.KeywordsJson = KeywordsJson;
+        factory.Llm.AdaptedCv = AdaptedWithKubernetes;
+        var client = factory.CreateClient();
+
+        var id = await CreateAsync(client, review: true, selectSkills: true, inventSkills: true);
+        await WaitForAsync(client, id, "AwaitingSkills");
+        var confirmed = await client.PostAsJsonAsync(
+            $"/api/jobs/{id}/skills", new { selected = new[] { "Terraform" }, excluded = new[] { "kubernetes" } });
+        Assert.Equal(HttpStatusCode.Accepted, confirmed.StatusCode);
+
+        var review = await WaitForAsync(client, id, "AwaitingReview");
+        var selection = review["skillSelection"]!;
+        Assert.True((bool)selection["unselectedAllowed"]!);
+        Assert.Equal(["Kubernetes"], Strings(selection["excluded"]));
+        Assert.Equal(["Kafka"], Strings(selection["unselected"]));
+        var prompt = AdaptPrompt(factory);
+        Assert.Matches(@"""secondary"":\s*\[\s*""Kafka""\s*\]", prompt);
+        Assert.Matches(@"""forbidden"":\s*\[\s*""Kubernetes""\s*\]", prompt);
+
+        var violation = Assert.Single(review["skillViolations"]!.AsArray())!;
+        Assert.Equal("work[0].highlights[0]", (string?)violation["path"]);
+        var extract = review["steps"]!.AsArray().Single(s => (string?)s!["name"] == "extract-keywords")!;
+        Assert.Equal("Выбрано навыков: 1 из 3, исключено: 1", (string?)extract["message"]);
+    }
+
+    [Fact]
+    public async Task Skill_both_selected_and_excluded_is_rejected()
+    {
+        using var factory = new ApiFactory();
+        factory.Llm.KeywordsJson = KeywordsJson;
+        var client = factory.CreateClient();
+
+        var id = await CreateAsync(client, review: true, selectSkills: true);
+        await WaitForAsync(client, id, "AwaitingSkills");
+
+        var both = await client.PostAsJsonAsync($"/api/jobs/{id}/skills", new { selected = new[] { "Terraform" }, excluded = new[] { "terraform" } });
+        var unknown = await client.PostAsJsonAsync($"/api/jobs/{id}/skills", new { selected = new[] { "Terraform" }, excluded = new[] { "Rust" } });
+
+        Assert.Equal(HttpStatusCode.BadRequest, both.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, unknown.StatusCode);
+        Assert.Equal("AwaitingSkills", (string?)(await client.GetFromJsonAsync<JsonObject>($"/api/jobs/{id}"))!["status"]);
+    }
+
+    [Fact]
     public async Task Choice_for_a_job_not_awaiting_it_is_a_conflict()
     {
         using var factory = new ApiFactory();
@@ -175,7 +222,7 @@ public sealed class SkillSelectionApiTests
         Assert.Null(await store.GetAsync(snapshot.Id));
     }
 
-    private static async Task<string> CreateAsync(HttpClient client, bool review, bool? selectSkills)
+    private static async Task<string> CreateAsync(HttpClient client, bool review, bool? selectSkills, bool inventSkills = false)
     {
         var created = await client.PostAsJsonAsync("/api/jobs", new
         {
@@ -187,6 +234,7 @@ public sealed class SkillSelectionApiTests
             achievements = "",
             onePage = false,
             selectSkills,
+            invention = new { skills = inventSkills },
         });
         created.EnsureSuccessStatusCode();
         return (string)(await created.Content.ReadFromJsonAsync<JsonObject>())!["jobId"]!;

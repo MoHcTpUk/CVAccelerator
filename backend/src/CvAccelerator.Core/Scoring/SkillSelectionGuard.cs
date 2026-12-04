@@ -4,9 +4,9 @@ namespace CvAccelerator.Core.Scoring;
 
 /// <summary>What <see cref="SkillSelectionGuard.Apply"/> did to the CV.</summary>
 /// <param name="Cv">The checked CV.</param>
-/// <param name="Violations">Unselected terms left in the visible text, with their places.</param>
+/// <param name="Violations">Forbidden terms left in the visible text, with their places.</param>
 /// <param name="Added">Selected terms that were missing and were added to <c>skills</c>.</param>
-/// <param name="Removed"><c>skills</c> items removed because they contain an unselected term.</param>
+/// <param name="Removed"><c>skills</c> items removed because they contain a forbidden term.</param>
 public sealed record SkillGuardResult(
     CvDocument Cv,
     IReadOnlyList<SkillViolation> Violations,
@@ -22,9 +22,9 @@ public sealed record SkillGuardResult(
             if (Added.Count > 0)
                 parts.Add($"Дописаны в навыки отмеченные: {string.Join(", ", Added)}.");
             if (Removed.Count > 0)
-                parts.Add($"Удалены из навыков неотмеченные: {string.Join(", ", Removed)}.");
+                parts.Add($"Удалены из навыков запрещённые: {string.Join(", ", Removed)}.");
             if (Violations.Count > 0)
-                parts.Add($"Неотмеченные навыки остались в тексте: {SkillSelectionGuard.Describe(Violations)}.");
+                parts.Add($"Запрещённые навыки остались в тексте: {SkillSelectionGuard.Describe(Violations)}.");
             return parts.Count == 0 ? null : string.Join(" ", parts);
         }
     }
@@ -41,9 +41,9 @@ public static class SkillSelectionGuard
     public const string NewGroupName = "Skills";
 
     /// <summary>
-    /// When unselected terms are forbidden, removes the <c>skills</c> keywords that contain one (and the groups left
-    /// empty); then adds missing selected terms to the last <c>skills</c> group; then lists the unselected terms left
-    /// anywhere in the visible text. Summary, highlights and group names are never changed.
+    /// Removes the <c>skills</c> keywords that contain a forbidden term (<see cref="SkillSelection.Forbidden"/>: excluded,
+    /// and unselected unless allowed) and the groups left empty; then adds missing selected terms to the last
+    /// <c>skills</c> group; then lists the forbidden terms left anywhere in the visible text. Summary, highlights and group names are never changed.
     /// </summary>
     public static SkillGuardResult Apply(CvDocument cv, SkillSelection selection)
     {
@@ -51,8 +51,9 @@ public static class SkillSelectionGuard
         ArgumentNullException.ThrowIfNull(selection);
 
         var removed = new List<string>();
-        if (!selection.UnselectedAllowed && selection.Unselected.Count > 0)
-            cv = RemoveUnselected(cv, selection.Unselected, removed);
+        var forbidden = selection.Forbidden;
+        if (forbidden.Count > 0)
+            cv = RemoveForbidden(cv, forbidden, removed);
 
         var added = new List<string>();
         foreach (var term in selection.Selected)
@@ -67,19 +68,20 @@ public static class SkillSelectionGuard
         return new SkillGuardResult(cv, FindViolations(cv, selection), added, removed);
     }
 
-    /// <summary>Unselected terms in the visible text; none when they are allowed.</summary>
+    /// <summary>Forbidden terms (<see cref="SkillSelection.Forbidden"/>) in the visible text.</summary>
     public static IReadOnlyList<SkillViolation> FindViolations(CvDocument cv, SkillSelection selection)
     {
         ArgumentNullException.ThrowIfNull(cv);
         ArgumentNullException.ThrowIfNull(selection);
 
-        if (selection.UnselectedAllowed || selection.Unselected.Count == 0)
+        var forbidden = selection.Forbidden;
+        if (forbidden.Count == 0)
             return [];
 
         var fields = CvVisibleText.Enumerate(cv).ToList();
         return
         [
-            .. selection.Unselected.SelectMany(term => fields
+            .. forbidden.SelectMany(term => fields
                 .Where(f => TermMatcher.Contains(f.Text, term))
                 .Select(f => new SkillViolation(term, f.Path))),
         ];
@@ -89,7 +91,7 @@ public static class SkillSelectionGuard
     public static string Describe(IEnumerable<SkillViolation> violations) =>
         string.Join(", ", violations.Select(v => $"{v.Term} ({v.Path})"));
 
-    private static CvDocument RemoveUnselected(CvDocument cv, IReadOnlyList<string> unselected, List<string> removed)
+    private static CvDocument RemoveForbidden(CvDocument cv, IReadOnlyList<string> unselected, List<string> removed)
     {
         if (cv.Skills is not { Count: > 0 } skills)
             return cv;

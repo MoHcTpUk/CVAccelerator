@@ -30,9 +30,9 @@ export interface CreateJobResponse { jobId: string }
 export interface JobKeywordsDto { role: string | null; requiredSkills: string[]; preferredSkills: string[]; keywords: string[] }
 /**
  * The user's choice of vacancy skills. `unselectedAllowed` — the agent may still use unselected ones if space allows
- * (skill invention was on); otherwise they must not be in the CV.
+ * (skill invention was on); otherwise they must not be in the CV. `excluded` must never be in the CV.
  */
-export interface SkillSelectionDto { selected: string[]; unselected: string[]; unselectedAllowed: boolean }
+export interface SkillSelectionDto { selected: string[]; unselected: string[]; unselectedAllowed: boolean; excluded: string[] }
 /** An unselected skill left in the CV: `path` is the JSON path of the field, e.g. `work[0].highlights[1]`. */
 export interface SkillViolationDto { term: string; path: string }
 export interface JobStepDto {

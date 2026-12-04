@@ -27,9 +27,12 @@ export function refineJob(jobId: string, cv: unknown, instructions: string): Pro
   return postJson<CreateJobResponse>(`/api/jobs/${encodeURIComponent(jobId)}/refine`, { cv, instructions })
 }
 
-/** Confirms the choice of vacancy skills (`selected` out of the extracted ones): the job continues with the adaptation. */
-export function selectSkills(jobId: string, selected: string[]): Promise<CreateJobResponse> {
-  return postJson<CreateJobResponse>(`/api/jobs/${encodeURIComponent(jobId)}/skills`, { selected })
+/**
+ * Confirms the choice of vacancy skills (`selected` and `excluded` out of the extracted ones): the job continues with
+ * the adaptation.
+ */
+export function selectSkills(jobId: string, selected: string[], excluded: string[]): Promise<CreateJobResponse> {
+  return postJson<CreateJobResponse>(`/api/jobs/${encodeURIComponent(jobId)}/skills`, { selected, excluded })
 }
 
 /** Stops a queued, running or paused job; it ends Cancelled. */

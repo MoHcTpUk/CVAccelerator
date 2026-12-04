@@ -29,7 +29,11 @@ public sealed record JobKeywordsDto(
 }
 
 /// <summary>The user's choice of vacancy skills (<see cref="SkillSelection"/>).</summary>
-public sealed record SkillSelectionDto(IReadOnlyList<string> Selected, IReadOnlyList<string> Unselected, bool UnselectedAllowed);
+public sealed record SkillSelectionDto(
+    IReadOnlyList<string> Selected,
+    IReadOnlyList<string> Unselected,
+    bool UnselectedAllowed,
+    IReadOnlyList<string> Excluded);
 
 /// <summary>An unselected skill left in the CV: the term and the JSON path of the field (<c>work[0].highlights[1]</c>).</summary>
 public sealed record SkillViolationDto(string Term, string Path);
@@ -109,7 +113,7 @@ public sealed record JobDto(
             job.CvLengthLimit,
             job.JobKeywords is { } keywords ? JobKeywordsDto.From(keywords) : null,
             job.SkillSelection is { } selection
-                ? new SkillSelectionDto(selection.Selected, selection.Unselected, selection.UnselectedAllowed)
+                ? new SkillSelectionDto(selection.Selected, selection.Unselected, selection.UnselectedAllowed, selection.Excluded)
                 : null,
             job.SkillViolations is { } violations ? [.. violations.Select(v => new SkillViolationDto(v.Term, v.Path))] : null);
     }
