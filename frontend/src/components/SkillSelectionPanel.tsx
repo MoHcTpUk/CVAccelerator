@@ -23,21 +23,22 @@ export function SkillSelectionPanel({ job }: Props) {
       ].filter(g => g.terms.length > 0)
     : []
   const all = groups.flatMap(g => g.terms)
-  // Everything is selected at first; only the other choices are kept.
+  // Everything is left to the agent at first; only the other choices are kept.
   const [choices, setChoices] = useState<ReadonlyMap<string, Choice>>(() => new Map())
   const confirm = useSelectSkills(job.id)
 
-  const choiceOf = (term: string): Choice => choices.get(term) ?? 'selected'
+  const choiceOf = (term: string): Choice => choices.get(term) ?? 'unselected'
   const choose = (term: string, choice: Choice) =>
     setChoices(previous => {
       const next = new Map(previous)
-      if (choice === 'selected') next.delete(term)
+      if (choice === 'unselected') next.delete(term)
       else next.set(term, choice)
       return next
     })
-  // "Снять все" keeps the exclusions: they are a deliberate choice.
+  const selectAll = () => setChoices(new Map(all.map(t => [t, 'selected'])))
+  // "Все на усмотрение" keeps the exclusions: they are a deliberate choice.
   const unselectAll = () =>
-    setChoices(previous => new Map(all.map(t => [t, previous.get(t) === 'excluded' ? 'excluded' : 'unselected'])))
+    setChoices(previous => new Map([...previous].filter(([, choice]) => choice === 'excluded')))
 
   if (groups.length === 0) return <p className="hint">Навыки вакансии не извлечены.</p>
 
@@ -64,7 +65,7 @@ export function SkillSelectionPanel({ job }: Props) {
         «Исключить» (✕) — навык не попадёт в CV ни при каких настройках, даже если он есть в базовом CV.
       </p>
       <div className="skill-selection-actions">
-        <button type="button" className="link-button" onClick={() => setChoices(new Map())}>
+        <button type="button" className="link-button" onClick={selectAll}>
           Все в CV
         </button>
         <button type="button" className="link-button" onClick={unselectAll}>
