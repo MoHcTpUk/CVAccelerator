@@ -8,9 +8,7 @@ namespace CvAccelerator.Api.Contracts;
 /// all fields are checked by the endpoint, not by the binder. <see cref="AgentId"/> is left out for a provider without
 /// agents. <see cref="Review"/> pauses the job after adaptation
 /// until <c>POST /api/jobs/{id}/approve</c> (default: no pause). <see cref="CompanyName"/> and <see cref="VacancyUrl"/>
-/// are optional and go to the application history. <see cref="Achievements"/> — the user's optional notes on their
-/// achievements and completed tasks, the agent's source material for work highlights; left out, the saved ones are used
-/// (<c>PUT /api/profile/achievements</c>). <see cref="ExtraPrompt"/> — the user's optional instructions for this vacancy,
+/// are optional and go to the application history. <see cref="ExtraPrompt"/> — the user's optional instructions for this vacancy,
 /// appended to the adaptation prompt. <see cref="Invention"/> lets the agent invent skills, metrics and achievements
 /// absent from the candidate's data, per category (default: nothing). <see cref="OnePage"/> — the CV must fit one A4
 /// page (default: yes); <c>false</c> drops the page limit from the agent's prompts and lets the PDF have several pages.
@@ -28,7 +26,6 @@ public sealed record CreateJobRequest(
     bool? Review = null,
     string? CompanyName = null,
     string? VacancyUrl = null,
-    string? Achievements = null,
     string? ExtraPrompt = null,
     InventionPolicy? Invention = null,
     bool? OnePage = null,

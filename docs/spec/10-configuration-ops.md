@@ -22,7 +22,6 @@ Docker, вспомогательные скрипты. Текущая реали
 | `Applications:ConnectionString` | `""` | [F80](07-persistence.md#F80) |
 | `Applications:IgnoredAfter` / `IgnoredCheckInterval` | 14.00:00:00 / 01:00:00 (> 0) | [F83](07-persistence.md#F83) |
 | `Prompts:Directory` | `~/.cv-accelerator/prompts` | [F86](07-persistence.md#F86) |
-| `Achievements:DefaultFile` | `""` | [F86](07-persistence.md#F86) |
 | `Workspace:Root` / `KeepWorkDirs` / `OrphanMaxAge` | `""` / false / 1.00:00:00 | [F31](02-pipeline-jobs.md#F31) |
 | `Latex:TemplatesRoot` / `Template` | `templates/latex` / `default` | [F65](05-rendering-pdf.md#F65) |
 | `Latex:Tectonic:*` | `tectonic`, `""`, false, 00:02:00, true | [F69](05-rendering-pdf.md#F69), [F71](05-rendering-pdf.md#F71) |
@@ -46,7 +45,7 @@ Docker, вспомогательные скрипты. Текущая реали
 копируются в переменные окружения, **не перезаписывая** уже заданные. Затем `PGHOST/PGPORT/PGDATABASE/PGUSER/PGPASSWORD`
 (если не заданы) берутся из `POSTGRES_HOST/PORT/DB/USER/PASSWORD` или умолчаний `localhost/5433/cv_accelerator/cv_accelerator/—`.
 Так IDE-запуск видит те же настройки, что `docker compose`. Шаблон — `.env.example` (`OPENROUTER_API_KEY`,
-`POSTGRES_*`, закомментированные `Achievements__DefaultFile`, `Orca__*` для WSL). `.env` — вне git.
+`POSTGRES_*`, закомментированные `Orca__*` для WSL). `.env` — вне git.
 
 ---
 
@@ -161,5 +160,5 @@ Hosted-сервисы стартуют в порядке регистрации:
 
 `~` и `~/x` (`~\x`) — от домашней папки пользователя; относительный путь — от папки приложения
 (`AppContext.BaseDirectory`); результат — нормализованный абсолютный путь. Применяется к `Workspace:Root`,
-`Latex:TemplatesRoot`, `Latex:Tectonic:CacheDirectory`, `Orca:WorkspacePath`, `Prompts:Directory`,
-`Achievements:DefaultFile`. Источник: `Core/IO/PathResolver.cs`.
+`Latex:TemplatesRoot`, `Latex:Tectonic:CacheDirectory`, `Orca:WorkspacePath`, `Prompts:Directory`.
+Источник: `Core/IO/PathResolver.cs`.

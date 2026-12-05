@@ -7,10 +7,6 @@ namespace CvAccelerator.Core.Jobs;
 /// <param name="ReviewRequired">Pause after the "review" step until the user approves the adapted CV.</param>
 /// <param name="CompanyName">Company the CV is adapted for, as entered by the user; optional.</param>
 /// <param name="VacancyUrl">Where the vacancy came from, free text (usually a URL, may be an email); optional.</param>
-/// <param name="Achievements">
-/// The user's notes on their achievements and completed tasks, free text; the agent's source material for work
-/// highlights. Empty when not given.
-/// </param>
 /// <param name="ExtraPrompt">
 /// The user's additional instructions for this vacancy, appended to the adaptation prompt. Empty when not given.
 /// </param>
@@ -34,7 +30,6 @@ public sealed record AdaptationRequest(
     bool ReviewRequired = false,
     string? CompanyName = null,
     string? VacancyUrl = null,
-    string Achievements = "",
     string ExtraPrompt = "",
     InventionPolicy? Invention = null,
     bool OnePage = true,

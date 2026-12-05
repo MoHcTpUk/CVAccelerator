@@ -21,7 +21,7 @@ GET {{baseUrl}}/api/providers
 ### OpenRouter model catalog (cached for OpenRouter:ModelsCacheDuration)
 GET {{baseUrl}}/api/providers/openrouter/models
 
-### Create a job: base CV from samples/base-cv.json (as a JSON object), vacancy as text, optional achievements
+### Create a job: base CV from samples/base-cv.json (as a JSON object), vacancy as text
 # @name createJob
 POST {{baseUrl}}/api/jobs
 Content-Type: application/json
@@ -29,7 +29,6 @@ Content-Type: application/json
 {
   "vacancyText": "Northwind Health is hiring a Senior .NET Engineer (Platform Team). Kafka, Terraform, GitHub Actions, Kubernetes, PostgreSQL.",
   "baseCv": < ../../../samples/base-cv.json,
-  "achievements": "Navi Group:\n- Moved report generation to Hangfire background jobs, reports build 3x faster\n- Set up CI in GitHub Actions for 12 services",
   "providerId": "orca",
   "agentId": "claude-code",
   "modelId": "claude-haiku-4-5-20251001"
@@ -198,16 +197,8 @@ Content-Type: application/json
 ### Delete it
 DELETE {{baseUrl}}/api/applications/{{application.response.body.id}}
 
-### The base CV and the achievements kept in the database
+### The base CV kept in the database
 GET {{baseUrl}}/api/profile
-
-### Replace the saved achievements (a job without "achievements" gets them)
-PUT {{baseUrl}}/api/profile/achievements
-Content-Type: application/json
-
-{
-  "text": "Navi Group:\n- Moved report generation to Hangfire background jobs, reports build 3x faster"
-}
 
 ### Replace the saved base CV: JSON Resume as text; 400 if it does not parse
 PUT {{baseUrl}}/api/profile/base-cv

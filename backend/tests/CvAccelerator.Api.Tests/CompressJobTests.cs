@@ -54,7 +54,6 @@ public sealed class CompressJobTests
             providerId = ApiFactory.ProviderId,
             modelId = ApiFactory.ModelId,
             review = true,
-            achievements = "",
             onePage,
         });
         created.EnsureSuccessStatusCode();

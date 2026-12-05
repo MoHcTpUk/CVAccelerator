@@ -176,8 +176,8 @@ POST refine  ──▶ Queued ──▶ JobProcessor: агент дорабат�
 3. `companyName`: пробелы → `null`; обрезка; > 200 → 400. `vacancyUrl`: аналогично, ≤ 1000 (свободный текст).
 4. `extraPrompt`: обрезка; > 4000 → 400.
 5. `vacancyText`: пусто/пробелы → `""` (тогда `adapt` не вызывает LLM).
-6. `achievements`: поле **отсутствует** (`null`) → берётся сохранённое в БД (`user_texts.achievements`); затем
-   склейка [F8](01-domain-model.md#F8). UI всегда шлёт поле (даже пустое).
+6. Поле `achievements` старого клиента игнорируется: факты о кандидате берутся только из базового CV
+   ([F8](01-domain-model.md#F8)).
 7. `review` по умолчанию `false`; `invention` по умолчанию `null`; `selectSkills` по умолчанию `false`.
 8. Список шагов задачи = `Pipeline:Steps`, **без `review`, если ревью не запрошено** (шаг всё равно выполняется и
    считает score, но не показывается; его события игнорируются [F5](01-domain-model.md#F5)).
@@ -424,8 +424,8 @@ approved, result CV, step artifacts.
 - Корень `Workspace:Root` (пусто → `<temp>/cv-accelerator/jobs`; поддерживает `~` и относительные пути, [F150](10-configuration-ops.md#F150)).
 - На каждый запуск/возобновление — папка `<root>/<jobId>`; удаляется по завершении обработки, если не
   `Workspace:KeepWorkDirs=true` (отладка). Ошибки удаления — warning.
-- Содержимое (для отладки): `adapt/{prompt.md, vacancy.txt, base-cv.json, achievements.md, llm-output.json}`,
-  `extract-keywords/{prompt.md, vacancy.txt, job-keywords.json}`, `refine/{prompt.md, vacancy.txt, current-cv.json, instructions.txt, achievements.md, llm-output.json}`,
+- Содержимое (для отладки): `adapt/{prompt.md, vacancy.txt, base-cv.json, llm-output.json}`,
+  `extract-keywords/{prompt.md, vacancy.txt, job-keywords.json}`, `refine/{prompt.md, vacancy.txt, current-cv.json, instructions.txt, llm-output.json}`,
   `latex/{cv.tex, resume.cls, cv.pdf, cv.log}`.
 - При старте приложения удаляются папки в корне старше `Workspace:OrphanMaxAge` (1 сутки) по времени изменения.
 

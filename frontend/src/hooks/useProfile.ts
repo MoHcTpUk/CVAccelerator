@@ -1,17 +1,16 @@
 import { type QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ApiError } from '../api/client'
-import { getProfile, saveAchievements, saveBaseCv } from '../api/profile'
+import { getProfile, saveBaseCv } from '../api/profile'
 import type { ProfileDto } from '../api/types'
 import { validateCv } from '../lib/cvValidation'
 import { readStorage, writeStorage } from './useLocalStorage'
 
 const PROFILE_KEY = ['profile']
 
-// Where the UI kept the base CV and the user's achievements before the server stored them.
+// Where the UI kept the base CV before the server stored it.
 const LEGACY_BASE_CV_KEY = 'cvacc.baseCv'
-const LEGACY_ACHIEVEMENTS_KEY = 'cvacc.achievements'
 
-/** The base CV and the achievements saved on the server. */
+/** The base CV saved on the server. */
 export function useProfile() {
   return useQuery({ queryKey: PROFILE_KEY, queryFn: ({ signal }) => loadProfile(signal) })
 }
@@ -19,11 +18,6 @@ export function useProfile() {
 export function useSaveBaseCv() {
   const client = useQueryClient()
   return useMutation({ mutationFn: saveBaseCv, onSuccess: profile => setProfile(client, profile) })
-}
-
-export function useSaveAchievements() {
-  const client = useQueryClient()
-  return useMutation({ mutationFn: saveAchievements, onSuccess: profile => setProfile(client, profile) })
 }
 
 /** The server answers with the profile as saved, so it is updated without a refetch. */
@@ -36,8 +30,7 @@ async function loadProfile(signal: AbortSignal): Promise<ProfileDto> {
 }
 
 /**
- * Moves the texts kept in `localStorage` to the server once, then forgets them. The base CV goes only to a server
- * that has none; the achievements always do: the stored text is what the field showed instead of the server's default.
+ * Moves the base CV kept in `localStorage` to the server once, then forgets it. It goes only to a server that has none.
  */
 async function moveLocalStorage(profile: ProfileDto): Promise<ProfileDto> {
   const baseCv = readStorage('localStorage', LEGACY_BASE_CV_KEY)
@@ -53,12 +46,6 @@ async function moveLocalStorage(profile: ProfileDto): Promise<ProfileDto> {
       }
     }
     if (moved) writeStorage('localStorage', LEGACY_BASE_CV_KEY, null)
-  }
-
-  const achievements = readStorage('localStorage', LEGACY_ACHIEVEMENTS_KEY)
-  if (achievements !== null) {
-    profile = await saveAchievements(achievements)
-    writeStorage('localStorage', LEGACY_ACHIEVEMENTS_KEY, null)
   }
   return profile
 }

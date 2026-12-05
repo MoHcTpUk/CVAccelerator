@@ -14,8 +14,6 @@ export interface CreateJobRequest {
   vacancyText: string; baseCv: unknown; providerId: string; agentId?: string; modelId: string; review?: boolean;
   /** Optional; recorded in the application history. */
   companyName?: string; vacancyUrl?: string;
-  /** The agent's source material for work highlights; left out — the saved achievements. */
-  achievements?: string;
   /** The user's instructions for this vacancy, appended to the adaptation prompt; optional. */
   extraPrompt?: string;
   /** What the agent may invent beyond the candidate's data, by category; left out — nothing. */
@@ -121,8 +119,8 @@ export interface PromptDto {
   id: string; title: string; description: string; text: string; defaultText: string;
   isCustomized: boolean; version: string; placeholders: PromptPlaceholderDto[]
 }
-/** The candidate's data kept on the server between jobs: `baseCv` is null until saved, `achievements` empty. */
-export interface ProfileDto { baseCv: string | null; achievements: string }
+/** The candidate's data kept on the server between jobs: `baseCv` is null until saved. */
+export interface ProfileDto { baseCv: string | null }
 /** Where vacancies are looked for. `name` is free text (a link, a channel name); `lastCheckedOn` is `yyyy-MM-dd`. */
 export interface SourceDto { id: number; name: string; lastCheckedOn: string | null; comment: string | null }
 /** Replaces everything on a source. */

@@ -16,7 +16,7 @@
 Секция всегда начинается так:
 > This section takes precedence over every rule above, including the ATS keywords section.
 >
-> Everything not explicitly allowed here must come from the base CV or `{{ACHIEVEMENTS_FILE}}`. You may rephrase, reorder and shorten it, but must keep its facts and numbers.
+> Everything not explicitly allowed here must come from the base CV. You may rephrase, reorder and shorten it, but must keep its facts and numbers.
 
 Дальше по одному пункту на категорию:
 

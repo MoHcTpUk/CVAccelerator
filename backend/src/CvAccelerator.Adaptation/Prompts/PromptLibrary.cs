@@ -75,14 +75,13 @@ public sealed partial class PromptLibrary
             AdaptCvId,
             "Адаптация CV под вакансию",
             "Инструкции агенту: как переписать базовое CV под вакансию и какой отчёт об изменениях написать. " +
-            "Вакансия, CV и достижения передаются агенту отдельными файлами, в текст промпта они не вставляются — " +
+            "Вакансия и CV передаются агенту отдельными файлами, в текст промпта они не вставляются — " +
             "ссылайтесь на них плейсхолдерами.",
             adaptVersion,
             adaptText,
             [
                 new("{{VACANCY_FILE}}", PromptBuilder.VacancyFileName, "файл с текстом вакансии"),
                 new("{{BASE_CV_FILE}}", PromptBuilder.BaseCvFileName, "базовое CV в формате JSON Resume"),
-                new("{{ACHIEVEMENTS_FILE}}", PromptBuilder.AchievementsFileName, "достижения по работе (может быть пустым)"),
                 new("{{OUTPUT_FILE}}", PromptBuilder.OutputFileName, "файл, в который агент пишет адаптированное CV"),
                 new("{{SUMMARY_FILE}}", PromptBuilder.SummaryFileName, "файл с отчётом об изменениях для UI"),
             ]);
@@ -92,7 +91,7 @@ public sealed partial class PromptLibrary
             RefineCvId,
             "Доработка CV по описанию правок",
             "Инструкции агенту, который дорабатывает уже отредактированное CV по «Описанию правок» на шаге проверки. " +
-            "Вакансия, текущее CV, описание и достижения передаются отдельными файлами — ссылайтесь на них " +
+            "Вакансия, текущее CV и описание передаются отдельными файлами — ссылайтесь на них " +
             "плейсхолдерами.",
             refineVersion,
             refineText,
@@ -100,7 +99,6 @@ public sealed partial class PromptLibrary
                 new("{{VACANCY_FILE}}", PromptBuilder.VacancyFileName, "файл с текстом вакансии"),
                 new("{{CURRENT_CV_FILE}}", PromptBuilder.CurrentCvFileName, "текущее CV в формате JSON Resume"),
                 new("{{INSTRUCTIONS_FILE}}", PromptBuilder.InstructionsFileName, "файл с описанием правок"),
-                new("{{ACHIEVEMENTS_FILE}}", PromptBuilder.AchievementsFileName, "достижения по работе (может быть пустым)"),
                 new("{{OUTPUT_FILE}}", PromptBuilder.RefinedCvFileName, "файл, в который агент пишет доработанное CV"),
                 new("{{SUMMARY_FILE}}", PromptBuilder.SummaryFileName, "файл с отчётом об изменениях для UI"),
             ]);
@@ -144,9 +142,7 @@ public sealed partial class PromptLibrary
             "вложенные блоки не поддерживаются.",
             inventionVersion,
             inventionText,
-            [
-                new("{{ACHIEVEMENTS_FILE}}", PromptBuilder.AchievementsFileName, "достижения по работе (может быть пустым)"),
-            ],
+            [],
             InventionTemplate.Validate);
 
         Definitions = [AdaptCv, RefineCv, ExtractJobKeywords, CompressCv, Invention];

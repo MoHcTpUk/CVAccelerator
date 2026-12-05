@@ -36,7 +36,6 @@ public static class InfrastructureServiceCollectionExtensions
             .Validate(o => o.IgnoredCheckInterval > TimeSpan.Zero, "Applications:IgnoredCheckInterval must be positive.")
             .ValidateOnStart();
         services.Configure<PromptsOptions>(configuration.GetSection(PromptsOptions.SectionName));
-        services.Configure<AchievementsOptions>(configuration.GetSection(AchievementsOptions.SectionName));
 
         services.TryAddSingleton(TimeProvider.System);
         services.TryAddSingleton<IProcessRunner, CliWrapProcessRunner>();

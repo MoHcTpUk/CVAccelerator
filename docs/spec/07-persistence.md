@@ -1,6 +1,6 @@
 # 07. Персистентность (PostgreSQL)
 
-В БД живёт всё долговременное: история подач (с PDF и итоговым CV), тексты пользователя (базовое CV, достижения,
+В БД живёт всё долговременное: история подач (с PDF и итоговым CV), тексты пользователя (базовое CV,
 правки промптов), источники вакансий. Задачи и их PDF — **только в памяти** ([F30](02-pipeline-jobs.md#F30)).
 
 Текущая реализация: `backend/src/CvAccelerator.Infrastructure/{Database,Applications,UserTexts,Sources}/`;
@@ -107,8 +107,8 @@ ALTER TABLE applications ALTER COLUMN cv_json DROP NOT NULL, ALTER COLUMN pdf DR
 ## F84. Хранилище текстов пользователя
 
 Таблица `user_texts`: `Get` → `text` или `null`; `Save` → `INSERT … ON CONFLICT (key) DO UPDATE SET text, updated_at = now()`;
-`Delete` → `bool`. Ключи — [F12](01-domain-model.md#F12). Пустая строка — валидное значение (например,
-очищенные достижения хранятся как `""` и потому не переимпортируются, [F86](#F86)).
+`Delete` → `bool`. Ключи — [F12](01-domain-model.md#F12). Пустая строка — валидное значение. Наследуемая запись
+`achievements` (прежние заметки о работе) больше не читается и не удаляется ([F8](01-domain-model.md#F8)).
 
 ---
 
@@ -132,9 +132,7 @@ ALTER TABLE applications ALTER COLUMN cv_json DROP NOT NULL, ALTER COLUMN pdf DR
 1. **Промпты:** `Prompts:Directory` (`~/.cv-accelerator/prompts`; в Docker `/data/prompts`), каждый `<id>.md`:
    CRLF → LF; если текст непуст и записи `prompt:<id>` нет — сохранить; в любом случае файл переименовать в
    `<id>.md.imported` (чтобы сброшенный промпт не вернулся).
-2. **Достижения:** если `Achievements:DefaultFile` задан и записи `achievements` в БД нет — прочитать файл, обрезать,
-   сохранить; файл не трогается.
-3. **Из браузера** (не сервер): `localStorage` `cvacc.baseCv` / `cvacc.achievements` переносит UI ([F117](09-frontend.md#F117)).
+2. **Из браузера** (не сервер): `localStorage` `cvacc.baseCv` переносит UI ([F117](09-frontend.md#F117)).
 
 ---
 

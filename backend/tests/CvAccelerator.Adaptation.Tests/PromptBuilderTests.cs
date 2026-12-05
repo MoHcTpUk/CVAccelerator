@@ -34,7 +34,7 @@ public sealed class PromptBuilderTests
     [Fact]
     public async Task Refine_prompt_with_one_page_has_the_char_limit()
     {
-        var prompt = await TestPrompts.Builder(3500).BuildRefineAsync("vacancy", Cv, "shorter", "", onePage: true, CancellationToken.None);
+        var prompt = await TestPrompts.Builder(3500).BuildRefineAsync("vacancy", Cv, "shorter", onePage: true, CancellationToken.None);
 
         Assert.Contains("at most 3500 characters of visible text", prompt.Text);
         Assert.DoesNotContain("10%", prompt.Text);
@@ -43,7 +43,7 @@ public sealed class PromptBuilderTests
     [Fact]
     public async Task Refine_prompt_without_one_page_has_no_limit()
     {
-        var prompt = await TestPrompts.Builder(3500).BuildRefineAsync("vacancy", Cv, "shorter", "", onePage: false, CancellationToken.None);
+        var prompt = await TestPrompts.Builder(3500).BuildRefineAsync("vacancy", Cv, "shorter", onePage: false, CancellationToken.None);
 
         Assert.DoesNotContain("A4", prompt.Text);
         Assert.DoesNotContain("3500", prompt.Text);
@@ -58,8 +58,64 @@ public sealed class PromptBuilderTests
         Assert.Contains("at most 4000 characters", prompt.Text);
     }
 
+    [Fact]
+    public async Task Adapt_and_refine_get_no_achievements_file()
+    {
+        var builder = TestPrompts.Builder();
+
+        var adapt = await builder.BuildAsync(Request(onePage: false), null, CancellationToken.None);
+        var refine = await builder.BuildRefineAsync("vacancy", Cv, "shorter", onePage: false, CancellationToken.None);
+
+        Assert.Equal(["vacancy.txt", "base-cv.json"], adapt.Attachments.Select(a => a.FileName));
+        Assert.Equal(["vacancy.txt", "current-cv.json", "instructions.txt"], refine.Attachments.Select(a => a.FileName));
+        foreach (var prompt in new[] { adapt, refine })
+        {
+            Assert.DoesNotContain("{{ACHIEVEMENTS_FILE}}", prompt.Text);
+            Assert.DoesNotContain("achievements.md", prompt.Text);
+        }
+    }
+
+    [Fact]
+    public void No_prompt_offers_the_achievements_placeholder()
+    {
+        Assert.All(
+            TestPrompts.Library().Definitions,
+            d => Assert.DoesNotContain(d.Placeholders, p => p.Name == "{{ACHIEVEMENTS_FILE}}"));
+    }
+
+    [Fact]
+    public async Task Saved_edits_with_the_old_placeholder_get_the_cv_file()
+    {
+        var texts = new Texts(new Dictionary<string, string>
+        {
+            ["prompt:adapt-cv"] = "Adapt using `{{ACHIEVEMENTS_FILE}}` and `{{BASE_CV_FILE}}`.",
+            ["prompt:invention"] = "Facts come from the base CV or `{{ACHIEVEMENTS_FILE}}`.",
+            ["prompt:refine-cv"] = "Refine using `{{ACHIEVEMENTS_FILE}}`.",
+        });
+        var builder = new Prompts.PromptBuilder(new Prompts.PromptLibrary(texts));
+
+        var adapt = await builder.BuildAsync(Request(onePage: false), null, CancellationToken.None);
+        var refine = await builder.BuildRefineAsync("vacancy", Cv, "shorter", onePage: false, CancellationToken.None);
+
+        Assert.DoesNotContain("{{ACHIEVEMENTS_FILE}}", adapt.Text);
+        Assert.Contains("Adapt using `base-cv.json` and `base-cv.json`.", adapt.Text);
+        Assert.Contains("Facts come from the base CV or `base-cv.json`.", adapt.Text);
+        Assert.DoesNotContain("{{ACHIEVEMENTS_FILE}}", refine.Text);
+        Assert.Contains("Refine using `current-cv.json`.", refine.Text);
+    }
+
     private static AdaptationRequest Request(bool onePage) =>
         new("We need C#", Cv, "fake", null, "model", OnePage: onePage);
+
+    private sealed class Texts(Dictionary<string, string> texts) : Core.UserTexts.IUserTextStore
+    {
+        public Task<string?> GetAsync(string key, CancellationToken ct = default) =>
+            Task.FromResult(texts.TryGetValue(key, out var text) ? text : null);
+
+        public Task SaveAsync(string key, string text, CancellationToken ct = default) => Task.CompletedTask;
+
+        public Task<bool> DeleteAsync(string key, CancellationToken ct = default) => Task.FromResult(false);
+    }
 }
 
 public sealed class CompressPromptTests

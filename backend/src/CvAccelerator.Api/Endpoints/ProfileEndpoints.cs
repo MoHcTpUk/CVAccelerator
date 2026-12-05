@@ -6,7 +6,7 @@ using CvAccelerator.Core.UserTexts;
 namespace CvAccelerator.Api.Endpoints;
 
 /// <summary>
-/// The base CV and the achievements the UI edits in «Исходные данные» and saves as the user types; kept in the
+/// The base CV the UI edits in «Исходные данные» and saves as the user types; kept in the
 /// database. Each save returns the whole profile.
 /// </summary>
 public static class ProfileEndpoints
@@ -18,7 +18,6 @@ public static class ProfileEndpoints
         var profile = api.MapGroup("/profile");
         profile.MapGet("/", GetAsync);
         profile.MapPut("/base-cv", UpdateBaseCvAsync);
-        profile.MapPut("/achievements", UpdateAchievementsAsync);
         return api;
     }
 
@@ -42,14 +41,6 @@ public static class ProfileEndpoints
         return TypedResults.Ok(await ReadAsync(store, ct).ConfigureAwait(false));
     }
 
-    /// <summary>Any text, an empty one too: then a job gets no achievements.</summary>
-    private static async Task<IResult> UpdateAchievementsAsync(
-        UpdateProfileTextRequest body, IUserTextStore store, CancellationToken ct)
-    {
-        await store.SaveAsync(UserTextKeys.Achievements, ValidateText(body.Text), ct).ConfigureAwait(false);
-        return TypedResults.Ok(await ReadAsync(store, ct).ConfigureAwait(false));
-    }
-
     private static string ValidateText(string? text) =>
         text switch
         {
@@ -59,7 +50,5 @@ public static class ProfileEndpoints
         };
 
     private static async Task<ProfileDto> ReadAsync(IUserTextStore store, CancellationToken ct) =>
-        new(
-            await store.GetAsync(UserTextKeys.BaseCv, ct).ConfigureAwait(false),
-            await store.GetAsync(UserTextKeys.Achievements, ct).ConfigureAwait(false) ?? "");
+        new(await store.GetAsync(UserTextKeys.BaseCv, ct).ConfigureAwait(false));
 }

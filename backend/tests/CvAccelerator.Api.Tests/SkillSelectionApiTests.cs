@@ -231,7 +231,6 @@ public sealed class SkillSelectionApiTests
             providerId = ApiFactory.ProviderId,
             modelId = ApiFactory.ModelId,
             review,
-            achievements = "",
             onePage = false,
             selectSkills,
             invention = new { skills = inventSkills },

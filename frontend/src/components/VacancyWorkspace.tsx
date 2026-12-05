@@ -12,12 +12,10 @@ import { useNow } from '../hooks/useNow'
 import { usePdfBlob } from '../hooks/usePdfBlob'
 import { validateCv } from '../lib/cvValidation'
 import { formatDuration } from '../lib/format'
-import { ACHIEVEMENTS_TAB, BASE_CV_TAB, COMMENT_TAB, EXTRA_PROMPT_TAB, focusStep, INPUT_TAB, jobLabels, panelId, plannedSteps, tabId } from '../lib/pipeline'
+import { BASE_CV_TAB, COMMENT_TAB, EXTRA_PROMPT_TAB, focusStep, INPUT_TAB, jobLabels, panelId, plannedSteps, tabId } from '../lib/pipeline'
 import { primeSounds } from '../lib/sounds'
 import { stepLabel } from '../lib/stepLabels'
 import { vacancyPanelId, vacancyTabId, type VacancyChanges, type VacancyTab } from '../lib/vacancyTabs'
-import { filledAchievements, parseAchievements } from '../lib/achievements'
-import { AchievementsEditor } from './AchievementsEditor'
 import { AdaptButton } from './AdaptButton'
 import { BaseCvInput } from './BaseCvInput'
 import { CancelButton } from './CancelButton'
@@ -41,15 +39,14 @@ import { VacancyMetaInput } from './VacancyMetaInput'
 const CvReviewPanel = lazy(() => import('./CvReviewPanel'))
 
 /**
- * What all vacancies share. The base CV and the achievements belong to the candidate, not to a vacancy: they are kept
- * on the server and saved as the user types. The provider, agent, model, review and page limit choices apply to the next
+ * What all vacancies share. The base CV belongs to the candidate, not to a vacancy: it is kept on the server and saved
+ * as the user types. The provider, agent, model, review and page limit choices apply to the next
  * start.
  */
 export interface SharedInput {
   baseCv: AutosavedText
   /** The base CV as saved on the server; undefined until loaded. */
   savedBaseCv: string | undefined
-  achievements: AutosavedText
   profileError: unknown
   providers: ProviderDto[] | undefined
   providersError: Error | null
@@ -79,7 +76,7 @@ interface Props {
 export function VacancyWorkspace({ tab, hidden, onChange, shared, onOpenApplication }: Props) {
   const { jobId, vacancyText, companyName, vacancyUrl, comment } = tab
   const extraPrompt = tab.extraPrompt ?? ''
-  const { baseCv, savedBaseCv, achievements, llm, review, onePage, selectSkills, invention } = shared
+  const { baseCv, savedBaseCv, llm, review, onePage, selectSkills, invention } = shared
   const cv = validateCv(baseCv.value)
   const scope = useId()
 
@@ -107,9 +104,6 @@ export function VacancyWorkspace({ tab, hidden, onChange, shared, onOpenApplicat
       ...(companyName.trim() && { companyName: companyName.trim() }),
       ...(vacancyUrl.trim() && { vacancyUrl: vacancyUrl.trim() }),
       ...(extraPrompt.trim() && { extraPrompt: extraPrompt.trim() }),
-      // Always sent, an empty one too: the field may be ahead of the saved text the server would use instead. The
-      // server joins the jobs into one text for the prompt.
-      achievements: achievements.value,
     }
   }
 
@@ -167,7 +161,6 @@ export function VacancyWorkspace({ tab, hidden, onChange, shared, onOpenApplicat
   const applicationId = current?.applicationId ?? null
   const hasComment = comment.trim() !== ''
   const hasExtraPrompt = extraPrompt.trim() !== ''
-  const achievementJobs = filledAchievements(parseAchievements(achievements.value)).length
 
   const steps = current?.steps ?? plannedSteps(review)
   // The score belongs to the review; a job without one shows it next to the result.
@@ -193,13 +186,6 @@ export function VacancyWorkspace({ tab, hidden, onChange, shared, onOpenApplicat
       status: hasExtraPrompt ? 'Succeeded' : 'Pending',
       statusLabel: hasExtraPrompt ? 'Заполнено' : 'Не заполнено',
       hint: 'Необязательно',
-    },
-    {
-      id: ACHIEVEMENTS_TAB,
-      label: 'Достижения по работе',
-      status: achievementJobs > 0 ? 'Succeeded' : 'Pending',
-      statusLabel: achievementJobs > 0 ? 'Заполнено' : 'Не заполнено',
-      hint: achievementJobs > 0 ? `Мест работы: ${achievementJobs}` : 'Необязательно',
     },
     ...steps.map(step => ({
       id: step.name,
@@ -284,15 +270,6 @@ export function VacancyWorkspace({ tab, hidden, onChange, shared, onOpenApplicat
       <div className="form fill-form">
         <ExtraPromptInput value={extraPrompt} onChange={value => onChange({ extraPrompt: value })} />
       </div>
-    </>
-  )
-
-  const renderAchievements = () => (
-    <>
-      <div className="panel-header">
-        <h2>Достижения по работе</h2>
-      </div>
-      <AchievementsEditor text={achievements} />
     </>
   )
 
@@ -415,11 +392,9 @@ export function VacancyWorkspace({ tab, hidden, onChange, shared, onOpenApplicat
               ? renderBaseCv()
               : selected === EXTRA_PROMPT_TAB
                 ? renderExtraPrompt()
-                : selected === ACHIEVEMENTS_TAB
-                  ? renderAchievements()
-                  : selectedStep
-                    ? renderStep(selectedStep)
-                    : renderInput()}
+                : selectedStep
+                  ? renderStep(selectedStep)
+                  : renderInput()}
         </section>
       </main>
       {/* Provider, agent, model, the review toggle and the start, cancel and reset buttons stay in reach on every tab. */}

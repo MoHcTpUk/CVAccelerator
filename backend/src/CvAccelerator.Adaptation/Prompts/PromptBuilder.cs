@@ -26,7 +26,6 @@ public sealed class PromptBuilder(PromptLibrary library, IOptions<CompressOption
 {
     public const string VacancyFileName = "vacancy.txt";
     public const string BaseCvFileName = "base-cv.json";
-    public const string AchievementsFileName = "achievements.md";
     public const string CurrentCvFileName = "current-cv.json";
     public const string InstructionsFileName = "instructions.txt";
     public const string OutputFileName = "adapted-cv.json";
@@ -71,12 +70,10 @@ public sealed class PromptBuilder(PromptLibrary library, IOptions<CompressOption
         if (!string.IsNullOrWhiteSpace(request.ExtraPrompt))
             text += $"\n\n## {ExtraPromptHeading}\n{request.ExtraPrompt.Trim()}\n";
 
-        // The achievements file is attached even when empty: the prompt refers to it.
         LlmAttachment[] attachments =
         [
             new(VacancyFileName, request.VacancyText),
             new(BaseCvFileName, CvJson.Serialize(request.BaseCv)),
-            new(AchievementsFileName, request.Achievements),
         ];
 
         return new AdaptationPrompt(
@@ -84,31 +81,28 @@ public sealed class PromptBuilder(PromptLibrary library, IOptions<CompressOption
     }
 
     /// <summary>
-    /// The "refine-cv" prompt: the already adapted (and possibly hand-edited) CV plus the user's instructions and
-    /// achievements. <paramref name="onePage"/> appends the page limit (<see cref="AdaptationRequest.OnePage"/>).
+    /// The "refine-cv" prompt: the already adapted (and possibly hand-edited) CV plus the user's instructions.
+    /// <paramref name="onePage"/> appends the page limit (<see cref="AdaptationRequest.OnePage"/>).
     /// </summary>
     public Task<AdaptationPrompt> BuildRefineAsync(
         string vacancyText,
         CvDocument currentCv,
         string instructions,
-        string achievements,
         bool onePage,
         CancellationToken ct) =>
-        BuildRefineAsync(vacancyText, currentCv, instructions, achievements, onePage, null, ct);
+        BuildRefineAsync(vacancyText, currentCv, instructions, onePage, null, ct);
 
     /// <param name="selection">The user's choice of vacancy skills: the terms to keep and the ones never to add.</param>
     public async Task<AdaptationPrompt> BuildRefineAsync(
         string vacancyText,
         CvDocument currentCv,
         string instructions,
-        string achievements,
         bool onePage,
         SkillSelection? selection,
         CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(currentCv);
         ArgumentNullException.ThrowIfNull(instructions);
-        ArgumentNullException.ThrowIfNull(achievements);
 
         var prompt = await library.GetAsync(library.RefineCv, ct).ConfigureAwait(false);
         var text = ApplyPlaceholders(prompt);
@@ -122,7 +116,6 @@ public sealed class PromptBuilder(PromptLibrary library, IOptions<CompressOption
             new(VacancyFileName, vacancyText),
             new(CurrentCvFileName, CvJson.Serialize(currentCv)),
             new(InstructionsFileName, instructions),
-            new(AchievementsFileName, achievements),
         ];
 
         return new AdaptationPrompt(text, attachments, RefinedCvFileName, SummaryFileName, prompt.Version);
@@ -259,7 +252,7 @@ public sealed class PromptBuilder(PromptLibrary library, IOptions<CompressOption
                 : "- `secondary`: use these terms only if space allows after every `must_include` term, under the rules above.\n")
             + (forbidden.Count == 0
                 ? ""
-                : $"- `forbidden`: never mention these terms anywhere in the visible text, even if they are in the base CV or `{AchievementsFileName}`: leave them out of `skills`, `basics.summary` and `work[].highlights`.\n");
+                : $"- `forbidden`: never mention these terms anywhere in the visible text, even if they are in the base CV: leave them out of `skills`, `basics.summary` and `work[].highlights`.\n");
         var roleRule = role is null
             ? ""
             : "- Put `role` into `basics.label`: word for word if the vacancy and the base CV share a language, otherwise translated.\n";
@@ -359,7 +352,18 @@ public sealed class PromptBuilder(PromptLibrary library, IOptions<CompressOption
         ApplyPlaceholders(prompt, $"<!-- prompt: {prompt.Version} -->\n{prompt.Text}");
 
     private static string ApplyPlaceholders(PromptState prompt, string text) =>
-        prompt.Definition.Placeholders.Aggregate(
-            text,
-            (current, placeholder) => current.Replace(placeholder.Name, placeholder.Value, StringComparison.Ordinal));
+        prompt.Definition.Placeholders
+            .Aggregate(
+                text,
+                (current, placeholder) => current.Replace(placeholder.Name, placeholder.Value, StringComparison.Ordinal))
+            .Replace(LegacyAchievementsPlaceholder, LegacyAchievementsValue(prompt.Definition), StringComparison.Ordinal);
+
+    /// <summary>
+    /// The placeholder of the removed achievements notes, which the user's saved edit of a prompt may still contain: it
+    /// becomes the CV the facts now come from, so the agent never gets it unreplaced. Can go once no such edits remain.
+    /// </summary>
+    internal const string LegacyAchievementsPlaceholder = "{{ACHIEVEMENTS_FILE}}";
+
+    private static string LegacyAchievementsValue(PromptDefinition definition) =>
+        definition.Id is PromptLibrary.RefineCvId or PromptLibrary.CompressCvId ? CurrentCvFileName : BaseCvFileName;
 }

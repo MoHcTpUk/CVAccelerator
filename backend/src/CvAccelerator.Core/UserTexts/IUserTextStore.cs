@@ -1,8 +1,8 @@
 namespace CvAccelerator.Core.UserTexts;
 
 /// <summary>
-/// Texts the user edits in the UI and keeps between jobs, by key (<see cref="UserTextKeys"/>): the base CV, the
-/// achievements and the edits of the AI prompts. Kept in the application database.
+/// Texts the user edits in the UI and keeps between jobs, by key (<see cref="UserTextKeys"/>): the base CV and the
+/// edits of the AI prompts. Kept in the application database.
 /// </summary>
 public interface IUserTextStore
 {
@@ -20,9 +20,6 @@ public static class UserTextKeys
 {
     /// <summary>The base CV, JSON Resume as the user wrote it.</summary>
     public const string BaseCv = "base-cv";
-
-    /// <summary>The user's notes on achievements and completed tasks («Достижения по работе»).</summary>
-    public const string Achievements = "achievements";
 
     /// <summary>The user's text of an AI prompt; none — the prompt uses its built-in default.</summary>
     public static string Prompt(string promptId)

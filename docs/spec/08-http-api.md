@@ -46,12 +46,12 @@ REST + JSON поверх ASP.NET Core Minimal API; UI использует то�
 ```json
 { "vacancyText": "string?", "baseCv": {…} | "json-string", "providerId": "string", "agentId": "string?",
   "modelId": "string", "review": false, "companyName": "string?", "vacancyUrl": "string?",
-  "achievements": "string?", "extraPrompt": "string?",
+  "extraPrompt": "string?",
   "invention": { "skills": false, "metrics": false, "achievements": false }, "onePage": true,
   "selectSkills": false }
 ```
 `selectSkills` (по умолчанию `false`) — пауза после извлечения навыков вакансии до `POST /api/jobs/{id}/skills`
-([F96a](#F96a)).
+([F96a](#F96a)). Неизвестные поля (например, `achievements` от старого клиента) игнорируются.
 **Ответ:** `202 { "jobId": "<32 hex>" }`, `Location: /api/jobs/{id}`.
 **Ошибки:** 400 — провайдер/агент/модель ([F45](03-adaptation.md#F45)), `baseCv` (обязательно / тип / разбор), длины
 (`companyName` ≤ 200, `vacancyUrl` ≤ 1000, `extraPrompt` ≤ 4000 — «<field>: не длиннее N символов»); 503 — очередь полна.
@@ -271,11 +271,9 @@ PromptDto { id, title, description, text, defaultText, isCustomized, version,
 <a id="F106"></a>
 ## F106. Профиль кандидата: `/api/profile`
 
-- `GET` → `200 { baseCv: string|null, achievements: string }` (`baseCv` — как ввёл пользователь, `null` пока не
-  сохранено; `achievements` — `""` пока не сохранены).
+- `GET` → `200 { baseCv: string|null }` (`baseCv` — как ввёл пользователь, `null` пока не сохранено).
 - `PUT /base-cv` `{ text }` → `null` → 400 «text: поле обязательно»; > 100 000 → 400; не парсится ([F2](01-domain-model.md#F2))
   → 400 «text: <msg>»; сохраняется **исходный текст** (не нормализуется) → `200` профиль.
-- `PUT /achievements` `{ text }` → любой текст, включая пустой, ≤ 100 000 → `200` профиль.
 
 ---
 

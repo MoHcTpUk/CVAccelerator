@@ -14,13 +14,14 @@ public sealed class InventionPromptTests
     {
         var prompt = await TestPrompts.Builder().BuildAsync(Request(null), null, CancellationToken.None);
 
-        Assert.Contains("<!-- prompt: invention v1 -->\n## Invented content", prompt.Text);
+        Assert.Contains("<!-- prompt: invention v2 -->\n## Invented content", prompt.Text);
         Assert.Contains("Do NOT add skills", prompt.Text);
         Assert.Contains("Do NOT invent or change metrics", prompt.Text);
         Assert.Contains("Do NOT invent achievements", prompt.Text);
-        Assert.Contains("`achievements.md`", prompt.Text);
+        Assert.Contains("must come from the base CV.", prompt.Text);
+        Assert.DoesNotContain("achievements.md", prompt.Text);
         Assert.DoesNotContain("{{", prompt.Text);
-        Assert.Equal("adapt-cv v7 + invention v1", prompt.Version);
+        Assert.Equal("adapt-cv v8 + invention v2", prompt.Version);
     }
 
     [Fact]
@@ -61,7 +62,7 @@ public sealed class InventionPromptTests
 
         Assert.Null(InventionTemplate.Validate(library.Invention.DefaultText));
         Assert.Contains(library.Definitions, d => d.Id == "invention");
-        Assert.Equal("invention v1", library.Invention.DefaultVersion);
+        Assert.Equal("invention v2", library.Invention.DefaultVersion);
     }
 
     private static AdaptationRequest Request(InventionPolicy? invention) =>

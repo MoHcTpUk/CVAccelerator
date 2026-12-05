@@ -7,7 +7,7 @@ public sealed class ApplicationsOptions
 
     /// <summary>
     /// PostgreSQL connection string (Npgsql) of the database that keeps the application history and the user's texts
-    /// (base CV, achievements, prompt edits).
+    /// (base CV, prompt edits).
     /// Empty — host, port, database, login and password come from the <c>PG*</c> variables (set from <c>.env</c>, see
     /// <c>POSTGRES_*</c> there), or <c>.pgpass</c>.
     /// </summary>

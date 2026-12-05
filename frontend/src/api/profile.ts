@@ -9,8 +9,3 @@ export function getProfile(signal?: AbortSignal): Promise<ProfileDto> {
 export function saveBaseCv(text: string): Promise<ProfileDto> {
   return putJson<ProfileDto>('/api/profile/base-cv', { text })
 }
-
-/** Any text, an empty one too; returns the whole profile. */
-export function saveAchievements(text: string): Promise<ProfileDto> {
-  return putJson<ProfileDto>('/api/profile/achievements', { text })
-}

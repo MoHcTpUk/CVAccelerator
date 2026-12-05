@@ -7,7 +7,6 @@ using CvAccelerator.Core.Cv;
 using CvAccelerator.Core.Jobs;
 using CvAccelerator.Core.Pipeline;
 using CvAccelerator.Core.Scoring;
-using CvAccelerator.Core.UserTexts;
 using Microsoft.Extensions.Options;
 using Microsoft.Net.Http.Headers;
 
@@ -58,7 +57,6 @@ public static class JobsEndpoints
     private static async Task<IResult> CreateAsync(
         CreateJobRequest body,
         LlmProviderCatalog providers,
-        IUserTextStore userTexts,
         IPipelineRunner pipeline,
         IJobStore store,
         IJobQueue queue,
@@ -83,12 +81,8 @@ public static class JobsEndpoints
         var review = body.Review ?? false;
         // Without a vacancy text the base CV is used as is: the "adapt" step does not call the LLM.
         var vacancyText = string.IsNullOrWhiteSpace(body.VacancyText) ? "" : body.VacancyText;
-        // A left out field falls back to the saved achievements (the UI always sends its field, an empty one too). The
-        // jobs are joined into one text once, so a refinement gets the same one.
-        var achievements = AchievementsText.ToPromptText(body.Achievements
-            ?? await userTexts.GetAsync(UserTextKeys.Achievements, ct).ConfigureAwait(false));
         var request = new AdaptationRequest(
-            vacancyText, baseCv, providerId, agentId, modelId, review, companyName, vacancyUrl, achievements,
+            vacancyText, baseCv, providerId, agentId, modelId, review, companyName, vacancyUrl,
             extraPrompt, body.Invention, body.OnePage ?? true, body.SelectSkills ?? false);
         // Without a review the "review" step passes instantly: it is not shown.
         var stepNames = review

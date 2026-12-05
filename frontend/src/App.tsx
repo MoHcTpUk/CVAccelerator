@@ -10,7 +10,7 @@ import { useAutosavedText } from './hooks/useAutosavedText'
 import { useCancelJob } from './hooks/useCancelJob'
 import { useLlmSelection } from './hooks/useLlmSelection'
 import { useLocalStorage } from './hooks/useLocalStorage'
-import { useProfile, useSaveAchievements, useSaveBaseCv } from './hooks/useProfile'
+import { useProfile, useSaveBaseCv } from './hooks/useProfile'
 import { useProviders } from './hooks/useProviders'
 import { useVacancyTabs } from './hooks/useVacancyTabs'
 import { validateCv } from './lib/cvValidation'
@@ -45,11 +45,10 @@ export default function App() {
     setView('history')
   }
 
-  // Shared by all vacancies; «Сброс» of a vacancy drops only an unsaved (invalid) CV and keeps the achievements.
+  // Shared by all vacancies; «Сброс» of a vacancy drops only an unsaved (invalid) CV.
   const profile = useProfile()
   const savedBaseCv = profile.data && (profile.data.baseCv ?? '')
   const baseCv = useAutosavedText(savedBaseCv, useSaveBaseCv(), isValidCv)
-  const achievements = useAutosavedText(profile.data?.achievements, useSaveAchievements())
 
   const providers = useProviders()
   const llm = useLlmSelection(providers.data)
@@ -63,7 +62,6 @@ export default function App() {
   const shared: SharedInput = {
     baseCv,
     savedBaseCv,
-    achievements,
     profileError: profile.error,
     providers: providers.data,
     providersError: providers.error,

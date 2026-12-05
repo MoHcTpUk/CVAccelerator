@@ -32,7 +32,8 @@ public sealed class SkillSelectionPromptTests
         Assert.Contains("\"Terraform\"", section);
         Assert.Contains("\"Kubernetes\"", section);
         Assert.Contains("\"role\": \"Backend Engineer\"", section);
-        Assert.Contains("even if they are in the base CV", section);
+        Assert.Contains("even if they are in the base CV:", section);
+        Assert.DoesNotContain("achievements.md", prompt.Text);
         Assert.True(prompt.Text.IndexOf("## Invented content", StringComparison.Ordinal)
             < prompt.Text.IndexOf(SelectionHeading, StringComparison.Ordinal));
         Assert.DoesNotContain("## ATS keywords to cover", prompt.Text);
@@ -133,7 +134,7 @@ public sealed class SkillSelectionPromptTests
         var selection = new SkillSelection(["Terraform"], ["Kubernetes"], UnselectedAllowed: false);
 
         var prompt = await TestPrompts.Builder().BuildRefineAsync(
-            "vacancy", Cv, "shorter", "", onePage: true, selection, CancellationToken.None);
+            "vacancy", Cv, "shorter", onePage: true, selection, CancellationToken.None);
 
         var section = Section(prompt.Text);
         Assert.Contains("\"Terraform\"", section);

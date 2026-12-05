@@ -36,7 +36,7 @@ public sealed class CvRefinementService(PromptBuilder promptBuilder, ILlmClient 
 
         var prompt = await promptBuilder
             .BuildRefineAsync(
-                request.VacancyText, currentCv, instructions, request.Achievements, request.OnePage, selection, cancellationToken)
+                request.VacancyText, currentCv, instructions, request.OnePage, selection, cancellationToken)
             .ConfigureAwait(false);
 
         var directory = Directory.CreateDirectory(Path.Combine(workDir.FullName, DirectoryName));
