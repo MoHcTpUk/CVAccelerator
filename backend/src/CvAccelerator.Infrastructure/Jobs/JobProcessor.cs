@@ -116,7 +116,12 @@ public sealed partial class JobProcessor(
                 WorkDir = workspace.Directory,
                 Progress = new SyncProgress<StepProgress>(p => ApplyProgress(id, p)),
                 ResumeAfterStep = resumeAfter,
-                StepSucceeded = (step, artifacts, _) => SaveStepArtifactAsync(id, step.Name, step.Writes, artifacts),
+                StepSucceeded = async (step, artifacts, _) =>
+                {
+                    await SaveStepArtifactAsync(id, step.Name, step.Writes, artifacts).ConfigureAwait(false);
+                    if (step.Name == CheckpointSteps.ExtractKeywords)
+                        await SaveKeywordsAsync(id, artifacts).ConfigureAwait(false);
+                },
             };
             if (afterSkills)
             {
@@ -382,6 +387,29 @@ public sealed partial class JobProcessor(
         catch (Exception ex)
         {
             LogStepArtifactFailed(step, ex);
+        }
+    }
+
+    /// <summary>
+    /// Keeps the extracted terms (and a preset choice) on the job as soon as they are known, so the UI shows them on the
+    /// "extract-keywords" step whatever the job's outcome, and the user can regenerate with an edited choice.
+    /// </summary>
+    private async Task SaveKeywordsAsync(JobId id, ArtifactBag artifacts)
+    {
+        if (!artifacts.TryGet(ArtifactKeys.JobKeywords, out var keywords))
+            return;
+
+        artifacts.TryGet(ArtifactKeys.SkillSelection, out var selection);
+        try
+        {
+            await store.UpdateAsync(
+                id,
+                s => s with { JobKeywords = keywords, SkillSelection = selection ?? s.SkillSelection },
+                CancellationToken.None).ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            LogStepArtifactFailed(CheckpointSteps.ExtractKeywords, ex);
         }
     }
 

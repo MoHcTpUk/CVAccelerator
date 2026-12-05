@@ -1,4 +1,5 @@
 using CvAccelerator.Core.Cv;
+using CvAccelerator.Core.Scoring;
 
 namespace CvAccelerator.Core.Jobs;
 
@@ -19,7 +20,12 @@ namespace CvAccelerator.Core.Jobs;
 /// </param>
 /// <param name="SelectSkills">
 /// Pause after the "extract-keywords" step until the user chooses which vacancy skills to claim
-/// (<see cref="Scoring.SkillSelection"/>). <c>false</c> — no pause, the terms are only a hint for the ATS score.
+/// (<see cref="SkillSelection"/>). <c>false</c> — no pause, the terms are only a hint for the ATS score.
+/// </param>
+/// <param name="PresetSkills">
+/// The vacancy terms and the skill choice taken from an earlier job of this vacancy: the "extract-keywords" step uses
+/// them instead of calling the LLM and does not pause, whatever <paramref name="SelectSkills"/> is. <c>null</c> — the
+/// terms are extracted.
 /// </param>
 public sealed record AdaptationRequest(
     string VacancyText,
@@ -33,7 +39,14 @@ public sealed record AdaptationRequest(
     string ExtraPrompt = "",
     InventionPolicy? Invention = null,
     bool OnePage = true,
-    bool SelectSkills = false);
+    bool SelectSkills = false,
+    PresetSkills? PresetSkills = null);
+
+/// <summary>
+/// The vacancy terms and the user's choice among them, given when the job is created (a regeneration with an edited
+/// choice). <see cref="Keywords"/> are sanitized (<see cref="JobKeywords.Sanitized"/>).
+/// </summary>
+public sealed record PresetSkills(JobKeywords Keywords, SkillSelection Selection);
 
 /// <summary>Categories of content the agent may invent when they are absent from the candidate's data.</summary>
 public sealed record InventionPolicy(bool Skills = false, bool Metrics = false, bool Achievements = false)

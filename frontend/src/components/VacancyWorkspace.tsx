@@ -10,6 +10,7 @@ import { isNotFound, useJob } from '../hooks/useJob'
 import type { LlmSelectionState } from '../hooks/useLlmSelection'
 import { useNow } from '../hooks/useNow'
 import { usePdfBlob } from '../hooks/usePdfBlob'
+import { hasVacancy } from '../lib/adaptConditions'
 import { validateCv } from '../lib/cvValidation'
 import { formatDuration } from '../lib/format'
 import { BASE_CV_TAB, COMMENT_TAB, EXTRA_PROMPT_TAB, focusStep, INPUT_TAB, jobLabels, panelId, plannedSteps, tabId } from '../lib/pipeline'
@@ -25,7 +26,7 @@ import { ExtraPromptInput } from './ExtraPromptInput'
 import { InventionSelect } from './InventionSelect'
 import { LlmSelector } from './LlmSelector'
 import { PdfPreview } from './PdfPreview'
-import { SkillSelectionPanel } from './SkillSelectionPanel'
+import { SkillSelectionPanel, type SkillChoice, type SkillRegeneration } from './SkillSelectionPanel'
 import { SkillViolationsNotice } from './SkillViolationsNotice'
 import { PipelineTabs, type PipelineTab } from './PipelineTabs'
 import { ResetButton } from './ResetButton'
@@ -117,6 +118,19 @@ export function VacancyWorkspace({ tab, hidden, onChange, shared, onOpenApplicat
   }
 
   const current = jobId !== null && !jobNotFound ? job.data : undefined
+
+  // A new job with the shown job's vacancy terms and an edited choice: no extraction, no pause for the choice.
+  const regenerate = ({ selected, excluded }: SkillChoice) => {
+    const request = buildRequest()
+    if (!request || !current?.jobKeywords) return
+    primeSounds()
+    cancelJob.reset()
+    submitApplication.reset()
+    createJob.mutate(
+      { ...request, skills: { keywords: current.jobKeywords, selected, excluded } },
+      { onSuccess: response => onChange({ jobId: response.jobId }) },
+    )
+  }
   useCompletionSound(current)
   // A rejected POST is about the latest attempt, so it hides the previous job's failure.
   const jobError = !createJob.error && current?.status === 'Failed' ? current.error : null
@@ -154,6 +168,19 @@ export function VacancyWorkspace({ tab, hidden, onChange, shared, onOpenApplicat
       current?.status === 'Succeeded' &&
       createJob.data?.jobId === current.id &&
       JSON.stringify(createJob.variables) === JSON.stringify(buildRequest()),
+  }
+  const skillRegeneration: SkillRegeneration = {
+    onRegenerate: regenerate,
+    disabledReason:
+      current?.status === 'Queued' || current?.status === 'Running'
+        ? 'Задача ещё выполняется: перегенерировать можно после её завершения или отмены.'
+        : !hasVacancy({ vacancyText })
+          ? 'Нет текста вакансии.'
+          : !buildRequest()
+            ? 'Заполните базовое CV и выберите провайдера и модель.'
+            : null,
+    pending: createJob.isPending,
+    inventSkills: invention.skills,
   }
   const cvReady = cv.status === 'valid'
   // The vacancy is optional: without it the base CV is exported as is.
@@ -319,6 +346,9 @@ export function VacancyWorkspace({ tab, hidden, onChange, shared, onOpenApplicat
           )}
           {step.name === 'extract-keywords' && current.status === 'AwaitingSkills' && (
             <SkillSelectionPanel key={current.id} job={current} />
+          )}
+          {step.name === 'extract-keywords' && current.status !== 'AwaitingSkills' && current.jobKeywords && (
+            <SkillSelectionPanel key={current.id} job={current} regeneration={skillRegeneration} />
           )}
           {step.status === 'Pending' && current.status !== 'Failed' && current.status !== 'Cancelled' && (
             <div className="placeholder">Шаг начнётся после завершения предыдущих.</div>

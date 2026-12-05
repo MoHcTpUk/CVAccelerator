@@ -81,9 +81,10 @@ public static class JobsEndpoints
         var review = body.Review ?? false;
         // Without a vacancy text the base CV is used as is: the "adapt" step does not call the LLM.
         var vacancyText = string.IsNullOrWhiteSpace(body.VacancyText) ? "" : body.VacancyText;
+        var presetSkills = ParsePresetSkills(body.Skills, vacancyText, body.Invention);
         var request = new AdaptationRequest(
             vacancyText, baseCv, providerId, agentId, modelId, review, companyName, vacancyUrl,
-            extraPrompt, body.Invention, body.OnePage ?? true, body.SelectSkills ?? false);
+            extraPrompt, body.Invention, body.OnePage ?? true, body.SelectSkills ?? false, presetSkills);
         // Without a review the "review" step passes instantly: it is not shown.
         var stepNames = review
             ? pipeline.StepNames
@@ -339,28 +340,10 @@ public static class JobsEndpoints
         if (request is null)
             return NotFound();
 
-        SkillSelection selection;
-        try
-        {
-            selection = SkillSelection.Create(job.JobKeywords, body.Selected, request.Invention?.Skills ?? false, body.Excluded);
-        }
-        catch (SkillSelectionConflictException)
-        {
-            throw new BadRequestException("excluded: навык не может быть одновременно выбран и исключён");
-        }
-        catch (ArgumentException e) when (e.ParamName == "excluded")
-        {
-            throw new BadRequestException("excluded: можно исключить только навыки, извлечённые из вакансии");
-        }
-        catch (ArgumentException)
-        {
-            throw new BadRequestException("selected: можно выбрать только навыки, извлечённые из вакансии");
-        }
+        var selection = CreateSelection(job.JobKeywords, body.Selected, request.Invention?.Skills ?? false, body.Excluded, "");
 
         var step = job.PausedAtStep ?? ExtractKeywordsStep.StepName;
-        var total = selection.Selected.Count + selection.Unselected.Count + selection.Excluded.Count;
-        var message = $"Выбрано навыков: {selection.Selected.Count} из {total}"
-            + (selection.Excluded.Count > 0 ? $", исключено: {selection.Excluded.Count}" : "");
+        var message = ExtractKeywordsStep.DescribeChoice(selection);
         // The status guard makes the transition atomic: a second confirmation gets a conflict.
         try
         {
@@ -401,6 +384,57 @@ public static class JobsEndpoints
         }
 
         return TypedResults.Accepted(JobPath(jobId), new CreateJobResponse(jobId.ToString()));
+    }
+
+    /// <summary><see cref="SkillSelection.Create"/> with its errors as 400; <paramref name="prefix"/> goes before the field names.</summary>
+    private static SkillSelection CreateSelection(
+        JobKeywords keywords, IReadOnlyList<string> selected, bool unselectedAllowed, IReadOnlyList<string>? excluded, string prefix)
+    {
+        try
+        {
+            return SkillSelection.Create(keywords, selected, unselectedAllowed, excluded);
+        }
+        catch (SkillSelectionConflictException)
+        {
+            throw new BadRequestException($"{prefix}excluded: навык не может быть одновременно выбран и исключён");
+        }
+        catch (ArgumentException e) when (e.ParamName == "excluded")
+        {
+            throw new BadRequestException($"{prefix}excluded: можно исключить только навыки, извлечённые из вакансии");
+        }
+        catch (ArgumentException)
+        {
+            throw new BadRequestException($"{prefix}selected: можно выбрать только навыки, извлечённые из вакансии");
+        }
+    }
+
+    /// <summary>
+    /// The terms and the choice of an earlier job (<see cref="CreateJobRequest.Skills"/>); <c>null</c> when not given.
+    /// The terms are sanitized as for a choice in the pause; the selected and excluded ones must be among them.
+    /// </summary>
+    private static PresetSkills? ParsePresetSkills(PresetSkillsRequest? skills, string vacancyText, InventionPolicy? invention)
+    {
+        if (skills is null)
+            return null;
+        if (vacancyText.Length == 0)
+            throw new BadRequestException("skills: без текста вакансии навыки не выбираются");
+        if (skills.Keywords is null)
+            throw new BadRequestException("skills.keywords: поле обязательно");
+        if (skills.Selected is null)
+            throw new BadRequestException("skills.selected: поле обязательно");
+
+        var keywords = new JobKeywords
+        {
+            Role = skills.Keywords.Role,
+            RequiredSkills = skills.Keywords.RequiredSkills ?? [],
+            PreferredSkills = skills.Keywords.PreferredSkills ?? [],
+            Keywords = skills.Keywords.Keywords ?? [],
+        }.Sanitized();
+        if (keywords.AllTerms().Count == 0)
+            throw new BadRequestException("skills.keywords: нет ни одного навыка");
+
+        var selection = CreateSelection(keywords, skills.Selected, invention?.Skills ?? false, skills.Excluded, "skills.");
+        return new PresetSkills(keywords, selection);
     }
 
     private static async Task<IResult> CancelAsync(

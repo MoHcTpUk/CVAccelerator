@@ -13,7 +13,8 @@ namespace CvAccelerator.Api.Contracts;
 /// absent from the candidate's data, per category (default: nothing). <see cref="OnePage"/> — the CV must fit one A4
 /// page (default: yes); <c>false</c> drops the page limit from the agent's prompts and lets the PDF have several pages.
 /// <see cref="SelectSkills"/> pauses the job after the vacancy skills are extracted until
-/// <c>POST /api/jobs/{id}/skills</c> (default: no pause).
+/// <c>POST /api/jobs/{id}/skills</c> (default: no pause). <see cref="Skills"/> — the terms of an earlier job and an
+/// edited choice among them: the job uses them instead of extracting the terms and does not pause for a choice.
 /// An empty <see cref="VacancyText"/> makes a PDF of
 /// the base CV without adaptation.
 /// </summary>
@@ -29,7 +30,24 @@ public sealed record CreateJobRequest(
     string? ExtraPrompt = null,
     InventionPolicy? Invention = null,
     bool? OnePage = null,
-    bool? SelectSkills = null);
+    bool? SelectSkills = null,
+    PresetSkillsRequest? Skills = null);
+
+/// <summary>
+/// <see cref="CreateJobRequest.Skills"/>: the vacancy terms as an earlier job returned them (<see cref="JobKeywordsDto"/>)
+/// and the choice among them, as in <see cref="SelectSkillsRequest"/>.
+/// </summary>
+public sealed record PresetSkillsRequest(
+    PresetKeywordsRequest? Keywords,
+    IReadOnlyList<string>? Selected,
+    IReadOnlyList<string>? Excluded = null);
+
+/// <summary>The vacancy terms of <see cref="PresetSkillsRequest"/>, in the naming of <see cref="JobKeywordsDto"/>.</summary>
+public sealed record PresetKeywordsRequest(
+    string? Role,
+    IReadOnlyList<string>? RequiredSkills,
+    IReadOnlyList<string>? PreferredSkills,
+    IReadOnlyList<string>? Keywords);
 
 public sealed record CreateJobResponse(string JobId);
 

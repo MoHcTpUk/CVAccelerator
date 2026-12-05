@@ -155,6 +155,9 @@ public sealed record JobSnapshot
             VacancyUrl = request.VacancyUrl,
             OnePage = request.OnePage,
             Invention = request.Invention,
+            // A preset choice is known up front: the UI shows it before the job runs.
+            JobKeywords = request.PresetSkills?.Keywords,
+            SkillSelection = request.PresetSkills?.Selection,
             Steps = [.. stepNames.Select(name => new JobStepSnapshot(name, JobStepStatus.Pending, null, null, null))],
         };
     }

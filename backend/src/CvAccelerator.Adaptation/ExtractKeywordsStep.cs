@@ -12,7 +12,8 @@ namespace CvAccelerator.Adaptation;
 /// user makes it; the choice is put in as <see cref="ArtifactKeys.SkillSelection"/> on resume. The terms only improve
 /// the adaptation: without a vacancy the LLM is not called, and an extraction error leaves the job without terms (and
 /// without a pause), with a warning in the step's progress. In the LLM-free mode (<see cref="CopyBaseCvStep"/> in
-/// <c>Pipeline:Steps</c>) the step does nothing: there is no adaptation to choose skills for.
+/// <c>Pipeline:Steps</c>) the step does nothing: there is no adaptation to choose skills for. A regeneration with an
+/// edited choice (<see cref="AdaptationRequest.PresetSkills"/>) takes the terms and the choice from the request.
 /// </summary>
 /// <param name="pipeline">The configured steps; <c>null</c> — the LLM-free mode is not detected.</param>
 public sealed partial class ExtractKeywordsStep(
@@ -29,6 +30,8 @@ public sealed partial class ExtractKeywordsStep(
     public const string NoAdaptationMessage = "Адаптация выключена (copy-base-cv): навыки не извлекаются";
 
     public const string NotExtractedMessage = "Навыки вакансии не извлечены, адаптация пойдёт без них";
+
+    public const string PresetMessage = "Навыки и выбор взяты из предыдущего запуска";
 
     public string Name => StepName;
 
@@ -49,6 +52,15 @@ public sealed partial class ExtractKeywordsStep(
         if (LlmFree)
         {
             context.Progress.Report(new StepProgress(StepName, StepState.Running, NoAdaptationMessage));
+            return;
+        }
+
+        if (context.Request.PresetSkills is { } preset)
+        {
+            // A regeneration with an edited choice: the terms and the choice are given, nothing to extract or ask.
+            context.Artifacts.Set(ArtifactKeys.JobKeywords, preset.Keywords);
+            context.Artifacts.Set(ArtifactKeys.SkillSelection, preset.Selection);
+            context.Progress.Report(new StepProgress(StepName, StepState.Running, $"{PresetMessage}. {DescribeChoice(preset.Selection)}"));
             return;
         }
 
@@ -89,6 +101,16 @@ public sealed partial class ExtractKeywordsStep(
 
     private static string Describe(JobKeywords keywords) =>
         $"Извлечено навыков: {keywords.AllTerms().Count}";
+
+    /// <summary>"Выбрано навыков: 3 из 10, исключено: 1", as on the confirmation of the choice.</summary>
+    public static string DescribeChoice(SkillSelection selection)
+    {
+        ArgumentNullException.ThrowIfNull(selection);
+
+        var total = selection.Selected.Count + selection.Unselected.Count + selection.Excluded.Count;
+        return $"Выбрано навыков: {selection.Selected.Count} из {total}"
+            + (selection.Excluded.Count > 0 ? $", исключено: {selection.Excluded.Count}" : "");
+    }
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Vacancy keywords not extracted; adapting the CV without the list")]
     private partial void LogKeywordsNotExtracted(Exception exception);

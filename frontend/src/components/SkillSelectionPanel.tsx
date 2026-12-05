@@ -2,18 +2,48 @@ import { useState } from 'react'
 import type { JobDto } from '../api/types'
 import { useSelectSkills } from '../hooks/useReview'
 
-interface Props {
-  job: JobDto
-}
-
 /** What the user wants for a vacancy skill: claim it, leave it to the agent, or keep it out of the CV. */
 type Choice = 'selected' | 'unselected' | 'excluded'
 
+/** The choice to send: the selected and the excluded terms, the rest is left to the agent. */
+export interface SkillChoice {
+  selected: string[]
+  excluded: string[]
+}
+
+/** Regeneration of the CV with an edited choice, once the job is past the pause (or never paused). */
+export interface SkillRegeneration {
+  /** Starts a new job with the job's terms and this choice. */
+  onRegenerate: (choice: SkillChoice) => void
+  /** Why a new job cannot be started now (e.g. the job is still running); null — it can. */
+  disabledReason: string | null
+  pending: boolean
+  /** Whether the new job may use unselected skills: the skill invention chosen in the footer. */
+  inventSkills: boolean
+}
+
+interface Props {
+  job: JobDto
+  /** Set once the job no longer waits for the choice: the panel shows the choice made and offers to regenerate. */
+  regeneration?: SkillRegeneration
+}
+
+/** The job's choice as toggles: unselected terms are left out of the map. */
+function initialChoices(job: JobDto): Map<string, Choice> {
+  const selection = job.skillSelection
+  if (!selection) return new Map()
+  return new Map<string, Choice>([
+    ...selection.selected.map(t => [t, 'selected'] as const),
+    ...(selection.excluded ?? []).map(t => [t, 'excluded'] as const),
+  ])
+}
+
 /**
- * The pause after the vacancy skills are extracted: for each skill the user picks a three-way toggle —
- * claim it in the CV, leave it to the agent, or exclude it — and goes on.
+ * The vacancy skills with a three-way toggle each — claim it in the CV, leave it to the agent, or exclude it. While the
+ * job waits for the choice, the user confirms it and the job goes on. Afterwards the panel shows the choice the CV was
+ * made with, and an edited choice starts a new job with the same terms (`regeneration`).
  */
-export function SkillSelectionPanel({ job }: Props) {
+export function SkillSelectionPanel({ job, regeneration }: Props) {
   const keywords = job.jobKeywords
   const groups = keywords
     ? [
@@ -23,10 +53,13 @@ export function SkillSelectionPanel({ job }: Props) {
       ].filter(g => g.terms.length > 0)
     : []
   const all = groups.flatMap(g => g.terms)
-  // Everything is left to the agent at first; only the other choices are kept.
-  const [choices, setChoices] = useState<ReadonlyMap<string, Choice>>(() => new Map())
+  // Everything is left to the agent at first (or as the job's choice); only the other choices are kept.
+  const [choices, setChoices] = useState<ReadonlyMap<string, Choice>>(() => initialChoices(job))
   const confirm = useSelectSkills(job.id)
+  const pending = regeneration ? regeneration.pending : confirm.isPending
+  const inventSkills = regeneration ? regeneration.inventSkills : job.invention.skills
 
+  // Terms compare case-insensitively on the server; the job's choice keeps the extracted spelling.
   const choiceOf = (term: string): Choice => choices.get(term) ?? 'unselected'
   const choose = (term: string, choice: Choice) =>
     setChoices(previous => {
@@ -39,6 +72,7 @@ export function SkillSelectionPanel({ job }: Props) {
   // "Все на усмотрение" keeps the exclusions: they are a deliberate choice.
   const unselectAll = () =>
     setChoices(previous => new Map([...previous].filter(([, choice]) => choice === 'excluded')))
+  const resetToJob = () => setChoices(initialChoices(job))
 
   if (groups.length === 0) return <p className="hint">Навыки вакансии не извлечены.</p>
 
@@ -47,7 +81,7 @@ export function SkillSelectionPanel({ job }: Props) {
     {
       choice: 'unselected',
       icon: '~',
-      title: job.invention.skills
+      title: inventSkills
         ? 'На усмотрение агента: использует, если хватит места'
         : 'На усмотрение агента: без придумывания навыков не попадёт в CV',
     },
@@ -55,11 +89,22 @@ export function SkillSelectionPanel({ job }: Props) {
   ]
   const selected = all.filter(t => choiceOf(t) === 'selected')
   const excluded = all.filter(t => choiceOf(t) === 'excluded')
+  const initial = initialChoices(job)
+  const changed = all.some(t => (initial.get(t) ?? 'unselected') !== choiceOf(t))
   return (
     <section className="skill-selection" aria-label="Выбор навыков вакансии">
+      {regeneration && (
+        <p className="hint">
+          {job.skillSelection
+            ? 'С этим выбором навыков сделано CV.'
+            : 'Навыки не выбирались: все были на усмотрение агента.'}{' '}
+          Измените выбор и перегенерируйте CV: запустится новая адаптация с текущими настройками, без повторного
+          извлечения навыков.
+        </p>
+      )}
       <p className="hint">
         «В CV» (✓) — навык обязательно попадёт в CV, даже если его нет в базовом CV.{' '}
-        {job.invention.skills
+        {inventSkills
           ? '«На усмотрение» (~) — агент может использовать навык, если хватит места.'
           : '«На усмотрение» (~) — навык не попадёт в CV, даже если он есть в базовом CV.'}{' '}
         «Исключить» (✕) — навык не попадёт в CV ни при каких настройках, даже если он есть в базовом CV.
@@ -71,9 +116,15 @@ export function SkillSelectionPanel({ job }: Props) {
         <button type="button" className="link-button" onClick={unselectAll}>
           Все на усмотрение
         </button>
+        {regeneration && changed && (
+          <button type="button" className="link-button" onClick={resetToJob}>
+            Вернуть выбор задачи
+          </button>
+        )}
         <span className="hint">
           В CV {selected.length} из {all.length}
           {excluded.length > 0 && `, исключено ${excluded.length}`}
+          {regeneration && changed && ' · выбор изменён'}
         </span>
       </div>
       {groups.map(group => (
@@ -91,7 +142,7 @@ export function SkillSelectionPanel({ job }: Props) {
                       role="radio"
                       className={`skill-toggle-option ${option.choice}`}
                       aria-checked={choice === option.choice}
-                      disabled={confirm.isPending}
+                      disabled={pending}
                       title={option.title}
                       aria-label={option.title}
                       onClick={() => choose(term, option.choice)}
@@ -106,20 +157,34 @@ export function SkillSelectionPanel({ job }: Props) {
           })}
         </fieldset>
       ))}
-      {confirm.error && (
+      {!regeneration && confirm.error && (
         <div role="alert" className="field-error">
           Не удалось подтвердить выбор: {confirm.error.message}
         </div>
       )}
       <div className="review-actions">
-        <button
-          type="button"
-          className="button primary"
-          disabled={confirm.isPending}
-          onClick={() => confirm.mutate({ selected, excluded })}
-        >
-          {confirm.isPending ? 'Отправка…' : 'Продолжить'}
-        </button>
+        {regeneration ? (
+          <>
+            {regeneration.disabledReason && <span className="hint">{regeneration.disabledReason}</span>}
+            <button
+              type="button"
+              className="button primary"
+              disabled={pending || regeneration.disabledReason !== null}
+              onClick={() => regeneration.onRegenerate({ selected, excluded })}
+            >
+              {pending ? 'Запуск…' : 'Перегенерировать с этим выбором'}
+            </button>
+          </>
+        ) : (
+          <button
+            type="button"
+            className="button primary"
+            disabled={pending}
+            onClick={() => confirm.mutate({ selected, excluded })}
+          >
+            {pending ? 'Отправка…' : 'Продолжить'}
+          </button>
+        )}
       </div>
     </section>
   )

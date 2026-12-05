@@ -48,8 +48,14 @@ REST + JSON поверх ASP.NET Core Minimal API; UI использует то�
   "modelId": "string", "review": false, "companyName": "string?", "vacancyUrl": "string?",
   "extraPrompt": "string?",
   "invention": { "skills": false, "metrics": false, "achievements": false }, "onePage": true,
-  "selectSkills": false }
+  "selectSkills": false,
+  "skills": { "keywords": { "role": "string?", "requiredSkills": [], "preferredSkills": [], "keywords": [] },
+              "selected": [], "excluded": [] } }
 ```
+`skills` (необязательно) — перегенерация с изменённым выбором: термины прошлой задачи (`jobKeywords` из
+[F97](#F97)) и выбор среди них, как в [F96a](#F96a). Задача не извлекает навыки и не останавливается на выбор.
+400 — нет `vacancyText`, нет `skills.keywords`/`skills.selected`, нет терминов, навык не из `keywords`, навык и выбран,
+и исключён.
 `selectSkills` (по умолчанию `false`) — пауза после извлечения навыков вакансии до `POST /api/jobs/{id}/skills`
 ([F96a](#F96a)). Неизвестные поля (например, `achievements` от старого клиента) игнорируются.
 **Ответ:** `202 { "jobId": "<32 hex>" }`, `Location: /api/jobs/{id}`.

@@ -222,6 +222,81 @@ public sealed class SkillSelectionApiTests
         Assert.Null(await store.GetAsync(snapshot.Id));
     }
 
+    [Fact]
+    public async Task Finished_job_without_a_choice_keeps_the_extracted_skills()
+    {
+        using var factory = new ApiFactory { FakePdf = true };
+        factory.Llm.KeywordsJson = KeywordsJson;
+        factory.Llm.AdaptedCv = AdaptedWithKubernetes;
+        var client = factory.CreateClient();
+
+        var id = await CreateAsync(client, review: false, selectSkills: false);
+        var done = await WaitForAsync(client, id, "Succeeded");
+
+        Assert.Equal(["Terraform", "Kubernetes"], Strings(done["jobKeywords"]!["requiredSkills"]));
+        Assert.Null(done["skillSelection"]);
+    }
+
+    [Fact]
+    public async Task Regeneration_with_a_preset_choice_skips_the_extraction_and_the_pause()
+    {
+        using var factory = new ApiFactory { FakePdf = true };
+        factory.Llm.KeywordsJson = KeywordsJson;
+        factory.Llm.AdaptedCv = AdaptedWithKubernetes;
+        var client = factory.CreateClient();
+
+        var created = await client.PostAsJsonAsync("/api/jobs", PresetBody(
+            selected: ["terraform"], excluded: ["Kafka"]));
+        Assert.Equal(HttpStatusCode.Accepted, created.StatusCode);
+        var id = (string)(await created.Content.ReadFromJsonAsync<JsonObject>())!["jobId"]!;
+
+        var review = await WaitForAsync(client, id, "AwaitingReview");
+        Assert.DoesNotContain("job-keywords.json", factory.Llm.Calls);
+        var selection = review["skillSelection"]!;
+        Assert.Equal(["Terraform"], Strings(selection["selected"]));
+        Assert.Equal(["Kubernetes"], Strings(selection["unselected"]));
+        Assert.Equal(["Kafka"], Strings(selection["excluded"]));
+        Assert.Equal(["Terraform", "Kubernetes"], Strings(review["jobKeywords"]!["requiredSkills"]));
+        var extract = review["steps"]!.AsArray().Single(s => (string?)s!["name"] == "extract-keywords")!;
+        Assert.Equal("Succeeded", (string?)extract["status"]);
+        Assert.StartsWith("Навыки и выбор взяты из предыдущего запуска", (string?)extract["message"]);
+        Assert.Matches(@"""forbidden"":\s*\[[^\]]*""Kafka""", AdaptPrompt(factory));
+    }
+
+    [Fact]
+    public async Task Preset_choice_with_an_unknown_skill_is_rejected()
+    {
+        using var factory = new ApiFactory();
+        var client = factory.CreateClient();
+
+        var created = await client.PostAsJsonAsync("/api/jobs", PresetBody(selected: ["Go"], excluded: []));
+
+        Assert.Equal(HttpStatusCode.BadRequest, created.StatusCode);
+    }
+
+    private static object PresetBody(string[] selected, string[] excluded) => new
+    {
+        vacancyText = "We need Terraform",
+        baseCv = new { basics = new { name = "Jane" } },
+        providerId = ApiFactory.ProviderId,
+        modelId = ApiFactory.ModelId,
+        review = true,
+        onePage = false,
+        selectSkills = true,
+        skills = new
+        {
+            keywords = new
+            {
+                role = "Dev",
+                requiredSkills = new[] { "Terraform", "Kubernetes" },
+                preferredSkills = new[] { "Kafka" },
+                keywords = Array.Empty<string>(),
+            },
+            selected,
+            excluded,
+        },
+    };
+
     private static async Task<string> CreateAsync(HttpClient client, bool review, bool? selectSkills, bool inventSkills = false)
     {
         var created = await client.PostAsJsonAsync("/api/jobs", new

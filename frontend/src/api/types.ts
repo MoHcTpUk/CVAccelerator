@@ -22,7 +22,14 @@ export interface CreateJobRequest {
   onePage?: boolean;
   /** Pause after the vacancy skills are extracted until the user chooses which to claim; left out — no pause. */
   selectSkills?: boolean;
+  /**
+   * Regenerate with an edited choice: the terms of an earlier job and the choice among them. The job uses them instead of
+   * extracting the terms and does not pause for a choice.
+   */
+  skills?: PresetSkillsRequest;
 }
+/** The terms as an earlier job returned them (`JobDto.jobKeywords`) and the choice among them, as on confirmation. */
+export interface PresetSkillsRequest { keywords: JobKeywordsDto; selected: string[]; excluded: string[] }
 export interface CreateJobResponse { jobId: string }
 /** The vacancy terms extracted for the job; in `AwaitingSkills` — what the user chooses from. */
 export interface JobKeywordsDto { role: string | null; requiredSkills: string[]; preferredSkills: string[]; keywords: string[] }
