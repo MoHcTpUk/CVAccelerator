@@ -10,8 +10,8 @@ interface Props {
 type Choice = 'selected' | 'unselected' | 'excluded'
 
 /**
- * The pause after the vacancy skills are extracted: the user marks the skills to claim in the CV, excludes the ones
- * that must not be in it, and goes on.
+ * The pause after the vacancy skills are extracted: for each skill the user picks a three-way toggle —
+ * claim it in the CV, leave it to the agent, or exclude it — and goes on.
  */
 export function SkillSelectionPanel({ job }: Props) {
   const keywords = job.jobKeywords
@@ -41,26 +41,37 @@ export function SkillSelectionPanel({ job }: Props) {
 
   if (groups.length === 0) return <p className="hint">Навыки вакансии не извлечены.</p>
 
+  const options: readonly { choice: Choice; icon: string; title: string }[] = [
+    { choice: 'selected', icon: '✓', title: 'В CV: навык обязательно попадёт в CV' },
+    {
+      choice: 'unselected',
+      icon: '~',
+      title: job.invention.skills
+        ? 'На усмотрение агента: использует, если хватит места'
+        : 'На усмотрение агента: без придумывания навыков не попадёт в CV',
+    },
+    { choice: 'excluded', icon: '✕', title: 'Исключить: навык не попадёт в CV' },
+  ]
   const selected = all.filter(t => choiceOf(t) === 'selected')
   const excluded = all.filter(t => choiceOf(t) === 'excluded')
   return (
     <section className="skill-selection" aria-label="Выбор навыков вакансии">
       <p className="hint">
-        Отмеченные навыки обязательно попадут в CV, даже если их нет в базовом CV.{' '}
+        «В CV» (✓) — навык обязательно попадёт в CV, даже если его нет в базовом CV.{' '}
         {job.invention.skills
-          ? 'Неотмеченные агент может использовать, если хватит места.'
-          : 'Неотмеченные не попадут в CV, даже если они есть в базовом CV.'}{' '}
-        Исключённые (✕) не попадут в CV ни при каких настройках, даже если они есть в базовом CV.
+          ? '«На усмотрение» (~) — агент может использовать навык, если хватит места.'
+          : '«На усмотрение» (~) — навык не попадёт в CV, даже если он есть в базовом CV.'}{' '}
+        «Исключить» (✕) — навык не попадёт в CV ни при каких настройках, даже если он есть в базовом CV.
       </p>
       <div className="skill-selection-actions">
         <button type="button" className="link-button" onClick={() => setChoices(new Map())}>
-          Отметить все
+          Все в CV
         </button>
         <button type="button" className="link-button" onClick={unselectAll}>
-          Снять все
+          Все на усмотрение
         </button>
         <span className="hint">
-          Отмечено {selected.length} из {all.length}
+          В CV {selected.length} из {all.length}
           {excluded.length > 0 && `, исключено ${excluded.length}`}
         </span>
       </div>
@@ -69,29 +80,26 @@ export function SkillSelectionPanel({ job }: Props) {
           <legend>{group.title}</legend>
           {group.terms.map(term => {
             const choice = choiceOf(term)
-            const isExcluded = choice === 'excluded'
             return (
-              <span key={term} className={isExcluded ? 'skill-term excluded' : 'skill-term'}>
-                <label className="checkbox">
-                  <input
-                    type="checkbox"
-                    checked={choice === 'selected'}
-                    disabled={confirm.isPending}
-                    onChange={e => choose(term, e.target.checked ? 'selected' : 'unselected')}
-                  />
-                  {term}
-                </label>
-                <button
-                  type="button"
-                  className="skill-exclude"
-                  aria-pressed={isExcluded}
-                  disabled={confirm.isPending}
-                  title={isExcluded ? 'Вернуть навык' : 'Исключить: навык не попадёт в CV'}
-                  aria-label={isExcluded ? `Вернуть навык ${term}` : `Исключить навык ${term}`}
-                  onClick={() => choose(term, isExcluded ? 'unselected' : 'excluded')}
-                >
-                  ✕
-                </button>
+              <span key={term} className={`skill-term ${choice}`}>
+                <span className="skill-toggle" role="radiogroup" aria-label={`Навык ${term}`}>
+                  {options.map(option => (
+                    <button
+                      key={option.choice}
+                      type="button"
+                      role="radio"
+                      className={`skill-toggle-option ${option.choice}`}
+                      aria-checked={choice === option.choice}
+                      disabled={confirm.isPending}
+                      title={option.title}
+                      aria-label={option.title}
+                      onClick={() => choose(term, option.choice)}
+                    >
+                      {option.icon}
+                    </button>
+                  ))}
+                </span>
+                <span className="skill-term-name">{term}</span>
               </span>
             )
           })}

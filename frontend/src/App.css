@@ -1656,33 +1656,68 @@ input[aria-invalid='true'] {
 .skill-term {
   display: inline-flex;
   align-items: center;
-  gap: 2px;
+  gap: 6px;
 }
 
-.skill-term.excluded .checkbox {
+.skill-term.excluded .skill-term-name {
   color: var(--muted);
   text-decoration: line-through;
 }
 
-.skill-exclude {
+.skill-term.unselected .skill-term-name {
+  color: var(--muted);
+}
+
+.skill-toggle {
+  display: inline-flex;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--bg);
+}
+
+.skill-toggle-option {
   border: none;
   background: none;
-  padding: 0 4px;
-  border-radius: 4px;
+  width: 20px;
+  height: 18px;
+  padding: 0;
   color: var(--muted);
   cursor: pointer;
-  font-size: 0.85em;
-  line-height: 1.4;
+  font-size: 0.75em;
+  line-height: 1;
+  opacity: 0.55;
 }
 
-.skill-exclude:hover,
-.skill-exclude:focus-visible {
-  color: var(--danger);
+.skill-toggle-option + .skill-toggle-option {
+  border-left: 1px solid var(--border);
 }
 
-.skill-exclude[aria-pressed='true'] {
-  background: var(--error-bg);
-  color: var(--danger);
+.skill-toggle-option:hover:not(:disabled),
+.skill-toggle-option:focus-visible {
+  opacity: 1;
+}
+
+.skill-toggle-option[aria-checked='true'] {
+  opacity: 1;
+  color: #fff;
+}
+
+.skill-toggle-option.selected[aria-checked='true'] {
+  background: var(--success);
+}
+
+.skill-toggle-option.unselected[aria-checked='true'] {
+  background: var(--muted);
+  color: var(--bg);
+}
+
+.skill-toggle-option.excluded[aria-checked='true'] {
+  background: var(--danger);
+}
+
+.skill-toggle-option:disabled {
+  cursor: default;
 }
 
 .skill-violations {
