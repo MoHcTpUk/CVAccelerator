@@ -196,6 +196,14 @@ export function VacancyWorkspace({ tab, hidden, onChange, shared, onOpenApplicat
   const steps = current?.steps ?? plannedSteps(review)
   // The score belongs to the review; a job without one shows it next to the result.
   const scoreStep = steps.some(s => s.name === 'review') ? 'review' : 'export-pdf'
+  const extraPromptTab: PipelineTab = {
+    id: EXTRA_PROMPT_TAB,
+    label: 'Инструкции для агента',
+    status: hasExtraPrompt ? 'Succeeded' : 'Pending',
+    statusLabel: hasExtraPrompt ? 'Заполнено' : 'Не заполнено',
+    hint: 'Необязательно',
+  }
+  const hasKeywordsStep = steps.some(s => s.name === 'extract-keywords')
   const tabs: PipelineTab[] = [
     {
       id: BASE_CV_TAB,
@@ -211,19 +219,17 @@ export function VacancyWorkspace({ tab, hidden, onChange, shared, onOpenApplicat
       statusLabel: inputReady ? 'Заполнено' : 'Не заполнено',
       hint: 'Вакансия и настройки',
     },
-    {
-      id: EXTRA_PROMPT_TAB,
-      label: 'Инструкции для агента',
-      status: hasExtraPrompt ? 'Succeeded' : 'Pending',
-      statusLabel: hasExtraPrompt ? 'Заполнено' : 'Не заполнено',
-      hint: 'Необязательно',
-    },
-    ...steps.map(step => ({
-      id: step.name,
-      label: stepLabel(step.name, stepOnePage, lengthLimit),
-      status: step.status,
-      hint: formatDuration(step.startedAt, step.finishedAt, now),
-    })),
+    ...(hasKeywordsStep ? [] : [extraPromptTab]),
+    // The agent's instructions go to the adaptation: their tab follows the skill extraction, which precedes it.
+    ...steps.flatMap(step => [
+      {
+        id: step.name,
+        label: stepLabel(step.name, stepOnePage, lengthLimit),
+        status: step.status,
+        hint: formatDuration(step.startedAt, step.finishedAt, now),
+      },
+      ...(step.name === 'extract-keywords' ? [extraPromptTab] : []),
+    ]),
     {
       id: COMMENT_TAB,
       label: 'Комментарий',
