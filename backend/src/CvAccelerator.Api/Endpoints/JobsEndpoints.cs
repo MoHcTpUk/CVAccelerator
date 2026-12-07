@@ -84,11 +84,12 @@ public static class JobsEndpoints
         var presetSkills = ParsePresetSkills(body.Skills, vacancyText, body.Invention);
         var request = new AdaptationRequest(
             vacancyText, baseCv, providerId, agentId, modelId, review, companyName, vacancyUrl,
-            extraPrompt, body.Invention, body.OnePage ?? true, body.SelectSkills ?? false, presetSkills);
-        // Without a review the "review" step passes instantly: it is not shown.
-        var stepNames = review
-            ? pipeline.StepNames
-            : pipeline.StepNames.Where(s => !string.Equals(s, ReviewStep.StepName, StringComparison.Ordinal));
+            extraPrompt, body.Invention, body.OnePage ?? true, body.SelectSkills ?? false, presetSkills,
+            body.Compress ?? true);
+        // Without a review the "review" step passes instantly: it is not shown. The same for "compress" when it is off.
+        var stepNames = pipeline.StepNames
+            .Where(s => review || !string.Equals(s, ReviewStep.StepName, StringComparison.Ordinal))
+            .Where(s => request.Compress || !string.Equals(s, CompressStep.StepName, StringComparison.Ordinal));
         // The limit is known up front, so the UI names it on the "compress" step before the CV is counted.
         var snapshot = JobSnapshot.CreateQueued(id, request, stepNames, timeProvider.GetUtcNow()) with
         {

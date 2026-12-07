@@ -7,7 +7,8 @@ namespace CvAccelerator.Adaptation;
 /// <summary>
 /// After the adaptation: shortens a one-page CV that is longer than the limit of visible characters
 /// (<see cref="CvCompressor"/>). A CV within the limit, or a job without the page limit, passes unchanged without an LLM
-/// call. Never fails the job except on cancellation: a CV still too long goes on with a warning in the step's progress,
+/// call, as does any CV when compression is off (<see cref="Core.Jobs.AdaptationRequest.Compress"/>; the step is then
+/// hidden from the job's steps). Never fails the job except on cancellation: a CV still too long goes on with a warning in the step's progress,
 /// and the PDF layout fit stays the last resort. With the user's skill choice, the result is checked against it
 /// (<see cref="SkillSelectionGuard"/>).
 /// </summary>
@@ -16,6 +17,8 @@ public sealed class CompressStep(CvCompressor compressor) : IPipelineStep
     public const string StepName = "compress";
 
     public const string NoLimitMessage = "Лимит страницы выключен: сжатие не требуется";
+
+    public const string DisabledMessage = "Сжатие выключено";
 
     public string Name => StepName;
 
@@ -47,7 +50,7 @@ public sealed class CompressStep(CvCompressor compressor) : IPipelineStep
         var report = selection is null ? null : CvAdaptationStep.CheckSkills(context, ref cv, selection);
         context.Artifacts.Set(ArtifactKeys.AdaptedCv, cv);
         context.Progress.Report(new StepProgress(
-            StepName, StepState.Running, Message(result), Summary: CvAdaptationStep.JoinReports(result.Summary, report)));
+            StepName, StepState.Running, context.Request.Compress ? Message(result) : DisabledMessage, Summary: CvAdaptationStep.JoinReports(result.Summary, report)));
     }
 
     private static string Message(CvCompression result) => result switch

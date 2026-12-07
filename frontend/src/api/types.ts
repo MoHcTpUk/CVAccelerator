@@ -22,6 +22,8 @@ export interface CreateJobRequest {
   onePage?: boolean;
   /** Pause after the vacancy skills are extracted until the user chooses which to claim; left out — no pause. */
   selectSkills?: boolean;
+  /** With `onePage`: shorten a CV over the character limit with the LLM; left out — yes. `false` — the step is skipped. */
+  compress?: boolean;
   /**
    * Regenerate with an edited choice: the terms of an earlier job and the choice among them. The job uses them instead of
    * extracting the terms and does not pause for a choice.

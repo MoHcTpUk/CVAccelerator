@@ -57,6 +57,9 @@ export interface SharedInput {
   /** «Уместить на 1 страницу»: the page limit for the agent and the PDF. */
   onePage: boolean
   onOnePageChange: (onePage: boolean) => void
+  /** «Сжать до лимита символов»: with the page limit, an LLM pass shortens a CV over the limit. */
+  compress: boolean
+  onCompressChange: (compress: boolean) => void
   /** «Выбрать навыки вакансии»: pause after the skills are extracted so the user chooses which to claim. */
   selectSkills: boolean
   onSelectSkillsChange: (selectSkills: boolean) => void
@@ -77,7 +80,7 @@ interface Props {
 export function VacancyWorkspace({ tab, hidden, onChange, shared, onOpenApplication }: Props) {
   const { jobId, vacancyText, companyName, vacancyUrl, comment } = tab
   const extraPrompt = tab.extraPrompt ?? ''
-  const { baseCv, savedBaseCv, llm, review, onePage, selectSkills, invention } = shared
+  const { baseCv, savedBaseCv, llm, review, onePage, compress, selectSkills, invention } = shared
   const cv = validateCv(baseCv.value)
   const scope = useId()
 
@@ -99,6 +102,7 @@ export function VacancyWorkspace({ tab, hidden, onChange, shared, onOpenApplicat
       modelId: llm.modelId,
       review,
       onePage,
+      compress,
       selectSkills,
       invention,
       // Empty fields are left out: they are optional.
@@ -453,6 +457,18 @@ export function VacancyWorkspace({ tab, hidden, onChange, shared, onOpenApplicat
         >
           <input type="checkbox" checked={onePage} onChange={e => shared.onOnePageChange(e.target.checked)} />
           Уместить на 1 страницу
+        </label>
+        <label
+          className="checkbox footer-checkbox"
+          title="Если CV длиннее лимита видимых символов, отдельный вызов LLM сокращает его. Без галочки шаг пропускается: CV идёт в PDF как есть, а уплотнение вёрстки остаётся."
+        >
+          <input
+            type="checkbox"
+            checked={compress}
+            disabled={!onePage}
+            onChange={e => shared.onCompressChange(e.target.checked)}
+          />
+          Сжать до лимита символов
         </label>
         <InventionSelect value={invention} onChange={shared.onInventionChange} />
         <div className="footer-actions">

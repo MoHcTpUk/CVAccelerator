@@ -13,7 +13,10 @@ namespace CvAccelerator.Adaptation;
 /// <param name="Cv">The compressed CV; the input CV when nothing was compressed.</param>
 /// <param name="Summary">Report for the user (Markdown, Russian); <c>null</c> when the LLM was not called.</param>
 /// <param name="Limit">Limit of visible characters; <c>null</c> when the job has no page limit.</param>
-/// <param name="Attempts">LLM calls made, failed ones included; 0 — the CV fit the limit or the job has no limit.</param>
+/// <param name="Attempts">
+/// LLM calls made, failed ones included; 0 — the CV fit the limit, the job has no limit or compression is off
+/// (<see cref="AdaptationRequest.Compress"/>).
+/// </param>
 /// <param name="LimitMet">The CV fits the limit (always <c>true</c> without one).</param>
 /// <param name="Error">Why the last attempt failed; <c>null</c> when none failed.</param>
 public sealed record CvCompression(
@@ -82,8 +85,8 @@ public sealed partial class CvCompressor(
             return new CvCompression(cv, null, before, before, null, 0, LimitMet: true);
 
         var limit = options.Value.MaxChars;
-        if (before <= limit)
-            return new CvCompression(cv, null, before, before, limit, 0, LimitMet: true);
+        if (!request.Compress || before <= limit)
+            return new CvCompression(cv, null, before, before, limit, 0, LimitMet: before <= limit);
 
         var maxAttempts = options.Value.MaxAttempts;
         var length = before;

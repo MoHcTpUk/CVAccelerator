@@ -12,6 +12,7 @@ namespace CvAccelerator.Api.Contracts;
 /// appended to the adaptation prompt. <see cref="Invention"/> lets the agent invent skills, metrics and achievements
 /// absent from the candidate's data, per category (default: nothing). <see cref="OnePage"/> — the CV must fit one A4
 /// page (default: yes); <c>false</c> drops the page limit from the agent's prompts and lets the PDF have several pages.
+/// <see cref="Compress"/> — shorten a one-page CV longer than the character limit with the LLM (default: yes).
 /// <see cref="SelectSkills"/> pauses the job after the vacancy skills are extracted until
 /// <c>POST /api/jobs/{id}/skills</c> (default: no pause). <see cref="Skills"/> — the terms of an earlier job and an
 /// edited choice among them: the job uses them instead of extracting the terms and does not pause for a choice.
@@ -31,7 +32,8 @@ public sealed record CreateJobRequest(
     InventionPolicy? Invention = null,
     bool? OnePage = null,
     bool? SelectSkills = null,
-    PresetSkillsRequest? Skills = null);
+    PresetSkillsRequest? Skills = null,
+    bool? Compress = null);
 
 /// <summary>
 /// <see cref="CreateJobRequest.Skills"/>: the vacancy terms as an earlier job returned them (<see cref="JobKeywordsDto"/>)

@@ -18,6 +18,10 @@ namespace CvAccelerator.Core.Jobs;
 /// The CV must fit one A4 page: the agent's prompts get the page limit and the PDF layout is densified until it fits.
 /// <c>false</c> — no limit, the PDF is compiled once with the standard layout and may have several pages.
 /// </param>
+/// <param name="Compress">
+/// With <paramref name="OnePage"/>: shorten a CV longer than the limit of visible characters with the LLM (the "compress"
+/// step and after a refinement). <c>false</c> — the CV goes on as the agent wrote it; the PDF layout fit still applies.
+/// </param>
 /// <param name="SelectSkills">
 /// Pause after the "extract-keywords" step until the user chooses which vacancy skills to claim
 /// (<see cref="SkillSelection"/>). <c>false</c> — no pause, the terms are only a hint for the ATS score.
@@ -40,7 +44,8 @@ public sealed record AdaptationRequest(
     InventionPolicy? Invention = null,
     bool OnePage = true,
     bool SelectSkills = false,
-    PresetSkills? PresetSkills = null);
+    PresetSkills? PresetSkills = null,
+    bool Compress = true);
 
 /// <summary>
 /// The vacancy terms and the user's choice among them, given when the job is created (a regeneration with an edited
