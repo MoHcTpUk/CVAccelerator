@@ -16,7 +16,7 @@ COPY frontend/ ./
 RUN npm run build
 
 # Tectonic: static musl build from GitHub releases.
-FROM mcr.microsoft.com/dotnet/sdk:10.0 AS tectonic
+FROM mcr.microsoft.com/dotnet/sdk:11.0 AS tectonic
 ARG TECTONIC_VERSION
 ARG TARGETARCH
 RUN case "$TARGETARCH" in \
@@ -28,7 +28,7 @@ RUN case "$TARGETARCH" in \
       | tar -xz -C /usr/local/bin tectonic \
     && tectonic --version
 
-FROM mcr.microsoft.com/dotnet/sdk:10.0 AS source
+FROM mcr.microsoft.com/dotnet/sdk:11.0 AS source
 WORKDIR /src
 COPY global.json ./
 COPY backend/ backend/
@@ -48,7 +48,7 @@ ENV TECTONIC_CACHE_DIR=/opt/tectonic-cache
 RUN --mount=type=cache,target=/root/.nuget/packages \
     dotnet run scripts/render-cv.cs -- samples/base-cv.json --out /tmp/warmup
 
-FROM mcr.microsoft.com/dotnet/aspnet:10.0
+FROM mcr.microsoft.com/dotnet/aspnet:11.0
 COPY --from=tectonic /usr/local/bin/tectonic /usr/local/bin/tectonic
 COPY --from=tectonic-cache --chown=app:app /opt/tectonic-cache /opt/tectonic-cache
 RUN mkdir /data && chown app:app /data

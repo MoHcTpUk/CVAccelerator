@@ -24,7 +24,7 @@ UI и API в production — один процесс (`out/app`). Задачи х
 | Что | Версия | Зачем |
 |-----|--------|-------|
 | macOS или Linux | — | проверено на macOS |
-| [.NET SDK](https://dotnet.microsoft.com/download) | 10.0.100+ (`global.json`) | backend, `scripts/check-pdf.cs` |
+| [.NET SDK](https://dotnet.microsoft.com/download) | 11.0.100+ (`global.json`) | backend, `scripts/check-pdf.cs` |
 | [Node.js](https://nodejs.org) | 24+ (npm 11) | сборка frontend |
 | [Tectonic](https://tectonic-typesetting.github.io) | 0.17 | LaTeX → PDF (`brew install tectonic`; Linux/WSL — см. ниже) |
 | PostgreSQL | 18 (контейнер `postgres` из `docker-compose.yml`) | история подач, базовое CV, промпты |
@@ -302,7 +302,7 @@ docker run -d -p 5080:8080 -e OPENROUTER_API_KEY=sk-or-v1-... -v cv-accelerator-
 Что внутри (`Dockerfile`):
 
 - Сборка — та же, что `scripts/build.sh`: `npm ci && npm run build` (frontend → `wwwroot`) и `dotnet publish` API.
-  Образ — `mcr.microsoft.com/dotnet/aspnet:10.0`, пользователь `app`, порт `8080`, `WORKDIR /app` (content root).
+  Образ — `mcr.microsoft.com/dotnet/aspnet:11.0`, пользователь `app`, порт `8080`, `WORKDIR /app` (content root).
 - Tectonic 0.17 — статическая сборка из релизов GitHub под архитектуру образа (`amd64`/`arm64`). Для сервера с
   другой архитектурой: `docker build --platform linux/amd64 …`.
 - Кэш пакетов Tectonic прогревается при сборке образа: `scripts/render-cv.cs` компилирует `samples/base-cv.json`
@@ -320,7 +320,7 @@ docker run -d -p 5080:8080 -e OPENROUTER_API_KEY=sk-or-v1-... -v cv-accelerator-
 ## Структура репозитория
 
 ```
-backend/                     .NET 10: CvAccelerator.slnx, src/ (Api, Core, Adaptation, Llm.Orca, Llm.OpenRouter,
+backend/                     .NET 11: CvAccelerator.slnx, src/ (Api, Core, Adaptation, Llm.Orca, Llm.OpenRouter,
                              Rendering.Latex, Export.Pdf, Infrastructure)
 frontend/                    Vite + React + TypeScript (сборка → backend/src/CvAccelerator.Api/wwwroot)
 Dockerfile                   образ UI + API без Orca (раздел «Docker»)

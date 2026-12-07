@@ -3,9 +3,9 @@
 #:project ../backend/src/CvAccelerator.Export.Pdf/CvAccelerator.Export.Pdf.csproj
 #:project ../backend/src/CvAccelerator.Infrastructure/CvAccelerator.Infrastructure.csproj
 #:property PublishAot=false
-#:package Microsoft.Extensions.Configuration@10.0.0
-#:package Microsoft.Extensions.DependencyInjection@10.0.0
-#:package Microsoft.Extensions.Logging.Console@10.0.0
+#:package Microsoft.Extensions.Configuration@11.0.0
+#:package Microsoft.Extensions.DependencyInjection@11.0.0
+#:package Microsoft.Extensions.Logging.Console@11.0.0
 
 // Renders a CV (JSON Resume) with a LaTeX template from templates/latex and compiles it to PDF as is: no LLM
 // adaptation, the same renderer, Tectonic compiler and one-page fitting as the "render-latex" + "export-pdf" steps.

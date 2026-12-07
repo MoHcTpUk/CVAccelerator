@@ -1,6 +1,8 @@
 # Production compose for the server (scripts/deploy.sh copies it to $REMOTE_DIR/compose.yaml).
 # The image is built locally and shipped with docker save/load — no registry, no build on the server.
-# PostgreSQL is not published outside the host: only 127.0.0.1:${POSTGRES_PORT:-5433}.
+# PostgreSQL is published on ${POSTGRES_BIND_ADDRESS:-127.0.0.1}:${POSTGRES_PORT:-5433}: loopback by default; set
+# POSTGRES_BIND_ADDRESS in $REMOTE_DIR/.env to the server's Tailscale IP to reach it from the tailnet (then also
+# sysctl net.ipv4.ip_nonlocal_bind=1, or the port fails to bind when Docker starts before Tailscale).
 
 x-logging: &logging
   driver: json-file
@@ -30,7 +32,7 @@ services:
   postgres:
     image: postgres:18
     ports:
-      - "127.0.0.1:${POSTGRES_PORT:-5433}:5432"
+      - "${POSTGRES_BIND_ADDRESS:-127.0.0.1}:${POSTGRES_PORT:-5433}:5432"
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-cv_accelerator}
       POSTGRES_USER: ${POSTGRES_USER:-cv_accelerator}
