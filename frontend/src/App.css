@@ -339,20 +339,17 @@ h3 {
   flex: 2 1 280px;
 }
 
-.app-footer .footer-checkbox {
-  min-height: 36px;
+.options-field {
+  flex: 0 1 320px;
+  min-width: 200px;
 }
 
-.invention-field {
-  flex: 0 0 190px;
-}
-
-.invention-select {
+.options-select {
   position: relative;
 }
 
 /* Looks like the selects next to it. */
-.invention-select summary {
+.options-select summary {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -365,43 +362,63 @@ h3 {
   cursor: pointer;
 }
 
-.invention-select summary::-webkit-details-marker {
+.options-select summary::-webkit-details-marker {
   display: none;
 }
 
-.invention-select summary::after {
+.options-select summary::after {
   content: '▾';
   flex: none;
   color: var(--muted);
 }
 
-.invention-select summary:focus-visible {
+.options-select summary:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: -1px;
 }
 
-.invention-select-value {
+.options-select-value {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-/* The footer is at the bottom of the screen, so the list opens upwards. */
-.invention-select-options {
+/* The footer is at the bottom of the screen, so the panel opens upwards. */
+.options-select-panel {
   position: absolute;
   bottom: 100%;
   left: 0;
-  right: 0;
   z-index: 400;
   display: flex;
   flex-direction: column;
   gap: 8px;
+  width: max-content;
+  min-width: 100%;
+  max-width: calc(100vw - 32px);
   margin-bottom: 4px;
-  padding: 10px;
+  padding: 12px;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 6px;
   box-shadow: 0 8px 24px rgb(0 0 0 / 35%);
+}
+
+.options-nested {
+  margin-left: 24px;
+}
+
+.options-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 4px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+
+.options-group-caption {
+  color: var(--muted);
+  font-size: 0.85em;
 }
 
 .footer-actions {
@@ -479,7 +496,7 @@ h3 {
   }
 
   .app-footer select,
-  .invention-select summary,
+  .options-select summary,
   .app-footer input:not([type='checkbox']) {
     padding: 6px 8px;
   }

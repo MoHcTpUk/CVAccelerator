@@ -23,13 +23,13 @@ import { CancelButton } from './CancelButton'
 import { CommentInput } from './CommentInput'
 import { ErrorPanel } from './ErrorPanel'
 import { ExtraPromptInput } from './ExtraPromptInput'
-import { InventionSelect } from './InventionSelect'
 import { LlmSelector } from './LlmSelector'
 import { PdfPreview } from './PdfPreview'
 import { SkillSelectionPanel, type SkillChoice, type SkillRegeneration } from './SkillSelectionPanel'
 import { SkillViolationsNotice } from './SkillViolationsNotice'
 import { PipelineTabs, type PipelineTab } from './PipelineTabs'
 import { ResetButton } from './ResetButton'
+import { RunOptions } from './RunOptions'
 import { AtsScorePanel } from './AtsScorePanel'
 import { StepPanel } from './StepPanel'
 import { SubmittedButton } from './SubmittedButton'
@@ -431,7 +431,7 @@ export function VacancyWorkspace({ tab, hidden, onChange, shared, onOpenApplicat
                   : renderInput()}
         </section>
       </main>
-      {/* Provider, agent, model, the review toggle and the start, cancel and reset buttons stay in reach on every tab. */}
+      {/* Provider, agent, model, the job's toggles and the start, cancel and reset buttons stay in reach on every tab. */}
       <footer className="app-footer" aria-label="Запуск">
         {shared.providersError ? (
           <div className="field-error" role="alert">
@@ -440,37 +440,14 @@ export function VacancyWorkspace({ tab, hidden, onChange, shared, onOpenApplicat
         ) : (
           <LlmSelector providers={shared.providers ?? []} llm={llm} />
         )}
-        <label className="checkbox footer-checkbox">
-          <input type="checkbox" checked={review} onChange={e => shared.onReviewChange(e.target.checked)} />
-          Проверить изменения
-        </label>
-        <label
-          className="checkbox footer-checkbox"
-          title="После извлечения навыков из вакансии задача остановится: отметьте, какие навыки заявлять в CV. Отмеченные обязательно попадут в CV."
-        >
-          <input type="checkbox" checked={selectSkills} onChange={e => shared.onSelectSkillsChange(e.target.checked)} />
-          Выбрать навыки вакансии
-        </label>
-        <label
-          className="checkbox footer-checkbox"
-          title="Агент держит CV в пределах одной страницы A4, а PDF уплотняется, пока не поместится. Без галочки PDF может занять несколько страниц. Правило из отредактированного промпта действует в любом случае."
-        >
-          <input type="checkbox" checked={onePage} onChange={e => shared.onOnePageChange(e.target.checked)} />
-          Уместить на 1 страницу
-        </label>
-        <label
-          className="checkbox footer-checkbox"
-          title="Если CV длиннее лимита видимых символов, отдельный вызов LLM сокращает его. Без галочки шаг пропускается: CV идёт в PDF как есть, а уплотнение вёрстки остаётся."
-        >
-          <input
-            type="checkbox"
-            checked={compress}
-            disabled={!onePage}
-            onChange={e => shared.onCompressChange(e.target.checked)}
-          />
-          Сжать до лимита символов
-        </label>
-        <InventionSelect value={invention} onChange={shared.onInventionChange} />
+        <RunOptions
+          value={{ review, selectSkills, onePage, compress, invention }}
+          onReviewChange={shared.onReviewChange}
+          onSelectSkillsChange={shared.onSelectSkillsChange}
+          onOnePageChange={shared.onOnePageChange}
+          onCompressChange={shared.onCompressChange}
+          onInventionChange={shared.onInventionChange}
+        />
         <div className="footer-actions">
           <ResetButton
             jobStatus={current?.status ?? null}
