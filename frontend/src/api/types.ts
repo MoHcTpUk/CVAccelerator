@@ -28,11 +28,25 @@ export interface CreateJobRequest {
    */
   skills?: PresetSkillsRequest;
 }
-/** The terms as an earlier job returned them (`JobDto.jobKeywords`) and the choice among them, as on confirmation. */
+/**
+ * The terms as an earlier job returned them (`JobDto.jobKeywords`, with its `inCv` marks, which carry over) and the
+ * choice among them, as on confirmation.
+ */
 export interface PresetSkillsRequest { keywords: JobKeywordsDto; selected: string[]; excluded: string[] }
 export interface CreateJobResponse { jobId: string }
-/** The vacancy terms extracted for the job; in `AwaitingSkills` — what the user chooses from. */
-export interface JobKeywordsDto { role: string | null; requiredSkills: string[]; preferredSkills: string[]; keywords: string[] }
+/**
+ * The vacancy terms extracted for the job; in `AwaitingSkills` — what the user chooses from. `inCv` — the terms the base
+ * CV already has, with the CV text they were found by; empty without marks.
+ */
+export interface JobKeywordsDto {
+  role: string | null
+  requiredSkills: string[]
+  preferredSkills: string[]
+  keywords: string[]
+  inCv: SkillInCvDto[]
+}
+/** A vacancy term found in the base CV: `evidence` is the CV text it was found by, e.g. "ASP.NET Core" for ".NET". */
+export interface SkillInCvDto { term: string; evidence: string }
 /**
  * The user's choice of vacancy skills. `unselectedAllowed` — the agent may still use unselected ones if space allows
  * (skill invention was on); otherwise they must not be in the CV. `excluded` must never be in the CV.

@@ -49,11 +49,15 @@ REST + JSON поверх ASP.NET Core Minimal API; UI использует то�
   "extraPrompt": "string?",
   "invention": { "skills": false, "metrics": false, "achievements": false }, "onePage": true,
   "selectSkills": false,
-  "skills": { "keywords": { "role": "string?", "requiredSkills": [], "preferredSkills": [], "keywords": [] },
+  "skills": { "keywords": { "role": "string?", "requiredSkills": [], "preferredSkills": [], "keywords": [],
+                            "inCv": [ { "term": "string", "evidence": "string" } ] },
               "selected": [], "excluded": [] } }
 ```
 `skills` (необязательно) — перегенерация с изменённым выбором: термины прошлой задачи (`jobKeywords` из
 [F97](#F97)) и выбор среди них, как в [F96a](#F96a). Задача не извлекает навыки и не останавливается на выбор.
+`skills.keywords.inCv` (необязательно) — отметки «есть в CV» прошлой задачи: переносятся в новую задачу без повторного
+сопоставления с CV; отметки к терминам не из `keywords`, с пустыми или небезопасными строками и повторы отбрасываются
+(не 400).
 400 — нет `vacancyText`, нет `skills.keywords`/`skills.selected`, нет терминов, навык не из `keywords`, навык и выбран,
 и исключён.
 `selectSkills` (по умолчанию `false`) — пауза после извлечения навыков вакансии до `POST /api/jobs/{id}/skills`
@@ -87,8 +91,9 @@ JobDto {
   atsScore: AtsScoreDto | null,
   cvLength: number | null,           // видимые символы CV на ревью, затем подтверждённого (F39b); null — старая задача
   cvLengthLimit: number | null,      // лимит Adaptation:Compress:MaxChars; null при onePage=false и у старых задач
-  jobKeywords: { role, requiredSkills[], preferredSkills[], keywords[] } | null,
-                                     // извлечённые навыки вакансии; в AwaitingSkills — то, из чего выбирают
+  jobKeywords: { role, requiredSkills[], preferredSkills[], keywords[], inCv: [ { term, evidence } ] } | null,
+                                     // извлечённые навыки вакансии; в AwaitingSkills — то, из чего выбирают;
+                                     // inCv — навыки, найденные в базовом CV, с цитатой (F35); [] без отметок
   skillSelection: { selected[], unselected[], unselectedAllowed, excluded[] } | null,
                                      // выбор пользователя; null — задача без выбора
   skillViolations: [ { term, path } ] | null }

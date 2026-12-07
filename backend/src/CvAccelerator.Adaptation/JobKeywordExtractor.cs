@@ -25,7 +25,7 @@ public sealed class JobKeywordExtractor(PromptBuilder promptBuilder, ILlmClient 
         ArgumentNullException.ThrowIfNull(context);
 
         var request = context.Request;
-        var prompt = await promptBuilder.BuildExtractKeywordsAsync(request.VacancyText, ct).ConfigureAwait(false);
+        var prompt = await promptBuilder.BuildExtractKeywordsAsync(request.VacancyText, request.BaseCv, ct).ConfigureAwait(false);
 
         var directory = Directory.CreateDirectory(Path.Combine(context.WorkDir.FullName, DirectoryName));
         await WriteAsync(directory, CvAdaptationStep.PromptFileName, prompt.Text, ct).ConfigureAwait(false);

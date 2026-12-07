@@ -78,13 +78,13 @@ public sealed partial class ExtractKeywordsStep(
 
         if (!context.Request.SelectSkills)
         {
-            context.Artifacts.Set(ArtifactKeys.JobKeywords, keywords);
+            context.Artifacts.Set(ArtifactKeys.JobKeywords, keywords.WithCheckedInCv(context.Request.BaseCv));
             context.Progress.Report(new StepProgress(StepName, StepState.Running, Describe(keywords)));
             return;
         }
 
-        // The user chooses from what the prompts can take: safe terms, each once.
-        var choice = keywords.Sanitized();
+        // The user chooses from what the prompts can take: safe terms, each once; the ones the base CV has come pre-selected.
+        var choice = keywords.Sanitized().WithCheckedInCv(context.Request.BaseCv);
         context.Artifacts.Set(ArtifactKeys.JobKeywords, choice);
         if (choice.AllTerms().Count == 0)
         {

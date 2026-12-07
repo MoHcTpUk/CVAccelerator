@@ -1668,6 +1668,18 @@ input[aria-invalid='true'] {
   color: var(--muted);
 }
 
+/* "в CV": the term was found in the base CV; the quote is in the title. */
+.skill-in-cv {
+  border: 1px solid var(--ok);
+  border-radius: 999px;
+  padding: 0 6px;
+  color: var(--ok);
+  font-size: 0.75em;
+  line-height: 1.4;
+  cursor: help;
+  white-space: nowrap;
+}
+
 .skill-toggle {
   display: inline-flex;
   border: 1px solid var(--border);

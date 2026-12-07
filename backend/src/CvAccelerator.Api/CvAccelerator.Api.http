@@ -117,7 +117,8 @@ Content-Type: application/json
   "instructions": "Make the summary shorter and add Terraform to the skills"
 }
 
-### Create a job that pauses after the vacancy skills are extracted (status AwaitingSkills, jobKeywords set)
+### Create a job that pauses after the vacancy skills are extracted (status AwaitingSkills, jobKeywords set;
+### jobKeywords.inCv lists the skills found in the base CV with a quote, e.g. {"term": ".NET", "evidence": "ASP.NET Core"})
 # @name skillsJob
 POST {{baseUrl}}/api/jobs
 Content-Type: application/json
@@ -140,6 +141,32 @@ Content-Type: application/json
 {
   "selected": ["Terraform", "Kafka", "PostgreSQL"],
   "excluded": ["Kubernetes"]
+}
+
+### Regenerate with an edited choice: the terms (and their "in CV" marks) of an earlier job, no extraction, no pause;
+### marks for other terms are dropped
+POST {{baseUrl}}/api/jobs
+Content-Type: application/json
+
+{
+  "vacancyText": "Northwind Health is hiring a Senior .NET Engineer (Platform Team). Kafka, Terraform, GitHub Actions, Kubernetes, PostgreSQL.",
+  "baseCv": < ../../../samples/base-cv.json,
+  "providerId": "orca",
+  "agentId": "claude-code",
+  "modelId": "claude-sonnet-5-5",
+  "review": true,
+  "selectSkills": true,
+  "skills": {
+    "keywords": {
+      "role": "Senior .NET Engineer",
+      "requiredSkills": [".NET", "Kafka", "Terraform", "Kubernetes", "PostgreSQL"],
+      "preferredSkills": ["GitHub Actions"],
+      "keywords": [],
+      "inCv": [{ "term": ".NET", "evidence": "ASP.NET Core" }]
+    },
+    "selected": [".NET", "Terraform"],
+    "excluded": ["Kubernetes"]
+  }
 }
 
 ### Create a job with the optional company and vacancy link (they go to the application history)

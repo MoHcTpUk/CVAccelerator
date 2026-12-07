@@ -1,3 +1,4 @@
+using CvAccelerator.Adaptation.Prompts;
 using CvAccelerator.Core.Cv;
 using CvAccelerator.Core.Jobs;
 using CvAccelerator.Core.Scoring;
@@ -8,6 +9,19 @@ namespace CvAccelerator.Adaptation.Tests;
 public sealed class PromptBuilderTests
 {
     private static readonly CvDocument Cv = new() { Basics = new CvBasics { Name = "Jane" } };
+
+    [Fact]
+    public async Task Extract_keywords_prompt_attaches_the_vacancy_and_the_base_cv()
+    {
+        var prompt = await TestPrompts.Builder().BuildExtractKeywordsAsync("We need Go", Cv, CancellationToken.None);
+
+        Assert.Equal([PromptBuilder.VacancyFileName, PromptBuilder.BaseCvFileName], prompt.Attachments.Select(a => a.FileName));
+        Assert.Contains("Jane", prompt.Attachments[1].Content);
+        Assert.StartsWith("<!-- prompt: extract-job-keywords v2 -->", prompt.Text);
+        Assert.Contains(PromptBuilder.BaseCvFileName, prompt.Text);
+        Assert.Contains("in_cv", prompt.Text);
+        Assert.DoesNotContain("{{", prompt.Text);
+    }
 
     [Fact]
     public async Task Adapt_prompt_with_one_page_has_the_char_limit()

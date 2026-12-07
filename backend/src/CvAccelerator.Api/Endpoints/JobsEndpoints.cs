@@ -410,7 +410,8 @@ public static class JobsEndpoints
 
     /// <summary>
     /// The terms and the choice of an earlier job (<see cref="CreateJobRequest.Skills"/>); <c>null</c> when not given.
-    /// The terms are sanitized as for a choice in the pause; the selected and excluded ones must be among them.
+    /// The terms are sanitized as for a choice in the pause; the selected and excluded ones must be among them. The
+    /// "in CV" marks carry over without a new match against the CV; marks for other terms or with unsafe text are dropped.
     /// </summary>
     private static PresetSkills? ParsePresetSkills(PresetSkillsRequest? skills, string vacancyText, InventionPolicy? invention)
     {
@@ -429,7 +430,10 @@ public static class JobsEndpoints
             RequiredSkills = skills.Keywords.RequiredSkills ?? [],
             PreferredSkills = skills.Keywords.PreferredSkills ?? [],
             Keywords = skills.Keywords.Keywords ?? [],
-        }.Sanitized();
+            InCv = skills.Keywords.InCv is { } inCv
+                ? [.. inCv.Where(m => m is { Term: not null, Evidence: not null }).Select(m => new SkillInCv(m!.Term, m.Evidence))]
+                : null,
+        }.Sanitized().WithCheckedInCv(null);
         if (keywords.AllTerms().Count == 0)
             throw new BadRequestException("skills.keywords: нет ни одного навыка");
 

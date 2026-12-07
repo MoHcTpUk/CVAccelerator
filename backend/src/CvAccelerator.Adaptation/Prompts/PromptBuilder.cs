@@ -165,12 +165,22 @@ public sealed class PromptBuilder(PromptLibrary library, IOptions<CompressOption
         return new AdaptationPrompt(text, attachments, CompressedCvFileName, SummaryFileName, prompt.Version);
     }
 
-    /// <summary>The "extract-job-keywords" prompt: vacancy requirements for the ATS score, no report.</summary>
-    public async Task<AdaptationPrompt> BuildExtractKeywordsAsync(string vacancyText, CancellationToken ct)
+    /// <summary>
+    /// The "extract-job-keywords" prompt: vacancy requirements for the ATS score and the skill choice, plus which of them
+    /// the base CV already has (<see cref="JobKeywords.InCv"/>); no report.
+    /// </summary>
+    public async Task<AdaptationPrompt> BuildExtractKeywordsAsync(string vacancyText, CvDocument baseCv, CancellationToken ct)
     {
+        ArgumentNullException.ThrowIfNull(baseCv);
+
         var prompt = await library.GetAsync(library.ExtractJobKeywords, ct).ConfigureAwait(false);
-        return new AdaptationPrompt(
-            ApplyPlaceholders(prompt), [new(VacancyFileName, vacancyText)], JobKeywordsFileName, null, prompt.Version);
+        LlmAttachment[] attachments =
+        [
+            new(VacancyFileName, vacancyText),
+            new(BaseCvFileName, CvJson.Serialize(baseCv)),
+        ];
+
+        return new AdaptationPrompt(ApplyPlaceholders(prompt), attachments, JobKeywordsFileName, null, prompt.Version);
     }
 
     /// <summary>

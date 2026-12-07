@@ -42,12 +42,16 @@ public sealed record PresetSkillsRequest(
     IReadOnlyList<string>? Selected,
     IReadOnlyList<string>? Excluded = null);
 
-/// <summary>The vacancy terms of <see cref="PresetSkillsRequest"/>, in the naming of <see cref="JobKeywordsDto"/>.</summary>
+/// <summary>
+/// The vacancy terms of <see cref="PresetSkillsRequest"/>, in the naming of <see cref="JobKeywordsDto"/>. <c>inCv</c> is
+/// optional: the marks carry over to the new job; marks for other terms are dropped.
+/// </summary>
 public sealed record PresetKeywordsRequest(
     string? Role,
     IReadOnlyList<string>? RequiredSkills,
     IReadOnlyList<string>? PreferredSkills,
-    IReadOnlyList<string>? Keywords);
+    IReadOnlyList<string>? Keywords,
+    IReadOnlyList<SkillInCvDto?>? InCv = null);
 
 public sealed record CreateJobResponse(string JobId);
 

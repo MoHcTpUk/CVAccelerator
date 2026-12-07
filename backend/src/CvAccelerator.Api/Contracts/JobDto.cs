@@ -17,16 +17,27 @@ public sealed record JobStepDto(
 
 public sealed record JobErrorDto(string Step, string Message, string? Details);
 
-/// <summary>The vacancy terms extracted for the job (<see cref="JobKeywords"/>), in the API's naming.</summary>
+/// <summary>
+/// The vacancy terms extracted for the job (<see cref="JobKeywords"/>), in the API's naming. <see cref="InCv"/> — the terms
+/// the base CV already has, with the CV text they were found by (<see cref="JobKeywords.InCv"/>); empty without marks.
+/// </summary>
 public sealed record JobKeywordsDto(
     string? Role,
     IReadOnlyList<string> RequiredSkills,
     IReadOnlyList<string> PreferredSkills,
-    IReadOnlyList<string> Keywords)
+    IReadOnlyList<string> Keywords,
+    IReadOnlyList<SkillInCvDto> InCv)
 {
     public static JobKeywordsDto From(JobKeywords keywords) => new(
-        keywords.Role, keywords.RequiredSkills ?? [], keywords.PreferredSkills ?? [], keywords.Keywords ?? []);
+        keywords.Role,
+        keywords.RequiredSkills ?? [],
+        keywords.PreferredSkills ?? [],
+        keywords.Keywords ?? [],
+        [.. (keywords.InCv ?? []).Select(m => new SkillInCvDto(m.Term, m.Evidence))]);
 }
+
+/// <summary>An extracted term the base CV already has (<see cref="SkillInCv"/>).</summary>
+public sealed record SkillInCvDto(string Term, string Evidence);
 
 /// <summary>The user's choice of vacancy skills (<see cref="SkillSelection"/>).</summary>
 public sealed record SkillSelectionDto(

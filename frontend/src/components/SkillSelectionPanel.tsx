@@ -28,10 +28,16 @@ interface Props {
   regeneration?: SkillRegeneration
 }
 
-/** The job's choice as toggles: unselected terms are left out of the map. */
-function initialChoices(job: JobDto): Map<string, Choice> {
+/**
+ * The job's choice as toggles: unselected terms are left out of the map. Without a choice yet, while the job waits for
+ * it (`preselect`), the terms found in the base CV start as selected; a job that ran without a choice shows none.
+ */
+function initialChoices(job: JobDto, preselect: boolean): Map<string, Choice> {
   const selection = job.skillSelection
-  if (!selection) return new Map()
+  if (!selection) {
+    if (!preselect) return new Map()
+    return new Map<string, Choice>((job.jobKeywords?.inCv ?? []).map(m => [m.term, 'selected'] as const))
+  }
   return new Map<string, Choice>([
     ...selection.selected.map(t => [t, 'selected'] as const),
     ...(selection.excluded ?? []).map(t => [t, 'excluded'] as const),
@@ -53,8 +59,11 @@ export function SkillSelectionPanel({ job, regeneration }: Props) {
       ].filter(g => g.terms.length > 0)
     : []
   const all = groups.flatMap(g => g.terms)
-  // Everything is left to the agent at first (or as the job's choice); only the other choices are kept.
-  const [choices, setChoices] = useState<ReadonlyMap<string, Choice>>(() => initialChoices(job))
+  // Where the base CV has each term: a hint next to it, in the pause and afterwards.
+  const evidence = new Map((keywords?.inCv ?? []).map(m => [m.term, m.evidence] as const))
+  // The terms found in the base CV are claimed at first, the rest left to the agent (or as the job's choice); only the
+  // choices other than "on discretion" are kept.
+  const [choices, setChoices] = useState<ReadonlyMap<string, Choice>>(() => initialChoices(job, !regeneration))
   const confirm = useSelectSkills(job.id)
   const pending = regeneration ? regeneration.pending : confirm.isPending
   const inventSkills = regeneration ? regeneration.inventSkills : job.invention.skills
@@ -72,7 +81,7 @@ export function SkillSelectionPanel({ job, regeneration }: Props) {
   // "Все на усмотрение" keeps the exclusions: they are a deliberate choice.
   const unselectAll = () =>
     setChoices(previous => new Map([...previous].filter(([, choice]) => choice === 'excluded')))
-  const resetToJob = () => setChoices(initialChoices(job))
+  const resetToJob = () => setChoices(initialChoices(job, !regeneration))
 
   if (groups.length === 0) return <p className="hint">Навыки вакансии не извлечены.</p>
 
@@ -89,7 +98,7 @@ export function SkillSelectionPanel({ job, regeneration }: Props) {
   ]
   const selected = all.filter(t => choiceOf(t) === 'selected')
   const excluded = all.filter(t => choiceOf(t) === 'excluded')
-  const initial = initialChoices(job)
+  const initial = initialChoices(job, !regeneration)
   const changed = all.some(t => (initial.get(t) ?? 'unselected') !== choiceOf(t))
   return (
     <section className="skill-selection" aria-label="Выбор навыков вакансии">
@@ -108,6 +117,7 @@ export function SkillSelectionPanel({ job, regeneration }: Props) {
           ? '«На усмотрение» (~) — агент может использовать навык, если хватит места.'
           : '«На усмотрение» (~) — навык не попадёт в CV, даже если он есть в базовом CV.'}{' '}
         «Исключить» (✕) — навык не попадёт в CV ни при каких настройках, даже если он есть в базовом CV.
+        {!regeneration && evidence.size > 0 && ' Навыки, найденные в базовом CV (метка «в CV»), уже отмечены «В CV».'}
       </p>
       <div className="skill-selection-actions">
         <button type="button" className="link-button" onClick={selectAll}>
@@ -152,6 +162,11 @@ export function SkillSelectionPanel({ job, regeneration }: Props) {
                   ))}
                 </span>
                 <span className="skill-term-name">{term}</span>
+                {evidence.has(term) && (
+                  <span className="skill-in-cv" title={`В базовом CV: «${evidence.get(term)}»`}>
+                    в CV
+                  </span>
+                )}
               </span>
             )
           })}

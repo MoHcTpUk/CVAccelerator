@@ -1,4 +1,5 @@
 using CvAccelerator.Adaptation.Llm;
+using CvAccelerator.Adaptation.Prompts;
 using CvAccelerator.Core.Cv;
 using CvAccelerator.Core.Jobs;
 using CvAccelerator.Core.Pipeline;
@@ -67,6 +68,64 @@ public sealed class ExtractKeywordsStepTests
     }
 
     [Fact]
+    public async Task Checked_in_cv_marks_are_saved_with_the_keywords_when_selecting()
+    {
+        const string answer = """
+            {"required_skills":["Go",".NET","Kubernetes"],"preferred_skills":["go"],"keywords":[],
+             "in_cv":[{"term":".net","evidence":"ASP.NET Core"},{"term":"Kubernetes","evidence":"Kubernetes"},
+                      {"term":"Rust","evidence":"ASP.NET Core"}]}
+            """;
+        var llm = new ScriptedLlm(new LlmResponse(answer));
+        var context = Context(selectSkills: true, baseCv: BaseCv);
+
+        await Step(llm).ExecuteAsync(context, CancellationToken.None);
+
+        Assert.True(context.PauseRequested);
+        Assert.Equal([new SkillInCv(".NET", "ASP.NET Core")], context.Artifacts.Get(ArtifactKeys.JobKeywords).InCv);
+        Assert.Contains(llm.Requests.Single().Attachments, a => a.FileName == PromptBuilder.BaseCvFileName && a.Content.Contains("ASP.NET Core"));
+    }
+
+    [Fact]
+    public async Task Checked_in_cv_marks_are_saved_without_selection_too()
+    {
+        const string answer = """
+            {"required_skills":[".NET","Kubernetes"],
+             "in_cv":[{"term":".NET","evidence":"ASP.NET Core"},{"term":"Kubernetes","evidence":"Kubernetes"}]}
+            """;
+        var context = Context(selectSkills: false, baseCv: BaseCv);
+
+        await Step(new ScriptedLlm(new LlmResponse(answer))).ExecuteAsync(context, CancellationToken.None);
+
+        Assert.Equal([new SkillInCv(".NET", "ASP.NET Core")], context.Artifacts.Get(ArtifactKeys.JobKeywords).InCv);
+    }
+
+    [Fact]
+    public async Task Malformed_in_cv_leaves_the_skills_without_marks()
+    {
+        var context = Context(selectSkills: true, baseCv: BaseCv);
+        var answer = KeywordsJson.TrimEnd('}') + ""","in_cv":"oops"}""";
+
+        await Step(new ScriptedLlm(new LlmResponse(answer))).ExecuteAsync(context, CancellationToken.None);
+
+        Assert.True(context.PauseRequested);
+        var keywords = context.Artifacts.Get(ArtifactKeys.JobKeywords);
+        Assert.Equal(["Go", "Kubernetes"], keywords.RequiredSkills);
+        Assert.Null(keywords.InCv);
+    }
+
+    [Fact]
+    public async Task Answer_without_in_cv_is_parsed_as_before()
+    {
+        var context = Context(selectSkills: true, baseCv: BaseCv);
+
+        await Step(new ScriptedLlm(new LlmResponse(KeywordsJson))).ExecuteAsync(context, CancellationToken.None);
+
+        var keywords = context.Artifacts.Get(ArtifactKeys.JobKeywords);
+        Assert.Equal(["Go", "Kubernetes"], keywords.RequiredSkills);
+        Assert.Null(keywords.InCv);
+    }
+
+    [Fact]
     public async Task Llm_free_pipeline_skips_extraction_and_the_pause()
     {
         var llm = new ScriptedLlm();
@@ -105,10 +164,17 @@ public sealed class ExtractKeywordsStepTests
     private static ExtractKeywordsStep Step(ILlmClient llm) =>
         new(new JobKeywordExtractor(TestPrompts.Builder(), llm), NullLogger<ExtractKeywordsStep>.Instance);
 
-    private static PipelineContext Context(string vacancy = "We need Go", bool selectSkills = false, List<StepProgress>? progress = null) => new()
+    private static readonly CvDocument BaseCv = new()
+    {
+        Skills = [new CvSkill { Name = "Backend", Keywords = ["ASP.NET Core"] }],
+        Meta = new CvMeta { AtsKeywords = ["Kubernetes"] },
+    };
+
+    private static PipelineContext Context(
+        string vacancy = "We need Go", bool selectSkills = false, List<StepProgress>? progress = null, CvDocument? baseCv = null) => new()
     {
         JobId = JobId.New(),
-        Request = new AdaptationRequest(vacancy, new CvDocument(), "fake", null, "model", SelectSkills: selectSkills),
+        Request = new AdaptationRequest(vacancy, baseCv ?? new CvDocument(), "fake", null, "model", SelectSkills: selectSkills),
         WorkDir = Directory.CreateTempSubdirectory("extract-step-tests"),
         Progress = new ListProgress(progress ?? []),
     };

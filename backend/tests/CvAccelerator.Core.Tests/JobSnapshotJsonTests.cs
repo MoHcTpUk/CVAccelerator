@@ -1,6 +1,8 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using CvAccelerator.Core.Cv;
 using CvAccelerator.Core.Jobs;
+using CvAccelerator.Core.Scoring;
 using Xunit;
 
 namespace CvAccelerator.Core.Tests;
@@ -26,6 +28,20 @@ public sealed class JobSnapshotJsonTests
 
         Assert.Contains("\"pausedAt\"", json, StringComparison.Ordinal);
         Assert.DoesNotContain("reviewRequestedAt", json, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Job_saved_before_in_cv_reads_without_marks()
+    {
+        var snapshot = Snapshot() with { JobKeywords = new JobKeywords { RequiredSkills = ["Go"] } };
+        var json = JsonSerializer.Serialize(snapshot, CvJson.Options);
+        var old = JsonNode.Parse(json)!;
+        old["jobKeywords"]!.AsObject().Remove("in_cv");
+
+        var restored = JsonSerializer.Deserialize<JobSnapshot>(old.ToJsonString(), CvJson.Options)!;
+
+        Assert.Equal(["Go"], restored.JobKeywords!.RequiredSkills);
+        Assert.Null(restored.JobKeywords.InCv);
     }
 
     private static JobSnapshot Snapshot() => JobSnapshot.CreateQueued(

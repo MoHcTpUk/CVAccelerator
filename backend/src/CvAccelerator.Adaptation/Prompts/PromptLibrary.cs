@@ -108,11 +108,14 @@ public sealed partial class PromptLibrary
             ExtractJobKeywordsId,
             "Извлечение требований для ATS score",
             "Инструкции агенту: какие требования и ключевые слова взять из вакансии для расчёта ATS score. " +
-            "Результат должен оставаться JSON с полями role, required_skills, preferred_skills и keywords.",
+            "Результат должен оставаться JSON с полями role, required_skills, preferred_skills и keywords; поле in_cv " +
+            "(навыки, которые уже есть в базовом CV, с цитатой из CV) необязательно — без него навыки на экране выбора " +
+            "не отмечаются заранее.",
             extractVersion,
             extractText,
             [
                 new("{{VACANCY_FILE}}", PromptBuilder.VacancyFileName, "файл с текстом вакансии"),
+                new("{{BASE_CV_FILE}}", PromptBuilder.BaseCvFileName, "базовое CV в формате JSON Resume"),
                 new("{{OUTPUT_FILE}}", PromptBuilder.JobKeywordsFileName, "файл, в который агент пишет JSON с требованиями"),
             ]);
 

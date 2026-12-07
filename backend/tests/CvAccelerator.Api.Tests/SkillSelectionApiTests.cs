@@ -264,6 +264,68 @@ public sealed class SkillSelectionApiTests
     }
 
     [Fact]
+    public async Task Job_awaiting_the_choice_shows_the_checked_in_cv_marks()
+    {
+        using var factory = new ApiFactory();
+        factory.Llm.KeywordsJson = """
+            {"role":"Dev","required_skills":["Terraform","Kubernetes"],"preferred_skills":["Kafka"],"keywords":[],
+             "in_cv":[{"term":"terraform","evidence":"Terraform"},{"term":"Kubernetes","evidence":"k8s"},
+                      {"term":"Kafka","evidence":"Kafka"},{"term":"Go","evidence":"k8s"}]}
+            """;
+        var client = factory.CreateClient();
+
+        var id = await CreateAsync(client, review: true, selectSkills: true, summary: "Ran Terraform and k8s");
+        var job = await WaitForAsync(client, id, "AwaitingSkills");
+
+        var inCv = job["jobKeywords"]!["inCv"]!.AsArray();
+        Assert.Equal(["Terraform", "Kubernetes"], inCv.Select(m => (string?)m!["term"]));
+        Assert.Equal(["Terraform", "k8s"], inCv.Select(m => (string?)m!["evidence"]));
+        var extractPrompt = factory.Llm.Requests.Single(r => r.OutputFileName == "job-keywords.json");
+        Assert.Contains(extractPrompt.Attachments, a => a.FileName == "base-cv.json");
+    }
+
+    [Fact]
+    public async Task Regeneration_carries_the_in_cv_marks_over()
+    {
+        using var factory = new ApiFactory { FakePdf = true };
+        factory.Llm.KeywordsJson = KeywordsJson;
+        factory.Llm.AdaptedCv = AdaptedWithKubernetes;
+        var client = factory.CreateClient();
+        object[] inCv =
+        [
+            new { term = "kubernetes", evidence = "k8s" },
+            new { term = "Go", evidence = "Golang" },
+            new { term = "Kafka", evidence = "bad `evidence`" },
+        ];
+
+        var created = await client.PostAsJsonAsync("/api/jobs", PresetBody(selected: ["Kubernetes"], excluded: [], inCv));
+        Assert.Equal(HttpStatusCode.Accepted, created.StatusCode);
+        var id = (string)(await created.Content.ReadFromJsonAsync<JsonObject>())!["jobId"]!;
+
+        var review = await WaitForAsync(client, id, "AwaitingReview");
+        Assert.DoesNotContain("job-keywords.json", factory.Llm.Calls);
+        var marks = review["jobKeywords"]!["inCv"]!.AsArray();
+        var mark = Assert.Single(marks);
+        Assert.Equal("Kubernetes", (string?)mark!["term"]);
+        Assert.Equal("k8s", (string?)mark["evidence"]);
+    }
+
+    [Fact]
+    public async Task Regeneration_without_in_cv_has_no_marks()
+    {
+        using var factory = new ApiFactory { FakePdf = true };
+        factory.Llm.KeywordsJson = KeywordsJson;
+        factory.Llm.AdaptedCv = AdaptedWithKubernetes;
+        var client = factory.CreateClient();
+
+        var created = await client.PostAsJsonAsync("/api/jobs", PresetBody(selected: ["Terraform"], excluded: []));
+        var id = (string)(await created.Content.ReadFromJsonAsync<JsonObject>())!["jobId"]!;
+
+        var review = await WaitForAsync(client, id, "AwaitingReview");
+        Assert.Empty(review["jobKeywords"]!["inCv"]!.AsArray());
+    }
+
+    [Fact]
     public async Task Preset_choice_with_an_unknown_skill_is_rejected()
     {
         using var factory = new ApiFactory();
@@ -274,7 +336,7 @@ public sealed class SkillSelectionApiTests
         Assert.Equal(HttpStatusCode.BadRequest, created.StatusCode);
     }
 
-    private static object PresetBody(string[] selected, string[] excluded) => new
+    private static object PresetBody(string[] selected, string[] excluded, object[]? inCv = null) => new
     {
         vacancyText = "We need Terraform",
         baseCv = new { basics = new { name = "Jane" } },
@@ -291,18 +353,20 @@ public sealed class SkillSelectionApiTests
                 requiredSkills = new[] { "Terraform", "Kubernetes" },
                 preferredSkills = new[] { "Kafka" },
                 keywords = Array.Empty<string>(),
+                inCv,
             },
             selected,
             excluded,
         },
     };
 
-    private static async Task<string> CreateAsync(HttpClient client, bool review, bool? selectSkills, bool inventSkills = false)
+    private static async Task<string> CreateAsync(
+        HttpClient client, bool review, bool? selectSkills, bool inventSkills = false, string? summary = null)
     {
         var created = await client.PostAsJsonAsync("/api/jobs", new
         {
             vacancyText = "We need Terraform",
-            baseCv = new { basics = new { name = "Jane" } },
+            baseCv = new { basics = new { name = "Jane", summary } },
             providerId = ApiFactory.ProviderId,
             modelId = ApiFactory.ModelId,
             review,

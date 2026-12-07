@@ -434,7 +434,7 @@ approved, result CV, step artifacts.
 - На каждый запуск/возобновление — папка `<root>/<jobId>`; удаляется по завершении обработки, если не
   `Workspace:KeepWorkDirs=true` (отладка). Ошибки удаления — warning.
 - Содержимое (для отладки): `adapt/{prompt.md, vacancy.txt, base-cv.json, llm-output.json}`,
-  `extract-keywords/{prompt.md, vacancy.txt, job-keywords.json}`, `refine/{prompt.md, vacancy.txt, current-cv.json, instructions.txt, llm-output.json}`,
+  `extract-keywords/{prompt.md, vacancy.txt, base-cv.json, job-keywords.json}`, `refine/{prompt.md, vacancy.txt, current-cv.json, instructions.txt, llm-output.json}`,
   `latex/{cv.tex, resume.cls, cv.pdf, cv.log}`.
 - При старте приложения удаляются папки в корне старше `Workspace:OrphanMaxAge` (1 сутки) по времени изменения.
 
