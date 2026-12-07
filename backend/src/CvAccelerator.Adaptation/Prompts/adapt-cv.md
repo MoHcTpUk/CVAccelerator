@@ -1,4 +1,4 @@
-<!-- prompt: adapt-cv v8 -->
+<!-- prompt: adapt-cv v9 -->
 # Task: tailor a CV (JSON Resume) to a job vacancy for ATS screening
 
 Input files, located in the job folder (the folder that contains this instructions file):
@@ -22,18 +22,16 @@ Write the adapted CV to `{{OUTPUT_FILE}}` in the same job folder, using the SAME
 5. Skills: put vacancy-relevant keywords first. Drop clearly irrelevant ones if space is needed. At most 25 technical
    keywords in total.
 6. Never change contact data (`basics.name`, `email`, `phone`, `url`, `location`, `profiles`), employers, dates or education.
-7. Fill `meta.targetCompany` (company name from the vacancy, or null if it is not stated), `meta.targetPosition`
-   (job title from the vacancy) and `meta.atsKeywords` (10–25 most important vacancy keywords, exact spelling).
-   Keep all other existing fields, such as `$schema`, `languages` and `meta` fields.
+7. Do NOT add a `meta` object. If the base CV has `meta`, copy it unchanged; if it has none, the output has none
+   either. Keep all other existing fields, such as `$schema` and `languages`.
 8. Keep the language of the base CV for EVERY visible text field (`basics.label`, `basics.summary`, highlights,
    skills), even when the vacancy is in another language: translate the job title, requirements and soft skills into
-   the language of the base CV. Names of technologies, products and companies stay as written. Only `meta` fields
-   (PDF metadata, not visible on the page) keep the vacancy's exact wording.
+   the language of the base CV. Names of technologies, products and companies stay as written.
 
 ## Report
 After writing `{{OUTPUT_FILE}}`, write `{{SUMMARY_FILE}}` in the same job folder: a short report for the user, in
 Russian, on what you changed and why. Markdown: a numbered list of 3–6 items, each starting with a bold title,
-e.g. `1. **Summary rewritten** — …`. Cover the summary, work highlights, skills, `meta` fields, and what was kept
+e.g. `1. **Summary rewritten** — …`. Cover the summary, work highlights, skills, and what was kept
 unchanged; name the invented achievements, if any. At most 1200 characters. No headings, no JSON.
 
 ## Output rules

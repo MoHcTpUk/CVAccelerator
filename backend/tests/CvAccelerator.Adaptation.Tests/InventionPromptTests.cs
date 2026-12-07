@@ -21,7 +21,7 @@ public sealed class InventionPromptTests
         Assert.Contains("must come from the base CV.", prompt.Text);
         Assert.DoesNotContain("achievements.md", prompt.Text);
         Assert.DoesNotContain("{{", prompt.Text);
-        Assert.Equal("adapt-cv v8 + invention v2", prompt.Version);
+        Assert.Equal("adapt-cv v9 + invention v2", prompt.Version);
     }
 
     [Fact]

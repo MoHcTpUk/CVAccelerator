@@ -141,7 +141,7 @@ public sealed class CompressPromptTests
     {
         var prompt = await TestPrompts.Builder().BuildCompressAsync("vacancy", Cv, null, 4600, 4000, CancellationToken.None);
 
-        Assert.StartsWith("<!-- prompt: compress-cv v1 -->", prompt.Text);
+        Assert.StartsWith("<!-- prompt: compress-cv v2 -->", prompt.Text);
         Assert.True(prompt.Text.IndexOf("**Skills.**", StringComparison.Ordinal)
             < prompt.Text.IndexOf("**Highlights**", StringComparison.Ordinal));
         Assert.Contains("Current length: 4600", prompt.Text);
@@ -186,7 +186,7 @@ public sealed class CompressPromptTests
         var library = TestPrompts.Library();
 
         Assert.Contains(library.Definitions, d => d.Id == "compress-cv");
-        Assert.Equal("compress-cv v1", library.CompressCv.DefaultVersion);
+        Assert.Equal("compress-cv v2", library.CompressCv.DefaultVersion);
         Assert.Equal(
             ["{{CURRENT_CV_FILE}}", "{{VACANCY_FILE}}", "{{OUTPUT_FILE}}", "{{SUMMARY_FILE}}"],
             library.CompressCv.Placeholders.Select(p => p.Name));

@@ -81,6 +81,31 @@ public sealed class CvRefinementServiceTests
         Assert.Null(result.Summary);
     }
 
+    [Fact]
+    public async Task Meta_written_by_the_model_is_replaced_with_the_meta_of_the_current_cv()
+    {
+        var current = CvCompressorTests.CvOfLength(90) with { Meta = new CvMeta { Version = "1.0" } };
+        var refined = CvCompressorTests.CvOfLength(95) with
+        {
+            Meta = new CvMeta { TargetCompany = "Acme", AtsKeywords = ["Kubernetes"] },
+        };
+        var llm = new ScriptedLlm(new LlmResponse(CvJson.Serialize(refined)));
+
+        var result = await Service(llm).RefineAsync(
+            Request(onePage: false), current, "shorter", null, null,
+            Directory.CreateTempSubdirectory("refine-tests"), "job", null, CancellationToken.None);
+
+        Assert.Equal(current.Meta, result.Cv.Meta);
+    }
+
+    [Fact]
+    public void KeepMeta_drops_meta_when_the_input_cv_has_none()
+    {
+        var answer = new CvDocument { Meta = new CvMeta { TargetCompany = "Acme" } };
+
+        Assert.Null(CvAdaptationStep.KeepMeta(answer, new CvDocument()).Meta);
+    }
+
     private static CvRefinementService Service(ILlmClient llm) => new(
         TestPrompts.Builder(Limit),
         llm,

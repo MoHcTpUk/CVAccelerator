@@ -1,4 +1,4 @@
-<!-- prompt: compress-cv v1 -->
+<!-- prompt: compress-cv v2 -->
 # Task: shorten a CV (JSON Resume) so that its visible text fits a character limit
 
 Input files, located in the job folder (the folder that contains this instructions file):
@@ -32,7 +32,7 @@ Do not cut more than needed: aim for 90–100% of the limit, not far below it.
 - Employers, positions, locations and dates of `work`; education (`education` as a whole).
 - Numbers and metrics in the highlights you keep: keep them exactly.
 - Terms from `required_skills` (if given): never remove them from the visible text.
-- `meta`, `$schema`, `languages` and every other field you are not shortening.
+- `meta`, `$schema`, `languages` and every other field you are not shortening. Never add `meta` if the CV has none.
 
 Add nothing: no new facts, achievements, skills, metrics or highlights. Keep the language of every visible text field.
 

@@ -61,7 +61,7 @@ public sealed class CvRefinementService(PromptBuilder promptBuilder, ILlmClient 
 
         await WriteAsync(directory, CvAdaptationStep.RawOutputFileName, response.Content, cancellationToken).ConfigureAwait(false);
 
-        var refined = CvAdaptationStep.Parse(response.Content);
+        var refined = CvAdaptationStep.KeepMeta(CvAdaptationStep.Parse(response.Content), currentCv);
         var compression = await compressor
             .CompressAsync(request, refined, keywords, selection, workDir, correlationId, progress, cancellationToken)
             .ConfigureAwait(false);

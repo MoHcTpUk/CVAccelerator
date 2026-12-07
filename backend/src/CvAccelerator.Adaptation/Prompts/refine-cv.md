@@ -1,4 +1,4 @@
-<!-- prompt: refine-cv v4 -->
+<!-- prompt: refine-cv v5 -->
 # Task: refine an already adapted CV (JSON Resume) according to the user's edit instructions
 
 Input files, located in the job folder (the folder that contains this instructions file):
@@ -17,8 +17,8 @@ Write the refined CV to `{{OUTPUT_FILE}}` in the same job folder, using the SAME
    for every visible text field.
 4. Never change contact data (`basics.name`, `email`, `phone`, `url`, `location`, `profiles`), employers, dates or
    education, unless the instructions explicitly ask for it.
-5. Keep `meta` and all other existing fields, such as `$schema` and `languages`. Update `meta.atsKeywords` only if the
-   changes make it inaccurate.
+5. Keep all other existing fields, such as `$schema`, `languages` and `meta`, exactly as they are. Never add or change
+   `meta`.
 6. Invent no achievements, metrics or projects that the instructions do not ask for.
 
 ## Report

@@ -176,7 +176,7 @@ public sealed partial class CvCompressor(
             ct).ConfigureAwait(false);
 
         await WriteAsync(directory, CvAdaptationStep.RawOutputFileName, response.Content, ct).ConfigureAwait(false);
-        return (CvAdaptationStep.Parse(response.Content), response.Summary);
+        return (CvAdaptationStep.KeepMeta(CvAdaptationStep.Parse(response.Content), cv), response.Summary);
     }
 
     private static string CultureInvariant(FormattableString text) => FormattableString.Invariant(text);

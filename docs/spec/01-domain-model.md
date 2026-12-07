@@ -28,7 +28,8 @@
   - `references[]`: `name, reference`.
   - `projects[]`: `name, description, highlights[], keywords[], startDate, endDate, url, roles[], entity, type`.
   - `meta`: `canonical, version, lastModified` + **расширения CV Accelerator**: `targetCompany`, `targetPosition`,
-    `atsKeywords[]` (заполняет LLM; используются для метаданных PDF и имени файла).
+    `atsKeywords[]` (используются для метаданных PDF и имени файла, если есть в базовом CV; LLM `meta` не пишет —
+    после её ответа подставляется `meta` входного CV).
 - **Неизвестные поля на любом уровне сохраняются** (round-trip): у каждого объекта есть «extension data», которые
   десериализуются и сериализуются обратно без потерь (например `$schema`).
 

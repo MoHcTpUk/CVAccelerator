@@ -86,8 +86,8 @@ public sealed partial class CvAdaptationStep(
 
         await WriteAsync(directory, RawOutputFileName, answer, cancellationToken).ConfigureAwait(false);
 
-        var cv = Parse(answer);
-        LogAdapted(answer.Length, cv.Work?.Count ?? 0, cv.Meta?.AtsKeywords?.Count ?? 0);
+        var cv = KeepMeta(Parse(answer), request.BaseCv);
+        LogAdapted(answer.Length, cv.Work?.Count ?? 0);
         var report = selection is null ? null : CheckSkills(context, ref cv, selection);
         context.Artifacts.Set(ArtifactKeys.AdaptedCv, cv);
 
@@ -114,6 +114,17 @@ public sealed partial class CvAdaptationStep(
                 answer.Length > MaxDetailsLength ? answer[..MaxDetailsLength] : answer,
                 ex);
         }
+    }
+
+    /// <summary>
+    /// The LLM must not write <c>meta</c>: the answer gets the <c>meta</c> of the CV it was given (none if that CV has
+    /// none), whatever the model wrote there.
+    /// </summary>
+    public static CvDocument KeepMeta(CvDocument answer, CvDocument input)
+    {
+        ArgumentNullException.ThrowIfNull(answer);
+        ArgumentNullException.ThrowIfNull(input);
+        return answer with { Meta = input.Meta };
     }
 
     /// <summary>Removes one enclosing Markdown fence, if the text has it.</summary>
@@ -171,6 +182,6 @@ public sealed partial class CvAdaptationStep(
     [LoggerMessage(Level = LogLevel.Information, Message = "No vacancy text: the base CV is used without adaptation")]
     private partial void LogNoVacancy();
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "Adapted CV parsed: {AnswerChars} chars, {WorkCount} work item(s), {KeywordCount} ATS keyword(s)")]
-    private partial void LogAdapted(int answerChars, int workCount, int keywordCount);
+    [LoggerMessage(Level = LogLevel.Information, Message = "Adapted CV parsed: {AnswerChars} chars, {WorkCount} work item(s)")]
+    private partial void LogAdapted(int answerChars, int workCount);
 }
