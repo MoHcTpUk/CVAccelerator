@@ -12,7 +12,7 @@ namespace CvAccelerator.Export.Pdf;
 public sealed partial class ExportPdfStep(
     OnePageFitter fitter,
     ILatexCompiler compiler,
-    PdfInspector inspector,
+    IPdfInspector inspector,
     ILogger<ExportPdfStep> logger) : IPipelineStep
 {
     public const string StepName = "export-pdf";
@@ -50,12 +50,12 @@ public sealed partial class ExportPdfStep(
 
         var result = await fitter.FitAsync(cv, latex, directory, context.Progress, cancellationToken).ConfigureAwait(false);
 
-        LogExported(result.Attempts, OnePageFitter.FormatLayout(result.Layout), result.Pdf.Length);
+        LogExported(result.Attempts, OnePageFitter.FormatFill(result.Fill), OnePageFitter.FormatLayout(result.Layout), result.Pdf.Length);
         context.Artifacts.Set(ArtifactKeys.Pdf, result.Pdf);
     }
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "PDF exported after {Attempts} attempt(s), layout {Layout}, {PdfBytes} bytes")]
-    private partial void LogExported(int attempts, string layout, int pdfBytes);
+    [LoggerMessage(Level = LogLevel.Information, Message = "PDF exported after {Attempts} attempt(s), page fill {Fill}, layout {Layout}, {PdfBytes} bytes")]
+    private partial void LogExported(int attempts, string fill, string layout, int pdfBytes);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "PDF exported without the one-page fit: {Pages} page(s), layout {Layout}, {PdfBytes} bytes")]
     private partial void LogExportedWithoutFit(int pages, string layout, int pdfBytes);

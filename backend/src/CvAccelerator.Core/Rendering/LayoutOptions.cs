@@ -36,6 +36,13 @@ public sealed record LayoutOptions
     /// <summary>Extra space after each bullet list.</summary>
     public decimal JobSkipPt { get; init; } = 0m;
 
+    /// <summary>
+    /// Vertical justification: the stretchable spacing (section skips, paragraph and bullet spacing) is stretched so
+    /// that the last line sits on the bottom margin. Off — spacing keeps its natural size and the rest of the page
+    /// stays empty. Fit-to-one-page turns it on only when the natural layout already fills most of the page.
+    /// </summary>
+    public bool FlushBottom { get; init; }
+
     public decimal BaselineSkipPt => FontSizePt * LineSpacing;
 
     public decimal ParSkipPt => ParSkipRatio * BaselineSkipPt;

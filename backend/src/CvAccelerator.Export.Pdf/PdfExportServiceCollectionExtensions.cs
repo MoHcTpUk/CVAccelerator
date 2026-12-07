@@ -20,7 +20,7 @@ public static class PdfExportServiceCollectionExtensions
         services.Configure<FitOptions>(configuration.GetSection(FitOptions.SectionName));
 
         services.TryAddSingleton<ILatexCompiler, TectonicCompiler>();
-        services.TryAddSingleton<PdfInspector>();
+        services.TryAddSingleton<IPdfInspector, PdfInspector>();
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IFitStrategy, CompactSpacingStrategy>());
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IFitStrategy, ShrinkMarginsStrategy>());
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IFitStrategy, ShrinkFontStrategy>());

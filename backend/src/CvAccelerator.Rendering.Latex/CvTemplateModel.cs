@@ -20,7 +20,10 @@ public sealed record CvTemplateModel
     public required IReadOnlyList<VolunteerModel> Volunteer { get; init; }
 }
 
-/// <summary>LaTeX dimensions with units, invariant culture, at most two decimals.</summary>
+/// <summary>
+/// LaTeX dimensions with units, invariant culture, at most two decimals. Section skips, paragraph and bullet spacing
+/// are glue with a stretch component ("6pt plus 3pt"); it only takes effect with <see cref="FlushBottom"/>.
+/// </summary>
 public sealed record LayoutModel
 {
     /// <summary>Font size in pt, without unit (argument of \setresumefontsize).</summary>
@@ -37,6 +40,9 @@ public sealed record LayoutModel
     public required string ParSkip { get; init; }
     public required string BulletSep { get; init; }
     public required string JobSkip { get; init; }
+
+    /// <summary>\flushbottom (stretch spacing to the bottom margin) instead of \raggedbottom.</summary>
+    public required bool FlushBottom { get; init; }
 }
 
 public sealed record PdfMetadataModel(string Title, string Author, string Subject, string Keywords);

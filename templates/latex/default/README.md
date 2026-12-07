@@ -26,7 +26,8 @@
 |------------|-----------|
 | `layout.font_size`, `layout.baseline_skip` | числа без единиц (pt) для `\setresumefontsize`: `11`, `13.64` |
 | `layout.margin` | `0.4in` |
-| `layout.name_skip`, `address_skip`, `section_skip`, `section_line_skip`, `par_skip`, `bullet_sep`, `job_skip` | длины с единицами: `6pt`, `3pt`, `6pt`, `6pt`, `6.82pt`, `-3pt`, `0pt` |
+| `layout.name_skip`, `address_skip`, `section_skip`, `section_line_skip`, `par_skip`, `bullet_sep`, `job_skip` | длины с единицами: `6pt`, `3pt`, `6pt`, `6pt`, `6.82pt`, `-3pt`, `0pt`; при `flush_bottom` section, section_line, par skip и bullet_sep — с растяжимостью: `6pt plus 3pt`, `6.82pt plus 2.05pt`, `-3pt plus 1pt` |
+| `layout.flush_bottom` | `true` — вывести `\flushbottom` и `\AtEndDocument{\vspace{0pt plus -1fil}}`, `false` — `\raggedbottom` |
 | `pdf.title`, `pdf.author`, `pdf.subject`, `pdf.keywords` | метаданные PDF для `\hypersetup` |
 | `name` | имя |
 | `address_lines[]` | до 3 строк для `\address{…}`; строка 1 — город, телефон, email; строка 2 — профили и сайт; элементы уже соединены ` \\ ` (класс рисует `|`), ссылки — `\href` |
@@ -54,6 +55,11 @@
 - `\setresumefontsize{<pt>}{<baselineskip pt>}` — дробный кегль (`\normalsize`).
 - Длины `\resumenameskip`, `\resumeaddressskip`, `\resumesectionskip`, `\resumesectionlineskip`,
   `\resumeparskip`, `\resumebulletsep`, `\resumejobskip` — задаются `\setlength` в преамбуле.
+- Вертикальное выравнивание: подгонка под одну страницу включает `LayoutOptions.FlushBottom`, когда натуральная
+  вёрстка уже заполняет ≥ 95% страницы. Тогда модель отдаёт длины с `plus`, шаблон ставит `\flushbottom`, и TeX
+  дотягивает последнюю строку до нижнего поля. `\vspace{0pt plus -1fil}` в конце документа гасит `\vfil` финального
+  `\clearpage`, иначе последняя (единственная) страница не выравнивается. Без `FlushBottom` длины жёсткие: растяжимость
+  даже при `\raggedbottom` сдвигает разрывы страниц раньше. Не добавляй `\vfill` между разделами — это сломает растяжку.
 - `\name{…}`, `\address{…}` (до трёх, выводятся по порядку), окружение `rSection{Заголовок}`,
   `\rSkill{категория}{список}`, `\rJob{должность}{даты}{компания}{место}{описание}`,
   `\rEntry{заголовок}{организация}{даты}`, окружение `rBullets`. В `\rJob` и `\rEntry` любой аргумент может быть пустым.

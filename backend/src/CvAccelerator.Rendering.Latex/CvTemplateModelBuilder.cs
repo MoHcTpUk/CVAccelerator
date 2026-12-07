@@ -57,12 +57,27 @@ public sealed class CvTemplateModelBuilder
         Margin = Number(layout.MarginIn) + "in",
         NameSkip = Pt(layout.NameSkipPt),
         AddressSkip = Pt(layout.AddressSkipPt),
-        SectionSkip = Pt(layout.SectionSkipPt),
-        SectionLineSkip = Pt(layout.SectionLineSkipPt),
-        ParSkip = Pt(layout.ParSkipPt),
-        BulletSep = Pt(layout.BulletSepPt),
+        SectionSkip = Glue(layout, layout.SectionSkipPt, SectionStretch(layout.SectionSkipPt)),
+        SectionLineSkip = Glue(layout, layout.SectionLineSkipPt, SectionStretch(layout.SectionLineSkipPt)),
+        ParSkip = Glue(layout, layout.ParSkipPt, ParStretchRatio * layout.BaselineSkipPt),
+        BulletSep = Glue(layout, layout.BulletSepPt, BulletStretchPt),
         JobSkip = Pt(layout.JobSkipPt),
+        FlushBottom = layout.FlushBottom,
     };
+
+    // Stretch of the vertical spacing with LayoutOptions.FlushBottom. Together with the stretch of the list spacing in
+    // the class (\parsep, \topsep) it absorbs the last few percent of an almost full page. Without FlushBottom the
+    // spacing stays rigid: even under \raggedbottom, stretch lowers the badness of short pages and moves page breaks
+    // earlier, which would leave a multi-page CV with an emptier first page.
+    private const decimal SectionStretchRatio = 0.5m;
+    private const decimal MinSectionStretchPt = 2m;
+    private const decimal ParStretchRatio = 0.15m;
+    private const decimal BulletStretchPt = 1m;
+
+    private static decimal SectionStretch(decimal skipPt) => Math.Max(SectionStretchRatio * skipPt, MinSectionStretchPt);
+
+    private static string Glue(LayoutOptions layout, decimal valuePt, decimal stretchPt) =>
+        layout.FlushBottom ? $"{Pt(valuePt)} plus {Pt(stretchPt)}" : Pt(valuePt);
 
     private static PdfMetadataModel BuildPdfMetadata(CvDocument cv)
     {

@@ -13,6 +13,13 @@
 \setlength{\resumebulletsep}{ {{~ layout.bullet_sep ~}} }
 \setlength{\resumejobskip}{ {{~ layout.job_skip ~}} }
 
+% Vertical justification: \flushbottom stretches the "plus" part of the spacing above so that the last line sits on
+% the bottom margin; \raggedbottom keeps the natural spacing.
+{{ if layout.flush_bottom }}\flushbottom
+\AtEndDocument{\vspace{0pt plus -1fil}}% Cancels the \vfil of the final \clearpage: the last page is justified too
+{{ else }}\raggedbottom
+{{ end }}
+
 \hypersetup{
     pdftitle={ {{~ pdf.title ~}} },
     pdfauthor={ {{~ pdf.author ~}} },

@@ -25,6 +25,15 @@ public sealed class FitOptions
 {
     public const string SectionName = "Latex:Fit";
 
-    /// <summary>Hard limit of compilations per fit, including the first one.</summary>
-    public int MaxAttempts { get; set; } = 10;
+    /// <summary>
+    /// Hard limit of compilations per fit, including the first one. Worst case: 7 (densifying ladder) + 4 (refining
+    /// between the last two-page and the first one-page layout) + 1 (vertical justification).
+    /// </summary>
+    public int MaxAttempts { get; set; } = 12;
+
+    /// <summary>
+    /// Target page fill (share of the text area height) after densifying, in (0, 1]: refining stops once it is
+    /// reached, and vertical justification is applied only from it on.
+    /// </summary>
+    public double TargetFill { get; set; } = 0.95;
 }

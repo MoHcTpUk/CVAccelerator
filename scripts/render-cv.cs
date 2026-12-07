@@ -100,7 +100,7 @@ try
         var result = await services.GetRequiredService<OnePageFitter>()
             .FitAsync(cv, document, output, new Progress<StepProgress>(), CancellationToken.None);
         pdf = result.Pdf;
-        Console.WriteLine($"Attempts: {result.Attempts}; layout: {FormatLayout(result.Layout)}");
+        Console.WriteLine($"Attempts: {result.Attempts}; fill: {result.Fill:P1}; layout: {FormatLayout(result.Layout)}");
     }
     else
     {
@@ -111,7 +111,7 @@ try
     var pdfPath = Path.Combine(output.FullName, TectonicCompiler.PdfFileName);
     await File.WriteAllBytesAsync(pdfPath, pdf);
 
-    Console.WriteLine($"Pages:    {services.GetRequiredService<PdfInspector>().GetPageCount(pdf)}");
+    Console.WriteLine($"Pages:    {services.GetRequiredService<IPdfInspector>().GetPageCount(pdf)}");
     Console.WriteLine($"LaTeX:    {Path.Combine(output.FullName, TectonicCompiler.SourceFileName)}");
     Console.WriteLine($"PDF:      {pdfPath}");
     return 0;
@@ -127,7 +127,7 @@ catch (PipelineException ex)
 }
 
 static string FormatLayout(LayoutOptions l) =>
-    $"font {l.FontSizePt}pt, line spacing {l.LineSpacing}, margins {l.MarginIn}in";
+    $"font {l.FontSizePt}pt, line spacing {l.LineSpacing}, margins {l.MarginIn}in, flush bottom {l.FlushBottom}";
 
 static int Usage(string error)
 {

@@ -86,6 +86,10 @@
 \newlength{\resumejobskip}         \setlength{\resumejobskip}{0pt}         % After each bullet list
 \newlength{\resumeparskip}         \setlength{\resumeparskip}{6.8pt}       % \parskip of the document
 
+% Vertical justification: when the fit asks for it, the document sets section, paragraph and bullet spacing with a
+% "plus" part and uses \flushbottom, so TeX stretches the spacing until the last line sits on the bottom margin.
+% Otherwise the lengths are rigid: stretch would move page breaks earlier even under \raggedbottom.
+
 \newcommand{\nameskip}{\vspace{\resumenameskip}}
 \newcommand{\addressskip}{\vspace{\resumeaddressskip}}
 \newcommand{\sectionskip}{\vspace{\resumesectionskip}}
